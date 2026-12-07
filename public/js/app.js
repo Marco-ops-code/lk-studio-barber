@@ -408,6 +408,9 @@ function updatePaymentModeHint() {
   if (settings.stripeEnabled) {
     el.textContent = t('payOnline');
     if ($('payBtn')) $('payBtn').textContent = t('payOnlineBtn');
+  } else if (settings.paymentMode === 'manual') {
+    el.textContent = t('payManual');
+    if ($('payBtn')) $('payBtn').textContent = t('payManualBtn');
   } else {
     el.textContent = t('paySimulated');
     if ($('payBtn')) $('payBtn').textContent = t('paySimulatedBtn');
@@ -577,6 +580,20 @@ async function handlePay() {
       return;
     }
 
+    if (data.paymentMode === 'manual') {
+      await loadAll();
+      const mine = bookings.find((b) => b.id === data.bookingId);
+      showDepositModal(mine || {
+        id: data.bookingId,
+        date: startOfDayISO(selectedDate),
+        time: selectedTime,
+        serviceId: selectedService?.id || null,
+        serviceName: selectedService?.name || null,
+        pendingUntil: data.pendingUntil,
+      }, { resetOnClose: true });
+      return;
+    }
+
     const deposit = data.depositAmount ?? 0;
     if (!confirmAction(t('confirmDeposit', money(deposit)))) {
       await api('/api/cancel-pending', {
@@ -652,11 +669,113 @@ async function handleCancel() {
   }
 }
 
+function myPendingBooking() {
+  return bookings.find((b) => b.userId === currentUser.id && b.status === 'pending');
+}
+
 function checkCancelButton() {
   const has = bookings.some(
     (b) => b.userId === currentUser.id && (b.status === 'confirmed' || b.status === 'pending')
   );
   if ($('cancelBtn')) $('cancelBtn').disabled = !has;
+
+  // Rappel "acompte à payer" tant que la réservation n'est pas confirmée (mode SBP).
+  const notice = $('pendingNotice');
+  if (!notice) return;
+  const pending = settings.paymentMode === 'manual' ? myPendingBooking() : null;
+  notice.hidden = !pending;
+  if (pending) {
+    $('pendingNoticeText').textContent = pending.clientPaidAt ? t('paidWaiting') : t('pendingNotice');
+  }
+}
+
+/* ── Acompte par virement SBP ── */
+let depositBooking = null;
+let depositResetOnClose = false;
+
+function timeHM(isoDateTime) {
+  const d = new Date(isoDateTime);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function renderDepositModal() {
+  const b = depositBooking;
+  if (!b) return;
+  const svc = (settings.services || []).find((s) => s.id === b.serviceId);
+  const serviceLabel = svc ? serviceText(svc, 'name') : b.serviceName;
+  const sbpPhone = (settings.sbpPhone || '').trim();
+  const tel = normalizePhone(sbpPhone);
+
+  const rows = [];
+  if (serviceLabel) rows.push(`<div class="recap-row"><span>${t('service')}</span><strong>${esc(serviceLabel)}</strong></div>`);
+  rows.push(`<div class="recap-row"><span>${t('date')}</span><strong>${esc(formatDateFR(b.date))}</strong></div>`);
+  rows.push(`<div class="recap-row"><span>${t('time')}</span><strong>${esc(b.time)}</strong></div>`);
+  rows.push(`<div class="recap-row recap-highlight"><span>${t('amount')}</span><strong>${money(settings.depositAmount || 0)}</strong></div>`);
+  if (sbpPhone) {
+    rows.push(`<div class="recap-row sbp-row"><span>${t('sbpPhone')}</span>
+      <strong><span class="sbp-number">${esc(sbpPhone)}</span>
+      <button type="button" class="btn btn-ghost btn-sm sbp-copy" data-copy="${esc(tel || sbpPhone)}">${t('copy')}</button></strong></div>`);
+    if (settings.sbpBank) rows.push(`<div class="recap-row"><span>${t('bank')}</span><strong>${esc(settings.sbpBank)}</strong></div>`);
+    if (settings.sbpRecipient) rows.push(`<div class="recap-row"><span>${t('recipient')}</span><strong>${esc(settings.sbpRecipient)}</strong></div>`);
+  } else {
+    const salonTel = normalizePhone(settings.salonPhone);
+    rows.push(`<p class="small sbp-missing">${t('sbpMissing')} ${salonTel
+      ? `<a href="tel:${salonTel}">${esc(settings.salonPhone)}</a>` : esc(settings.salonPhone || '')}</p>`);
+  }
+  $('depositRecap').innerHTML = rows.join('');
+  $('depositRecap').querySelector('.sbp-copy')?.addEventListener('click', (e) => copyText(e.currentTarget.dataset.copy));
+
+  const paid = Boolean(b.clientPaidAt);
+  $('depositDeadline').textContent = paid ? t('paidWaiting') : (b.pendingUntil ? t('payBefore', timeHM(b.pendingUntil)) : '');
+  $('depositDeadline').classList.toggle('is-paid', paid);
+  $('depositPaidBtn').hidden = paid;
+}
+
+function showDepositModal(booking, { resetOnClose = false } = {}) {
+  depositBooking = booking;
+  depositResetOnClose = resetOnClose;
+  renderDepositModal();
+  $('depositModal').hidden = false;
+}
+
+function closeDepositModal() {
+  $('depositModal').hidden = true;
+  if (depositResetOnClose) resetBooking();
+  depositResetOnClose = false;
+  checkCancelButton();
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch { /* ignore */ }
+    ta.remove();
+  }
+  toast(t('copied'), 'success');
+}
+
+async function handleMarkPaid() {
+  if (!depositBooking) return;
+  $('depositPaidBtn').disabled = true;
+  try {
+    const res = await api('/api/booking/mark-paid', {
+      method: 'POST',
+      body: JSON.stringify({ bookingId: depositBooking.id, userId: currentUser.id }),
+    });
+    depositBooking.clientPaidAt = res.clientPaidAt || new Date().toISOString();
+    toast(t('paidThanks'), 'success');
+    await loadAll();
+    renderDepositModal();
+  } catch {
+    toast(t('bookingError'), 'error');
+  } finally {
+    $('depositPaidBtn').disabled = false;
+  }
 }
 
 /* ── Dashboard ── */
@@ -743,16 +862,23 @@ function renderAgenda() {
   }
 
   sorted.forEach((b, i) => {
-    const statusLabel = b.status === 'confirmed' ? 'Confirmé' : 'En attente';
+    const statusLabel = b.status === 'confirmed'
+      ? 'Confirmé'
+      : (b.clientPaidAt ? 'Acompte signalé ✓' : 'Attente acompte');
+    const pillClass = b.status === 'pending' && b.clientPaidAt ? 'pending paid-reported' : b.status;
     const service = b.serviceName ? ` · ${esc(b.serviceName)}` : '';
+    const confirmBtn = b.status === 'pending'
+      ? '<button class="btn btn-primary btn-sm js-confirm" type="button">Confirmer l\'acompte</button> '
+      : '';
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>${esc(b.date)}</td><td>${esc(b.time)}</td>
       <td>${esc(b.name || '—')}${service}</td><td>${esc(b.phone)}</td>
-      <td><span class="status-pill ${b.status}">${statusLabel}</span></td>
-      <td><button class="btn btn-danger btn-sm" type="button">Annuler</button></td>`;
-    tr.querySelector('button').addEventListener('click', () => adminCancelBooking(b.id));
+      <td><span class="status-pill ${pillClass}">${statusLabel}</span></td>
+      <td class="agenda-actions">${confirmBtn}<button class="btn btn-danger btn-sm js-cancel" type="button">Annuler</button></td>`;
+    tr.querySelector('.js-cancel').addEventListener('click', () => adminCancelBooking(b.id));
+    tr.querySelector('.js-confirm')?.addEventListener('click', () => adminConfirmDeposit(b));
     tbody.appendChild(tr);
 
     const card = document.createElement('div');
@@ -761,13 +887,27 @@ function renderAgenda() {
     card.innerHTML = `
       <div class="agenda-card-top">
         <span class="agenda-card-date">${esc(b.date)} · ${esc(b.time)}</span>
-        <span class="status-pill ${b.status}">${statusLabel}</span>
+        <span class="status-pill ${pillClass}">${statusLabel}</span>
       </div>
       <div class="agenda-card-meta">${esc(b.name || 'Client')} — ${esc(b.phone)}${service}</div>
-      <button class="btn btn-danger btn-sm" style="margin-top:10px" type="button">Annuler</button>`;
-    card.querySelector('button').addEventListener('click', () => adminCancelBooking(b.id));
+      <div class="agenda-actions" style="margin-top:10px">${confirmBtn}<button class="btn btn-danger btn-sm js-cancel" type="button">Annuler</button></div>`;
+    card.querySelector('.js-cancel').addEventListener('click', () => adminCancelBooking(b.id));
+    card.querySelector('.js-confirm')?.addEventListener('click', () => adminConfirmDeposit(b));
     cards.appendChild(card);
   });
+}
+
+async function adminConfirmDeposit(b) {
+  const amount = money(settings.depositAmount || 0);
+  if (!confirmAction(`Acompte de ${amount} bien reçu de ${b.name || 'ce client'} (${b.phone}) ?\nLa réservation du ${b.date} à ${b.time} sera confirmée et le client prévenu.`)) return;
+  try {
+    await api('/api/admin/bookings/' + encodeURIComponent(b.id) + '/confirm', { method: 'POST' });
+    toast('Réservation confirmée.', 'success');
+    await loadAll();
+    renderAgenda();
+  } catch (e) {
+    toast(e.data?.error || 'Erreur de confirmation.', 'error');
+  }
 }
 
 async function adminCancelBooking(id) {
@@ -880,6 +1020,10 @@ function renderSettings() {
   $('adminComment').value = settings.adminComment || '';
   $('setSalonPhone').value = settings.salonPhone || '';
   $('setSalonAddress').value = settings.salonAddress || '';
+  $('setSbpPhone').value = settings.sbpPhone || '';
+  $('setSbpBank').value = settings.sbpBank || '';
+  $('setSbpRecipient').value = settings.sbpRecipient || '';
+  $('setDepositHold').value = settings.depositHoldMin ?? 60;
   if ($('setNotifications')) $('setNotifications').checked = settings.notificationsEnabled !== false;
   updateScheduleHints();
   renderBlockedList();
@@ -988,6 +1132,10 @@ async function saveSettings() {
         adminComment: $('adminComment').value,
         salonPhone: $('setSalonPhone').value,
         salonAddress: $('setSalonAddress').value,
+        sbpPhone: $('setSbpPhone').value.trim(),
+        sbpBank: $('setSbpBank').value.trim(),
+        sbpRecipient: $('setSbpRecipient').value.trim(),
+        depositHoldMin: Math.max(10, parseInt($('setDepositHold').value, 10) || 60),
         notificationsEnabled: $('setNotifications')?.checked ?? true,
       }),
     });
@@ -1092,6 +1240,8 @@ function refreshLanguage() {
     }
   }
   setBookingStep(bookingStep);
+  checkCancelButton();
+  if (!$('depositModal').hidden) renderDepositModal();
   if ($('welcomeTyping')?.dataset.typed) $('welcomeTyping').textContent = welcomeMessage();
   if ($('taglineTyping')) $('taglineTyping').textContent = t('tagline');
 }
@@ -1138,6 +1288,12 @@ async function init() {
   $('refreshNotifications')?.addEventListener('click', renderNotificationsLog);
   $('retryConnection')?.addEventListener('click', () => loadAll());
   $('adminPassword')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleAdminLogin(); });
+  $('depositPaidBtn')?.addEventListener('click', handleMarkPaid);
+  $('depositCloseBtn')?.addEventListener('click', closeDepositModal);
+  $('pendingNoticeBtn')?.addEventListener('click', () => {
+    const p = myPendingBooking();
+    if (p) showDepositModal(p);
+  });
   $('langToggle')?.addEventListener('click', () => window.LKi18n.setLang(window.LKi18n.getLang() === 'ru' ? 'fr' : 'ru'));
   document.addEventListener('lk:lang', refreshLanguage);
 
