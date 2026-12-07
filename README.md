@@ -21,6 +21,16 @@ Ouvrez [http://localhost:3000](http://localhost:3000)
 - **Emails / SMS** aux clients envoyés en russe.
 - Traduction française d'une prestation : champ `fr` dans `data/store.json` (ex. `"fr": { "name": "Coupe homme", "description": "…" }`).
 
+## Acompte par virement SBP (mode par défaut)
+
+1. Le client réserve : le créneau passe **« en attente d'acompte »** et il voit le numéro SBP, la banque, le bénéficiaire et le montant.
+2. Il paie puis appuie sur **« Я перевёл(а) предоплату »**.
+3. Dans **Agenda**, la réservation affiche « Acompte signalé ✓ ». Après vérification de la réception, cliquez **« Confirmer l'acompte »** : le client reçoit la confirmation.
+4. Sans paiement signalé, le créneau se libère après le délai réglé (60 min par défaut). Une réservation signalée payée n'expire jamais : c'est vous qui confirmez ou annulez.
+
+Réglages : **Paramètres → Acompte par virement SBP** (numéro, banque, bénéficiaire, délai).
+Pour tester sans rien encaisser : `PAYMENT_SIMULATION=true` dans `.env`.
+
 ## Fonctionnalités
 
 - **Réservation client** — calendrier, créneaux horaires, dépôt

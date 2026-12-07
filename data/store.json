@@ -49,6 +49,10 @@
           "description": "Forfait complet à prix réduit"
         }
       }
-    ]
+    ],
+    "sbpPhone": "",
+    "sbpBank": "",
+    "sbpRecipient": "",
+    "depositHoldMin": 60
   }
 }

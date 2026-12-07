@@ -213,6 +213,10 @@
                 <button id="wizardNext" class="btn btn-primary" type="button" hidden disabled data-i18n="next">Продолжить</button>
               </div>
 
+              <div id="pendingNotice" class="pending-notice" hidden>
+                <span id="pendingNoticeText"></span>
+                <button id="pendingNoticeBtn" class="btn btn-secondary btn-sm" type="button" data-i18n="showDetails">Реквизиты</button>
+              </div>
               <button id="cancelBtn" class="btn btn-secondary btn-block cancel-my-btn" type="button" disabled data-i18n="cancelMine">Отменить мою запись</button>
             </div>
           </div>
@@ -363,6 +367,28 @@
             <button id="saveSettings" class="btn btn-primary" type="button">Enregistrer les paramètres</button>
           </div>
 
+          <div class="card animate-in" style="--delay:0.08s">
+            <div class="card-title">Acompte par virement SBP</div>
+            <p class="small" style="margin-bottom:14px">Affiché au client après sa réservation. Vous confirmez dans l'Agenda quand l'argent est reçu.</p>
+            <div class="settings-grid">
+              <div class="form-group">
+                <label for="setSbpPhone">Numéro SBP</label>
+                <input id="setSbpPhone" type="tel" placeholder="+7 900 123-45-67" maxlength="30" />
+              </div>
+              <div class="form-group">
+                <label for="setSbpBank">Banque</label>
+                <input id="setSbpBank" type="text" placeholder="Сбербанк, Т-Банк…" maxlength="60" />
+              </div>
+              <div class="form-group">
+                <label for="setSbpRecipient">Bénéficiaire (nom affiché)</label>
+                <input id="setSbpRecipient" type="text" placeholder="Марк-Онель В." maxlength="60" />
+              </div>
+              <div class="form-group">
+                <label for="setDepositHold">Délai pour payer (min)</label>
+                <input id="setDepositHold" type="number" min="10" max="1440" step="10" />
+              </div>
+            </div>
+          </div>
           <div class="card animate-in" style="--delay:0.1s">
             <div class="card-title">Bloquer des créneaux</div>
             <p class="small" style="margin-bottom:14px">Fermez une journée entière ou un créneau précis (congés, pause…).</p>
@@ -434,6 +460,21 @@
       <p class="small confirm-sub" data-i18n="confirmedSub">До встречи в LK Studio</p>
       <div class="recap recap-full" id="confirmRecap"></div>
       <button id="confirmCloseBtn" class="btn btn-primary btn-block" type="button" data-i18n="newBooking">Новая запись</button>
+    </div>
+  </div>
+
+  <!-- Modal acompte SBP (paiement manuel) -->
+  <div id="depositModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="depositTitle" hidden>
+    <div class="modal confirm-modal animate-scale">
+      <div class="confirm-check deposit-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <h2 id="depositTitle" class="confirm-title" data-i18n="awaitTitle">Почти готово!</h2>
+      <p class="small confirm-sub" data-i18n="awaitSub"></p>
+      <div class="recap recap-full" id="depositRecap"></div>
+      <p class="small deposit-deadline" id="depositDeadline"></p>
+      <button id="depositPaidBtn" class="btn btn-primary btn-block" type="button" data-i18n="iPaid">Я перевёл(а) предоплату</button>
+      <button id="depositCloseBtn" class="btn btn-secondary btn-block deposit-close" type="button" data-i18n="close">Закрыть</button>
     </div>
   </div>
 
