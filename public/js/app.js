@@ -144,6 +144,7 @@ function syncNavButtons(name) {
 
 function showPanel(name) {
   activePanel = name;
+  if (typeof updateStickyCta === 'function') setTimeout(updateStickyCta, 0);
   document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
   $('panel-' + name)?.classList.add('active');
   syncNavButtons(name);
@@ -168,6 +169,50 @@ function updateNavLock() {
   document.querySelectorAll('[data-admin]').forEach((btn) => {
     btn.classList.toggle('locked', !currentUser.isAdmin);
   });
+  // Barre du bas = navigation admin ; les clients ont le bouton « Записаться » à la place.
+  document.body.classList.toggle('is-admin', Boolean(currentUser.isAdmin));
+  updateStickyCta();
+}
+
+/* ── Action principale : réserver ── */
+// Tant qu'aucune prestation n'est choisie, on commence par les prestations ; ensuite, le calendrier.
+function goToBooking() {
+  if (activePanel !== 'reserve') showPanel('reserve');
+  const target = selectedService ? $('stepsBar') : $('servicesSection');
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!selectedService) {
+    $('servicesSection')?.classList.remove('attention');
+    void $('servicesSection')?.offsetWidth; // relance l'animation
+    $('servicesSection')?.classList.add('attention');
+  }
+}
+
+function renderFromPrice() {
+  const prices = (settings.services || []).map((s) => Number(s.price)).filter((n) => n > 0);
+  const text = prices.length ? t('fromPrice', money(Math.min(...prices))) : '';
+  if ($('heroFrom')) $('heroFrom').textContent = text;
+  if ($('stickyFrom')) $('stickyFrom').textContent = text ? '· ' + text : '';
+}
+
+// Le bouton du bas n'apparaît que si le bouton de l'accueil et la zone de réservation sont hors de l'écran.
+const ctaVisibility = { hero: true, booking: false };
+function updateStickyCta() {
+  const bar = $('stickyCta');
+  if (!bar) return;
+  const show = !currentUser.isAdmin && activePanel === 'reserve' && !ctaVisibility.hero && !ctaVisibility.booking;
+  bar.classList.toggle('show', show);
+}
+
+function watchCtaVisibility() {
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.target.id === 'heroBookBtn') ctaVisibility.hero = e.isIntersecting;
+      else ctaVisibility.booking = e.isIntersecting;
+    });
+    updateStickyCta();
+  }, { threshold: 0.15 });
+  ['heroBookBtn', 'bookingArea'].forEach((id) => $(id) && io.observe($(id)));
 }
 
 function handleNavClick(btn) {
@@ -219,6 +264,8 @@ async function loadAll() {
     renderServices();
     renderOffers();
     renderPolicy();
+    renderShowcase();
+    renderFromPrice();
     updateStatusBadges();
     if (activePanel === 'reserve') renderCalendar();
     checkCancelButton();
@@ -382,6 +429,10 @@ async function wizardNext() {
     if (!normalizePhone(raw)) return toast(t('phoneInvalid'), 'error');
     const refRaw = $('referrerInput')?.value.trim() || '';
     if (refRaw && !normalizePhone(refRaw)) return toast(t('referrerInvalid'), 'error');
+    if (!$('consentInput')?.checked) {
+      $('consentInput')?.closest('.consent-check')?.classList.add('is-error');
+      return toast(t('consentRequired'), 'error');
+    }
 
     $('wizardNext').disabled = true;
     try {
@@ -472,6 +523,122 @@ function renderPolicy() {
   if ($('depositPolicy')) $('depositPolicy').textContent = policyText();
 }
 
+/* ── Vitrine : galerie, barbier, contacts ── */
+function renderShowcase() {
+  const lang = window.LKi18n.getLang();
+
+  // Galerie
+  const gallery = settings.gallery || [];
+  $('gallerySection').hidden = gallery.length === 0;
+  $('galleryGrid').innerHTML = gallery.map((g) => `
+    <button type="button" class="gallery-item" data-src="/gallery/${esc(g.file)}">
+      <img src="/gallery/${esc(g.file)}" alt="${esc(g.alt || t('photoAlt'))}" loading="lazy" decoding="async" />
+    </button>`).join('');
+  $('galleryGrid').querySelectorAll('.gallery-item').forEach((btn) => {
+    btn.addEventListener('click', () => openLightbox(btn.dataset.src));
+  });
+
+  // Barbier
+  const about = (lang === 'fr' && settings.aboutTextFr) ? settings.aboutTextFr : settings.aboutText;
+  $('aboutSection').hidden = !(about || settings.barberName);
+  $('aboutContent').innerHTML = `
+    ${settings.barberName ? `<div class="about-name">✂️ ${esc(settings.barberName)}</div>` : ''}
+    ${about ? `<p class="about-text">${esc(about)}</p>` : ''}`;
+
+  // Contacts
+  const rows = [];
+  const address = (settings.salonAddress || '').trim();
+  if (address) rows.push(`<div class="contact-row"><span>📍 ${t('addressLabel')}</span><strong>${esc(address)}</strong></div>`);
+  const tel = normalizePhone(settings.salonPhone);
+  if (settings.salonPhone) {
+    rows.push(`<div class="contact-row"><span>📞 ${t('phone')}</span><strong>${tel ? `<a href="tel:${tel}">${esc(settings.salonPhone)}</a>` : esc(settings.salonPhone)}</strong></div>`);
+  }
+  const hours = `${String(settings.openingHour ?? 9).padStart(2, '0')}:00–${String(settings.closingHour ?? 19).padStart(2, '0')}:00`;
+  rows.push(`<div class="contact-row"><span>🕒 ${t('hoursLabel')}</span><strong>${hours} · ${esc(t('scheduleLabel', settings.workDays ?? 2, settings.offDays ?? 2))}</strong></div>`);
+
+  const buttons = [];
+  const mapUrl = settings.mapUrl || (address ? 'https://yandex.ru/maps/?text=' + encodeURIComponent('LK Studio ' + address) : '');
+  if (mapUrl) buttons.push(`<a class="btn btn-primary btn-sm" href="${esc(mapUrl)}" target="_blank" rel="noopener">🗺 ${t('openMap')}</a>`);
+  if (tel) buttons.push(`<a class="btn btn-secondary btn-sm" href="tel:${tel}">📞 ${t('callUs')}</a>`);
+  const so = settings.socials || {};
+  if (so.telegram) buttons.push(`<a class="btn btn-ghost btn-sm" href="${esc(so.telegram)}" target="_blank" rel="noopener">Telegram</a>`);
+  if (so.vk) buttons.push(`<a class="btn btn-ghost btn-sm" href="${esc(so.vk)}" target="_blank" rel="noopener">ВКонтакте</a>`);
+  if (so.whatsapp) buttons.push(`<a class="btn btn-ghost btn-sm" href="${esc(so.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>`);
+
+  $('contactContent').innerHTML = rows.join('') + (buttons.length ? `<div class="contact-actions">${buttons.join('')}</div>` : '');
+}
+
+function openLightbox(src) {
+  $('lightboxImg').src = src;
+  $('lightbox').hidden = false;
+}
+
+function closeLightbox() {
+  $('lightbox').hidden = true;
+  $('lightboxImg').src = '';
+}
+
+/* Admin : photos réduites dans le navigateur (max 1600 px, JPEG) avant l'envoi -> chargement rapide pour les clients. */
+function resizeImage(file, max = 1600, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.src = url;
+  });
+}
+
+function renderGalleryAdmin() {
+  const box = $('galleryAdmin');
+  if (!box) return;
+  const gallery = settings.gallery || [];
+  box.innerHTML = gallery.length
+    ? gallery.map((g) => `
+      <div class="gallery-admin-item">
+        <img src="/gallery/${esc(g.file)}" alt="" loading="lazy" />
+        <button type="button" class="gallery-del" data-id="${esc(g.id)}" aria-label="Supprimer">×</button>
+      </div>`).join('')
+    : '<p class="small">Aucune photo pour l\'instant.</p>';
+  box.querySelectorAll('.gallery-del').forEach((btn) => btn.addEventListener('click', async () => {
+    if (!confirmAction('Supprimer cette photo de la galerie ?')) return;
+    try {
+      const r = await api('/api/admin/gallery/' + encodeURIComponent(btn.dataset.id), { method: 'DELETE' });
+      settings.gallery = r.gallery;
+      renderGalleryAdmin();
+      renderShowcase();
+    } catch { toast('Erreur de suppression.', 'error'); }
+  }));
+}
+
+async function uploadGallery(files) {
+  let added = 0;
+  for (const file of files) {
+    try {
+      const dataUrl = await resizeImage(file);
+      const r = await api('/api/admin/gallery', { method: 'POST', body: JSON.stringify({ dataUrl }) });
+      settings.gallery = r.gallery;
+      added++;
+      renderGalleryAdmin();
+    } catch (e) {
+      toast(e?.data?.error || `Photo refusée : ${file.name}`, 'error');
+    }
+  }
+  if (added) {
+    toast(`${added} photo(s) ajoutée(s).`, 'success');
+    renderShowcase();
+  }
+  $('galleryInput').value = '';
+}
+
 /* Bloc « Наши предложения » : uniquement les offres activées par l'admin. */
 function renderOffers() {
   const section = $('offersSection');
@@ -516,6 +683,7 @@ function resetBooking() {
   $('nameInput').value = '';
   $('phoneInput').value = '';
   if ($('referrerInput')) $('referrerInput').value = '';
+  if ($('consentInput')) $('consentInput').checked = false;
   lastPreview = null;
   renderPricing();
   $('payBtn').disabled = true;
@@ -678,6 +846,7 @@ async function handlePay() {
   const name = $('nameInput').value.trim();
   const email = $('emailInput')?.value.trim() || '';
   if (!phone) return toast(t('phoneInvalid'), 'error');
+  if (!$('consentInput')?.checked) return toast(t('consentRequired'), 'error');
 
   $('payBtn').disabled = true;
 
@@ -693,6 +862,7 @@ async function handlePay() {
         email,
         serviceId: selectedService?.id || null,
         referrerPhone: normalizePhone($('referrerInput')?.value) || '',
+        consent: Boolean($('consentInput')?.checked),
       }),
     });
 
@@ -1111,7 +1281,8 @@ function showClientDetail(client) {
   selectedClient = client;
   $('clientDetailCard').hidden = false;
   $('clientDetailName').textContent = client.name || 'Client';
-  $('clientDetailPhone').textContent = client.phone + ' · ' + client.visits + ' visite(s)' + (client.email ? ' · ' + client.email : '');
+  $('clientDetailPhone').textContent = client.phone + ' · ' + client.visits + ' visite(s)' + (client.email ? ' · ' + client.email : '')
+    + ' · ' + (client.consentAt ? 'consentement le ' + new Date(client.consentAt).toLocaleDateString('fr-FR') : 'pas de consentement enregistré');
   if ($('clientNotes')) $('clientNotes').value = client.notes || '';
 
   const hist = $('clientHistory');
@@ -1122,6 +1293,24 @@ function showClientDetail(client) {
     </div>`).join('');
 
   $('clientDetailCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* Retrait du consentement (152-ФЗ) : efface nom, téléphone, email et notes du client. */
+async function eraseClient() {
+  if (!selectedClient || !currentUser.isAdmin) return;
+  const msg = `Supprimer définitivement les données de ${selectedClient.name || 'ce client'} (${selectedClient.phone}) ?\n\n`
+    + 'Nom, téléphone, email et notes seront effacés de toutes ses réservations. Ses avoirs et sa fidélité seront perdus. Action irréversible.';
+  if (!confirmAction(msg)) return;
+  try {
+    const r = await api('/api/admin/clients/' + encodeURIComponent(selectedClient.phone), { method: 'DELETE' });
+    toast(`Données supprimées (${r.count} réservation(s)).`, 'success');
+    $('clientDetailCard').hidden = true;
+    selectedClient = null;
+    await loadAll();
+    renderClients();
+  } catch {
+    toast('Erreur lors de la suppression.', 'error');
+  }
 }
 
 async function saveClientNotes() {
@@ -1170,6 +1359,18 @@ function renderSettings() {
   $('setSbpRecipient').value = settings.sbpRecipient || '';
   $('setDepositHold').value = settings.depositHoldMin ?? 60;
   $('setCancelCutoff').value = settings.cancelCutoffMin ?? 60;
+  $('setBarberName').value = settings.barberName || '';
+  $('setMapUrl').value = settings.mapUrl || '';
+  $('setAboutText').value = settings.aboutText || '';
+  $('setAboutTextFr').value = settings.aboutTextFr || '';
+  $('setSocialTelegram').value = settings.socials?.telegram || '';
+  $('setSocialVk').value = settings.socials?.vk || '';
+  $('setSocialWhatsapp').value = settings.socials?.whatsapp || '';
+  renderGalleryAdmin();
+  $('setOperatorName').value = settings.operatorName || '';
+  $('setOperatorStatus').value = settings.operatorStatus || '';
+  $('setOperatorInn').value = settings.operatorInn || '';
+  $('setPrivacyContact').value = settings.privacyContact || '';
   const of = settings.offers || {};
   $('offFirstOn').checked = Boolean(of.firstVisit?.enabled);
   $('offFirstAmount').value = of.firstVisit?.amount ?? 100;
@@ -1301,6 +1502,19 @@ async function saveSettings() {
         sbpRecipient: $('setSbpRecipient').value.trim(),
         depositHoldMin: Math.max(10, parseInt($('setDepositHold').value, 10) || 60),
         cancelCutoffMin: Math.max(0, parseInt($('setCancelCutoff').value, 10) || 0),
+        barberName: $('setBarberName').value.trim(),
+        mapUrl: $('setMapUrl').value.trim(),
+        aboutText: $('setAboutText').value.trim(),
+        aboutTextFr: $('setAboutTextFr').value.trim(),
+        socials: {
+          telegram: $('setSocialTelegram').value.trim(),
+          vk: $('setSocialVk').value.trim(),
+          whatsapp: $('setSocialWhatsapp').value.trim(),
+        },
+        operatorName: $('setOperatorName').value.trim(),
+        operatorStatus: $('setOperatorStatus').value.trim(),
+        operatorInn: $('setOperatorInn').value.trim(),
+        privacyContact: $('setPrivacyContact').value.trim(),
         offers: {
           firstVisit: { enabled: $('offFirstOn').checked, amount: Number($('offFirstAmount').value) },
           loyalty: { enabled: $('offLoyaltyOn').checked, every: Number($('offLoyaltyEvery').value), percent: Number($('offLoyaltyPercent').value) },
@@ -1317,6 +1531,10 @@ async function saveSettings() {
     updateDepositDisplay();
     updateSalonInfo();
     renderOffers();
+    renderShowcase();
+    const ignored = ['setMapUrl', 'setSocialTelegram', 'setSocialVk', 'setSocialWhatsapp']
+      .filter((id) => $(id).value.trim() && !/^https:\/\//.test($(id).value.trim()));
+    if (ignored.length) toast('Certains liens ont été ignorés : ils doivent commencer par https://', 'error');
     toast('Paramètres enregistrés.', 'success');
     renderCalendar();
   } catch (e) {
@@ -1400,6 +1618,8 @@ function refreshLanguage() {
   renderServices();
   renderOffers();
   renderPolicy();
+  renderShowcase();
+  renderFromPrice();
   updateSumService();
   renderPricing();
   renderCalendar();
@@ -1457,6 +1677,15 @@ async function init() {
   $('clientSearch')?.addEventListener('input', (e) => filterClients(e.target.value));
   $('closeClientDetail')?.addEventListener('click', () => { $('clientDetailCard').hidden = true; });
   $('saveClientNotes')?.addEventListener('click', saveClientNotes);
+  $('eraseClientBtn')?.addEventListener('click', eraseClient);
+  $('heroBookBtn')?.addEventListener('click', goToBooking);
+  $('stickyBookBtn')?.addEventListener('click', goToBooking);
+  watchCtaVisibility();
+  $('galleryInput')?.addEventListener('change', (e) => uploadGallery([...e.target.files]));
+  $('lightboxClose')?.addEventListener('click', closeLightbox);
+  $('lightbox')?.addEventListener('click', (e) => { if (e.target.id === 'lightbox') closeLightbox(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('lightbox').hidden) closeLightbox(); });
+  $('consentInput')?.addEventListener('change', (e) => e.target.closest('.consent-check')?.classList.remove('is-error'));
   $('exportAgenda')?.addEventListener('click', exportAgenda);
   $('testNotification')?.addEventListener('click', testNotification);
   $('refreshNotifications')?.addEventListener('click', renderNotificationsLog);

@@ -69,6 +69,20 @@
         "percent": 15
       }
     },
-    "cancelCutoffMin": 60
+    "cancelCutoffMin": 60,
+    "operatorName": "",
+    "operatorStatus": "",
+    "operatorInn": "",
+    "privacyContact": "",
+    "barberName": "",
+    "aboutText": "",
+    "aboutTextFr": "",
+    "mapUrl": "",
+    "socials": {
+      "telegram": "",
+      "vk": "",
+      "whatsapp": ""
+    },
+    "gallery": []
   }
 }

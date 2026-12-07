@@ -11,7 +11,8 @@ const schedule = require('./lib/schedule');
 const { salonDateISO, salonTimeHM, minutesUntil, normalizePhone } = require('./lib/locale');
 const offersLib = require('./lib/offers');
 const telegram = require('./lib/telegram');
-const { seedDataFile } = require('./lib/paths');
+const legal = require('./lib/legal');
+const { seedDataFile, dataFile } = require('./lib/paths');
 
 const PORT = process.env.PORT || 3000;
 // Aucun mot de passe par défaut : l'espace admin reste fermé tant que ADMIN_PASSWORD n'est pas défini.
@@ -155,8 +156,25 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
   res.json({ received: true });
 });
 
-app.use(express.json());
+// Corps JSON : 100 ko partout, sauf l'envoi de photos (galerie) limité à 4 Mo.
+const jsonSmall = express.json();
+const jsonPhoto = express.json({ limit: '4mb' });
+app.use((req, res, next) => (req.path === '/api/admin/gallery' ? jsonPhoto : jsonSmall)(req, res, next));
 app.use(express.static(path.join(__dirname, 'public')));
+
+/* Photos de la galerie : stockées dans storage/gallery (hors git), servies sans exposer le reste du dossier. */
+const GALLERY_DIR = path.dirname(dataFile('gallery/.keep'));
+if (!fs.existsSync(GALLERY_DIR)) fs.mkdirSync(GALLERY_DIR, { recursive: true });
+app.get('/gallery/:file', (req, res) => {
+  const file = String(req.params.file || '');
+  if (!/^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(file)) return res.status(404).end();
+  const full = path.join(GALLERY_DIR, file);
+  if (!fs.existsSync(full)) return res.status(404).end();
+  const type = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[file.split('.').pop()];
+  res.setHeader('Content-Type', type);
+  res.setHeader('Cache-Control', 'public, max-age=604800');
+  fs.createReadStream(full).pipe(res);
+});
 
 app.get('/api/health', (_req, res) => {
   res.json({
@@ -333,6 +351,7 @@ app.get('/api/admin/clients', requireAdmin, (_req, res) => {
     c.visits++;
     if (b.name && !c.name) c.name = b.name;
     if (b.email && !c.email) c.email = b.email;
+    if (b.consentAt && (!c.consentAt || b.consentAt > c.consentAt)) c.consentAt = b.consentAt;
     c.history.push({
       id: b.id,
       date: b.date,
@@ -369,9 +388,16 @@ app.get('/api/admin/export/agenda', requireAdmin, (_req, res) => {
     .filter((b) => b.status !== 'cancelled')
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 
-  const header = 'Date,Heure,Client,Téléphone,Prestation,Statut,Paiement\n';
+  const header = 'Date,Heure,Client,Téléphone,Prestation,Statut,Paiement,Consentement\n';
+  const cell = (v) => {
+    const t = String(v ?? '');
+    // anti-injection de formules Excel (les numéros +7… restent intacts)
+    const safe = /^[=+\-@]/.test(t) && !/^\+\d+$/.test(t) ? "'" + t : t;
+    return /[",\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
+  };
   const body = rows.map((b) =>
-    [b.date, b.time, b.name || '', b.phone, b.serviceName || '', b.status, b.paymentMethod || ''].join(',')
+    [b.date, b.time, b.name || '', b.phone, b.serviceName || '', b.status, b.paymentMethod || '', b.consentAt ? b.consentAt.slice(0, 10) : '']
+      .map(cell).join(',')
   ).join('\n');
 
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -406,11 +432,15 @@ app.post('/api/create-booking-intent', async (req, res) => {
   const name = clean(body.name, 80);
   const email = clean(body.email, 120);
   const serviceId = clean(body.serviceId, 40);
+  const consent = body.consent === true; // case « согласие на обработку ПДн » (152-ФЗ, ст. 9)
   const refRaw = clean(body.referrerPhone, 30);
   const referrerPhone = refRaw ? normalizePhone(refRaw) : null;
 
   if (!DATE_RE.test(date) || !TIME_RE.test(time) || userId.length < 8 || !phone || !serviceId) {
     return res.status(400).json({ error: 'Champs requis manquants ou invalides' });
+  }
+  if (!consent) {
+    return res.status(400).json({ error: 'Consentement requis', field: 'consent' });
   }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Email invalide' });
@@ -458,6 +488,8 @@ app.post('/api/create-booking-intent', async (req, res) => {
     discount: offer.discount,
     total: offer.total,
     creditUsed: offer.creditUsed,
+    consentAt: new Date().toISOString(),
+    consentVersion: legal.CONSENT_VERSION,
     status: 'pending',
     createdAt: new Date().toISOString(),
     pendingUntil,
@@ -669,10 +701,23 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     'pendingTimeoutSec', 'depositAmount', 'adminComment', 'salonPhone',
     'salonAddress', 'services', 'notificationsEnabled',
     'sbpPhone', 'sbpBank', 'sbpRecipient', 'depositHoldMin', 'cancelCutoffMin',
+    'operatorName', 'operatorStatus', 'operatorInn', 'privacyContact',
   ];
   const store = readStore();
   for (const key of allowed) {
     if (req.body[key] !== undefined) store.settings[key] = req.body[key];
+  }
+  // Vitrine : textes limités, liens uniquement en https (pas de javascript: ou autre)
+  const httpsOnly = (v) => (typeof v === 'string' && /^https:\/\/[^\s"'<>]+$/.test(v.trim()) ? v.trim().slice(0, 300) : '');
+  if (req.body.barberName !== undefined) store.settings.barberName = clean(req.body.barberName, 80);
+  if (req.body.aboutText !== undefined) store.settings.aboutText = clean(req.body.aboutText, 800);
+  if (req.body.aboutTextFr !== undefined) store.settings.aboutTextFr = clean(req.body.aboutTextFr, 800);
+  if (req.body.mapUrl !== undefined) store.settings.mapUrl = httpsOnly(req.body.mapUrl);
+  if (req.body.socials && typeof req.body.socials === 'object') {
+    const so = req.body.socials;
+    store.settings.socials = {
+      telegram: httpsOnly(so.telegram), vk: httpsOnly(so.vk), whatsapp: httpsOnly(so.whatsapp),
+    };
   }
   if (req.body.offers && typeof req.body.offers === 'object') {
     const o = req.body.offers;
@@ -750,6 +795,77 @@ app.delete('/api/admin/bookings/:id', requireAdmin, async (req, res) => {
   writeStore(store);
   notifications.notifyBooking('cancellation', booking, store.settings);
   res.json({ ok: true, creditKept: booking.depositCredit + (Number(booking.creditUsed) || 0) });
+});
+
+/* ---------- Galerie « Наши работы » (admin) ---------- */
+const GALLERY_MAX = 24;
+function detectImage(buf) {
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf.length > 8 && buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return 'webp';
+  return null;
+}
+
+app.post('/api/admin/gallery', requireAdmin, (req, res) => {
+  const store = readStore();
+  const gallery = store.settings.gallery || [];
+  if (gallery.length >= GALLERY_MAX) return res.status(400).json({ error: `Maximum ${GALLERY_MAX} photos` });
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.dataUrl || ''));
+  if (!m) return res.status(400).json({ error: 'Image invalide' });
+  const buf = Buffer.from(m[2], 'base64');
+  const ext = detectImage(buf); // on vérifie le vrai contenu, pas seulement le nom
+  if (!ext) return res.status(400).json({ error: 'Format non reconnu (JPEG, PNG ou WebP)' });
+  if (buf.length > 2.5 * 1024 * 1024) return res.status(400).json({ error: 'Photo trop lourde' });
+  const file = `${uuidv4()}.${ext}`;
+  fs.writeFileSync(path.join(GALLERY_DIR, file), buf);
+  const item = { id: file.split('.')[0], file, alt: clean(req.body?.alt, 120) };
+  store.settings.gallery = [...gallery, item];
+  writeStore(store);
+  res.json({ ok: true, item, gallery: store.settings.gallery });
+});
+
+app.delete('/api/admin/gallery/:id', requireAdmin, (req, res) => {
+  const store = readStore();
+  const gallery = store.settings.gallery || [];
+  const item = gallery.find((g) => g.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Photo introuvable' });
+  store.settings.gallery = gallery.filter((g) => g.id !== item.id);
+  writeStore(store);
+  try { fs.unlinkSync(path.join(GALLERY_DIR, item.file)); } catch { /* déjà supprimée */ }
+  res.json({ ok: true, gallery: store.settings.gallery });
+});
+
+/* Documents 152-ФЗ (russe ; ?lang=fr pour la traduction) */
+app.get('/soglasie', (req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(legal.consentPage(readStore().settings, req.query.lang === 'fr' ? 'fr' : 'ru'));
+});
+app.get('/privacy', (req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(legal.privacyPage(readStore().settings, req.query.lang === 'fr' ? 'fr' : 'ru'));
+});
+
+/* Admin : retrait du consentement -> données du client effacées (anonymisées) dans toutes ses réservations. */
+app.delete('/api/admin/clients/:phone', requireAdmin, (req, res) => {
+  const phone = decodeURIComponent(req.params.phone);
+  const store = readStore();
+  const anon = 'supprimé-' + crypto.createHash('sha256').update(phone).digest('hex').slice(0, 8);
+  let count = 0;
+  for (const b of store.bookings) {
+    if (b.phone === phone) {
+      b.phone = anon;
+      b.name = '';
+      b.email = '';
+      b.userId = '';
+      b.erasedAt = new Date().toISOString();
+      count++;
+    }
+    if (b.discount?.referrerPhone === phone) b.discount.referrerPhone = anon;
+  }
+  delete store.clientNotes[phone];
+  writeStore(store);
+  notifications.appendLog({ channel: 'admin', to: 'salon', subject: 'Données client supprimées (152-ФЗ)', body: `${count} réservation(s) anonymisée(s).`, status: 'info' });
+  res.json({ ok: true, count });
 });
 
 app.get('*', (_req, res) => {

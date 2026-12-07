@@ -42,6 +42,25 @@ Pour tester sans rien encaisser : `PAYMENT_SIMULATION=true` dans `.env`.
 Le prix final est toujours calculé par le serveur ; le client voit prix, réduction, total, acompte et reste à payer au salon.
 Réglages : **Paramètres → Offres clients**.
 
+## Mise en ligne
+
+Serveur Ubuntu **en Russie** (exigence 152-ФЗ) : voir **[deploy/DEPLOIEMENT.md](deploy/DEPLOIEMENT.md)** — une commande installe tout (Node.js, service, nginx, HTTPS, pare-feu, sauvegarde nocturne).
+
+## Vitrine du salon
+
+Admin → Paramètres → **Vitrine du salon** :
+- **Photos « Наши работы »** (24 max) : ajoutées depuis le téléphone ou le PC, réduites automatiquement, stockées dans `storage/gallery/` (hors git).
+- **Barbier** : nom + présentation (russe, français facultatif).
+- **Contacts** : adresse et téléphone (Message d'accueil), lien Yandex Maps (sinon recherche automatique par l'adresse), Telegram, VK, WhatsApp (liens `https://` uniquement).
+
+## Données personnelles (152-ФЗ)
+
+- Case **« согласие на обработку персональных данных »** obligatoire, décochée par défaut ; date et version enregistrées avec chaque réservation.
+- Deux documents séparés, générés depuis les réglages : **/soglasie** (consentement) et **/privacy** (politique) — `?lang=fr` pour la traduction.
+- Admin → Paramètres → **Données personnelles** : nom complet de l'opérateur, statut, ИНН, contact.
+- Admin → Clients → **Supprimer les données du client** (retrait du consentement).
+- ⚠ Les données doivent être stockées sur un serveur **en Russie** (ч. 5 ст. 18 152-ФЗ). Modèles de textes à faire valider par un juriste.
+
 ## Annulation et avoir (pas de remboursement)
 
 - **Annulation au moins 1 h avant** (réglable : `Paramètres → Annulation sans perte jusqu'à`) : l'acompte payé devient un **avoir**.
