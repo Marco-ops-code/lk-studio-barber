@@ -42,6 +42,13 @@ Pour tester sans rien encaisser : `PAYMENT_SIMULATION=true` dans `.env`.
 Le prix final est toujours calculé par le serveur ; le client voit prix, réduction, total, acompte et reste à payer au salon.
 Réglages : **Paramètres → Offres clients**.
 
+## Vitrine du salon
+
+Admin → Paramètres → **Vitrine du salon** :
+- **Photos « Наши работы »** (24 max) : ajoutées depuis le téléphone ou le PC, réduites automatiquement, stockées dans `storage/gallery/` (hors git).
+- **Barbier** : nom + présentation (russe, français facultatif).
+- **Contacts** : adresse et téléphone (Message d'accueil), lien Yandex Maps (sinon recherche automatique par l'adresse), Telegram, VK, WhatsApp (liens `https://` uniquement).
+
 ## Données personnelles (152-ФЗ)
 
 - Case **« согласие на обработку персональных данных »** obligatoire, décochée par défaut ; date et version enregistrées avec chaque réservation.
