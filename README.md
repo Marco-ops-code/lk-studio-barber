@@ -12,6 +12,15 @@ npm start
 
 Ouvrez [http://localhost:3000](http://localhost:3000)
 
+## Russie : langue, roubles, fuseau horaire
+
+- **Site client en russe par défaut**, bouton **FR** en haut pour passer en français. L'espace admin reste en français.
+- **Prix en roubles (₽)** partout (prestations, acompte, statistiques).
+- **Téléphone** : `8 900…`, `9001234567` ou `+7 (900)…` sont acceptés et enregistrés au format `+79001234567`.
+- **Fuseau horaire** du salon : `SALON_TZ` (par défaut `Europe/Moscow`). Les créneaux déjà passés aujourd'hui ne sont plus réservables.
+- **Emails / SMS** aux clients envoyés en russe.
+- Traduction française d'une prestation : champ `fr` dans `data/store.json` (ex. `"fr": { "name": "Coupe homme", "description": "…" }`).
+
 ## Fonctionnalités
 
 - **Réservation client** — calendrier, créneaux horaires, dépôt

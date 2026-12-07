@@ -10,15 +10,45 @@
     "closingHour": 19,
     "slotIntervalMin": 30,
     "pendingTimeoutSec": 900,
-    "depositAmount": 15,
-    "adminComment": "Bienvenue — réservez votre créneau en quelques clics.",
-    "salonPhone": "06 00 00 00 00",
-    "salonAddress": "Votre adresse ici",
+    "depositAmount": 300,
+    "adminComment": "",
+    "salonPhone": "+7 900 000-00-00",
+    "salonAddress": "Адрес салона (укажите в настройках)",
     "notificationsEnabled": true,
     "services": [
-      { "id": "s1", "name": "Coupe", "price": 25, "duration": 30, "description": "Coupe classique, fade ou dégradé" },
-      { "id": "s2", "name": "Barbe", "price": 15, "duration": 20, "description": "Taille, contours et finitions" },
-      { "id": "s3", "name": "Combo", "price": 35, "duration": 50, "description": "Coupe + barbe — forfait complet" }
+      {
+        "id": "s1",
+        "name": "Мужская стрижка",
+        "price": 900,
+        "duration": 30,
+        "description": "Классика, фейд или переход",
+        "fr": {
+          "name": "Coupe homme",
+          "description": "Classique, fade ou dégradé"
+        }
+      },
+      {
+        "id": "s2",
+        "name": "Борода",
+        "price": 500,
+        "duration": 20,
+        "description": "Моделирование, контуры и финиш",
+        "fr": {
+          "name": "Barbe",
+          "description": "Taille, contours et finitions"
+        }
+      },
+      {
+        "id": "s3",
+        "name": "Стрижка + борода",
+        "price": 1300,
+        "duration": 50,
+        "description": "Комплекс по выгодной цене",
+        "fr": {
+          "name": "Coupe + barbe",
+          "description": "Forfait complet à prix réduit"
+        }
+      }
     ]
   }
 }

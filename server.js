@@ -8,6 +8,7 @@ const { v4: uuidv4 } = require('uuid');
 const payments = require('./lib/payments');
 const notifications = require('./lib/notifications');
 const schedule = require('./lib/schedule');
+const { salonDateISO, salonTimeHM, normalizePhone } = require('./lib/locale');
 const { seedDataFile } = require('./lib/paths');
 
 const PORT = process.env.PORT || 3000;
@@ -189,7 +190,7 @@ app.get('/api/bookings', (req, res) => {
 
 app.get('/api/stats', requireAdmin, (_req, res) => {
   const store = purgeExpiredPending(readStore());
-  const today = new Date().toISOString().slice(0, 10);
+  const today = salonDateISO();
   const bookings = store.bookings;
   res.json({
     today: bookings.filter((b) => b.date === today && b.status === 'confirmed').length,
@@ -206,15 +207,14 @@ app.get('/api/stats', requireAdmin, (_req, res) => {
 app.get('/api/stats/advanced', requireAdmin, (_req, res) => {
   const store = purgeExpiredPending(readStore());
   const bookings = store.bookings;
-  const deposit = store.settings.depositAmount || 15;
-  const now = new Date();
-  const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  const deposit = store.settings.depositAmount || 0;
+  const monthStart = salonDateISO().slice(0, 8) + '01';
 
   const confirmed = bookings.filter((b) => b.status === 'confirmed');
   const confirmedMonth = confirmed.filter((b) => b.date >= monthStart);
   const cancelled = bookings.filter((b) => b.status === 'cancelled');
 
-  const weekDays = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+  const weekDays = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']; // admin en français
   const byWeekday = weekDays.map((label, i) => ({
     label,
     count: confirmed.filter((b) => new Date(b.date + 'T12:00:00').getDay() === i).length,
@@ -334,8 +334,8 @@ app.post('/api/admin/notifications/test', requireAdmin, async (_req, res) => {
   const store = readStore();
   const fake = {
     name: 'Test',
-    phone: store.settings.salonPhone || '0600000000',
-    date: new Date().toISOString().slice(0, 10),
+    phone: normalizePhone(store.settings.salonPhone) || '+79000000000',
+    date: salonDateISO(),
     time: '10:00',
     serviceName: 'Coupe',
   };
@@ -348,19 +348,19 @@ app.post('/api/create-booking-intent', async (req, res) => {
   const date = clean(body.date, 10);
   const time = clean(body.time, 5);
   const userId = clean(body.userId, 100);
-  const phone = clean(body.phone, 30);
+  const phone = normalizePhone(clean(body.phone, 30));
   const name = clean(body.name, 80);
   const email = clean(body.email, 120);
   const serviceId = clean(body.serviceId, 40) || null;
   const serviceName = clean(body.serviceName, 80) || null;
 
-  if (!DATE_RE.test(date) || !TIME_RE.test(time) || userId.length < 8 || phone.replace(/\D/g, '').length < 6) {
+  if (!DATE_RE.test(date) || !TIME_RE.test(time) || userId.length < 8 || !phone) {
     return res.status(400).json({ error: 'Champs requis manquants ou invalides' });
   }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Email invalide' });
   }
-  if (date < new Date().toISOString().slice(0, 10)) {
+  if (date < salonDateISO() || (date === salonDateISO() && time <= salonTimeHM())) {
     return res.status(400).json({ error: 'Date passée' });
   }
 

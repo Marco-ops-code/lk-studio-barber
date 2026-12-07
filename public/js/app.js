@@ -1,4 +1,7 @@
-/* LK Studio BarberShop — Frontend v3 (Phases 2 & 3) */
+/* LK Studio BarberShop — Frontend v3 (Phases 2 & 3)
+   Côté client : russe par défaut, français en option (voir i18n.js). Espace admin : français. */
+
+const { t, money, normalizePhone, serviceText, esc } = window.LKi18n;
 
 function resolveApiBase() {
   const { protocol, hostname, port } = window.location;
@@ -71,7 +74,7 @@ async function api(path, opts = {}) {
   // Session admin expirée (ou serveur redémarré) : on repasse en mode client et on réessaie une fois.
   if (res.status === 401 && adminToken && !opts._retried) {
     clearAdminSession();
-    toast('Session admin expirée — reconnectez-vous.', 'info');
+    toast(t('sessionExpired'), 'info');
     return api(path, { ...opts, _retried: true });
   }
   if (!res.ok) throw { status: res.status, data };
@@ -117,7 +120,7 @@ function updateThemeMeta(theme) {
 
 function updateThemeLabel(theme) {
   const label = document.querySelector('.theme-label');
-  if (label) label.textContent = theme === 'dark' ? 'Mode clair' : 'Mode sombre';
+  if (label) label.textContent = theme === 'dark' ? t('themeLight') : t('themeDark');
 }
 
 /* ── Navigation ── */
@@ -147,7 +150,7 @@ function showPanel(name) {
   closeSidebar();
 
   const titles = {
-    reserve: 'Réserver un créneau',
+    reserve: t('pageReserve'),
     dashboard: 'Tableau de bord',
     agenda: 'Agenda',
     clients: 'Clients',
@@ -218,9 +221,10 @@ async function loadAll() {
     if (activePanel === 'reserve') renderCalendar();
     checkCancelButton();
   } catch (err) {
-    const msg = err?.network
-      ? 'Serveur arrêté — lancez npm start dans le dossier STUDIO LK, puis ouvrez http://localhost:3000'
-      : (err?.data?.error || 'Connexion au serveur impossible');
+    const local = window.location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    const msg = err?.network && local
+      ? 'Serveur arrêté — lancez npm start, puis ouvrez http://localhost:3000'
+      : t('serverDown');
     showConnectionError(msg);
   }
 }
@@ -235,23 +239,27 @@ function isSlotBlocked(iso, time) {
 }
 
 function updateDepositDisplay() {
-  const dep = settings.depositAmount ?? 15;
-  if ($('sumDeposit')) $('sumDeposit').textContent = dep + ' €';
+  const dep = settings.depositAmount ?? 0;
+  if ($('sumDeposit')) $('sumDeposit').textContent = money(dep);
 }
 
 function updateSalonInfo() {
   const el = $('salonInfo');
   if (!el) return;
   const parts = [];
-  if (settings.salonPhone) parts.push(`📞 ${settings.salonPhone}`);
-  if (settings.salonAddress) parts.push(`📍 ${settings.salonAddress}`);
+  if (settings.salonPhone) {
+    const tel = normalizePhone(settings.salonPhone);
+    parts.push(tel ? `📞 <a href="tel:${tel}">${esc(settings.salonPhone)}</a>` : `📞 ${esc(settings.salonPhone)}`);
+  }
+  if (settings.salonAddress) parts.push(`📍 ${esc(settings.salonAddress)}`);
   el.innerHTML = parts.map((p) => `<span>${p}</span>`).join('');
 }
 
+/* Date LOCALE au format AAAA-MM-JJ.
+   (toISOString() passait en UTC : à Moscou, minuit devenait la veille à 21 h → mauvais jour enregistré.) */
 function startOfDayISO(d) {
   const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x.toISOString().slice(0, 10);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 }
 
 function isOpenDay(isoDate) {
@@ -273,15 +281,22 @@ function isOpenDay(isoDate) {
 }
 
 function updateScheduleHints() {
-  const label = settings.scheduleLabel || `${settings.workDays ?? 2}j ouvrés / ${settings.offDays ?? 2}j off`;
+  const label = t('scheduleLabel', settings.workDays ?? 2, settings.offDays ?? 2);
   const hint = $('scheduleHint');
   const calHint = $('calendarScheduleHint');
-  if (hint) hint.textContent = '📅 Planning : ' + label;
-  if (calHint) calHint.textContent = 'Jours ouverts : ' + label;
+  if (hint) hint.textContent = t('schedulePrefix') + label;
+  if (calHint) calHint.textContent = t('openDays') + label;
+}
+
+/* Espace admin : toujours en français. */
+function formatDateAdmin(iso) {
+  return new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+  });
 }
 
 function formatDateFR(iso) {
-  return new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', {
+  return new Date(iso + 'T12:00:00').toLocaleDateString(window.LKi18n.locale(), {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
   });
 }
@@ -293,17 +308,17 @@ function renderServices() {
   grid.innerHTML = '';
   const services = settings.services || [];
   if (!services.length) {
-    grid.innerHTML = '<p class="small">Prestations à venir.</p>';
+    grid.innerHTML = `<p class="small">${esc(t('servicesSoon'))}</p>`;
     return;
   }
   services.forEach((s) => {
     const card = document.createElement('div');
     card.className = 'service-card' + (selectedService?.id === s.id ? ' selected' : '');
     card.innerHTML = `
-      <div class="service-name">${s.name}</div>
-      <div class="service-price">${s.price} €</div>
-      <div class="service-desc">${s.description || ''}</div>
-      <div class="service-duration">${s.duration} min</div>`;
+      <div class="service-name">${esc(serviceText(s, 'name'))}</div>
+      <div class="service-price">${money(s.price)}</div>
+      <div class="service-desc">${esc(serviceText(s, 'description'))}</div>
+      <div class="service-duration">${Number(s.duration) || 0} ${t('minutes')}</div>`;
     card.addEventListener('click', () => {
       selectedService = s;
       renderServices();
@@ -316,7 +331,7 @@ function renderServices() {
 function updateSumService() {
   if ($('sumService')) {
     $('sumService').textContent = selectedService
-      ? `${selectedService.name} (${selectedService.price} €)`
+      ? `${serviceText(selectedService, 'name')} (${money(selectedService.price)})`
       : '—';
   }
 }
@@ -341,10 +356,10 @@ function setBookingStep(step) {
 
   if (step === 2) {
     $('wizardNext').disabled = !selectedTime;
-    $('wizardNext').textContent = 'Continuer';
+    $('wizardNext').textContent = t('next');
   } else if (step === 3) {
     $('wizardNext').disabled = false;
-    $('wizardNext').textContent = 'Continuer';
+    $('wizardNext').textContent = t('next');
   } else {
     $('wizardNext').disabled = true;
   }
@@ -352,11 +367,12 @@ function setBookingStep(step) {
 
 function wizardNext() {
   if (bookingStep === 2) {
-    if (!selectedTime) return toast('Choisissez un créneau.', 'error');
+    if (!selectedTime) return toast(t('pickSlotToast'), 'error');
     setBookingStep(3);
   } else if (bookingStep === 3) {
-    const phone = $('phoneInput').value.trim();
-    if (!phone) return toast('Renseignez votre téléphone.', 'error');
+    const raw = $('phoneInput').value.trim();
+    if (!raw) return toast(t('phoneToast'), 'error');
+    if (!normalizePhone(raw)) return toast(t('phoneInvalid'), 'error');
     updateSumService();
     $('sumDate').textContent = formatDateFR(startOfDayISO(selectedDate));
     $('sumTime').textContent = selectedTime;
@@ -390,11 +406,11 @@ function updatePaymentModeHint() {
   const el = $('paymentModeHint');
   if (!el) return;
   if (settings.stripeEnabled) {
-    el.textContent = 'Paiement sécurisé par carte (Stripe).';
-    if ($('payBtn')) $('payBtn').textContent = 'Payer avec Stripe';
+    el.textContent = t('payOnline');
+    if ($('payBtn')) $('payBtn').textContent = t('payOnlineBtn');
   } else {
-    el.textContent = 'Mode simulation — le dépôt sera confirmé manuellement.';
-    if ($('payBtn')) $('payBtn').textContent = 'Confirmer & payer le dépôt';
+    el.textContent = t('paySimulated');
+    if ($('payBtn')) $('payBtn').textContent = t('paySimulatedBtn');
   }
 }
 
@@ -411,18 +427,19 @@ async function handlePaymentReturn() {
         await loadAll();
         window.history.replaceState({}, '', window.location.pathname);
       } catch {
-        toast('Paiement reçu — actualisez si la réservation n\'apparaît pas.', 'info');
+        toast(t('paymentReceived'), 'info');
       }
     }
   } else if (payment === 'cancelled') {
-    toast('Paiement annulé.', 'info');
+    toast(t('paymentCancelled'), 'info');
     window.history.replaceState({}, '', window.location.pathname);
   }
 }
 
 /* ── Calendar ── */
 function renderCalendar() {
-  $('monthLabel').textContent = currentDate.toLocaleString('fr-FR', { month: 'long', year: 'numeric' });
+  const monthName = currentDate.toLocaleString(window.LKi18n.locale(), { month: 'long' });
+  $('monthLabel').textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1) + ' ' + currentDate.getFullYear();
   const body = $('calendarBody');
   body.innerHTML = '';
 
@@ -488,6 +505,9 @@ function renderSlotsForDate(d) {
   const open = settings.openingHour ?? 9;
   const close = settings.closingHour ?? 19;
   const step = settings.slotIntervalMin ?? 30;
+  const now = new Date();
+  const isToday = iso === startOfDayISO(now);
+  const nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   let hasSlots = false;
 
   for (let h = open; h < close; h++) {
@@ -498,18 +518,18 @@ function renderSlotsForDate(d) {
       el.textContent = time;
       hasSlots = true;
 
-      if (isSlotBlocked(iso, time)) {
+      if (isSlotBlocked(iso, time) || (isToday && time <= nowHM)) {
         el.classList.add('blocked-slot');
-        el.title = 'Indisponible';
+        el.title = t('unavailable');
       } else {
         const b = bookings.find((x) => x.date === iso && x.time === time && x.status !== 'cancelled');
         if (b) {
           if (b.status === 'confirmed') {
             if (b.userId === currentUser.id) el.classList.add('mine');
-            else { el.classList.add('booked'); el.title = 'Réservé'; }
+            else { el.classList.add('booked'); el.title = t('booked'); }
           } else if (b.status === 'pending') {
             if (b.userId === currentUser.id) el.classList.add('mine', 'pending');
-            else { el.classList.add('pending', 'pending-other'); el.title = 'Paiement en cours'; }
+            else { el.classList.add('pending', 'pending-other'); el.title = t('paymentInProgress'); }
           }
         } else {
           el.addEventListener('click', () => {
@@ -529,11 +549,11 @@ function renderSlotsForDate(d) {
 
 /* ── Booking & confirmation ── */
 async function handlePay() {
-  if (!selectedDate || !selectedTime) return toast('Sélectionnez une date et un créneau.', 'error');
-  const phone = $('phoneInput').value.trim();
+  if (!selectedDate || !selectedTime) return toast(t('pickDateSlotToast'), 'error');
+  const phone = normalizePhone($('phoneInput').value);
   const name = $('nameInput').value.trim();
   const email = $('emailInput')?.value.trim() || '';
-  if (!phone) return toast('Renseignez votre numéro de téléphone.', 'error');
+  if (!phone) return toast(t('phoneInvalid'), 'error');
 
   $('payBtn').disabled = true;
 
@@ -557,8 +577,8 @@ async function handlePay() {
       return;
     }
 
-    const deposit = data.depositAmount ?? 15;
-    if (!confirmAction(`Confirmer le paiement du dépôt de ${deposit} € ?`)) {
+    const deposit = data.depositAmount ?? 0;
+    if (!confirmAction(t('confirmDeposit', money(deposit)))) {
       await api('/api/cancel-pending', {
         method: 'POST',
         body: JSON.stringify({ bookingId: data.bookingId, userId: currentUser.id }),
@@ -583,7 +603,11 @@ async function handlePay() {
     await loadAll();
     $('cancelBtn').disabled = false;
   } catch (e) {
-    toast(e.data?.error || e.message || 'Erreur lors de la réservation.', 'error');
+    const msg = e?.status === 409 ? t('slotTaken')
+      : e?.data?.error === 'Date passée' ? t('pastDate')
+        : e?.status === 400 ? t('invalidForm')
+          : e?.network ? t('serverDown') : t('bookingError');
+    toast(msg, 'error');
     $('payBtn').disabled = false;
     await loadAll();
     if (selectedDate) renderSlotsForDate(selectedDate);
@@ -592,12 +616,14 @@ async function handlePay() {
 
 function showConfirmationModal(booking, deposit) {
   const recap = $('confirmRecap');
+  const svc = (settings.services || []).find((s) => s.id === booking.serviceId);
+  const serviceLabel = svc ? serviceText(svc, 'name') : booking.serviceName;
   recap.innerHTML = `
-    ${booking.serviceName ? `<div class="recap-row"><span>Prestation</span><strong>${booking.serviceName}</strong></div>` : ''}
-    <div class="recap-row"><span>Date</span><strong>${formatDateFR(booking.date)}</strong></div>
-    <div class="recap-row"><span>Heure</span><strong>${booking.time}</strong></div>
-    <div class="recap-row"><span>Téléphone</span><strong>${booking.phone}</strong></div>
-    <div class="recap-row recap-highlight"><span>Dépôt payé</span><strong>${deposit} €</strong></div>`;
+    ${serviceLabel ? `<div class="recap-row"><span>${t('service')}</span><strong>${esc(serviceLabel)}</strong></div>` : ''}
+    <div class="recap-row"><span>${t('date')}</span><strong>${esc(formatDateFR(booking.date))}</strong></div>
+    <div class="recap-row"><span>${t('time')}</span><strong>${esc(booking.time)}</strong></div>
+    <div class="recap-row"><span>${t('phone')}</span><strong>${esc(booking.phone)}</strong></div>
+    <div class="recap-row recap-highlight"><span>${t('depositPaid')}</span><strong>${money(deposit)}</strong></div>`;
   $('confirmModal').hidden = false;
 }
 
@@ -610,19 +636,19 @@ async function handleCancel() {
   const mine = bookings.find(
     (b) => b.userId === currentUser.id && (b.status === 'confirmed' || b.status === 'pending')
   );
-  if (!mine) return toast('Aucune réservation à annuler.', 'info');
-  if (!confirmAction(`Annuler la réservation du ${mine.date} à ${mine.time} ?`)) return;
+  if (!mine) return toast(t('noBookingToCancel'), 'info');
+  if (!confirmAction(t('confirmCancel', formatDateFR(mine.date), mine.time))) return;
 
   try {
     await api('/api/cancel-booking', {
       method: 'POST',
       body: JSON.stringify({ bookingId: mine.id, userId: currentUser.id }),
     });
-    toast('Réservation annulée.', 'success');
+    toast(t('cancelled'), 'success');
     await loadAll();
     $('cancelBtn').disabled = true;
   } catch (e) {
-    toast(e.data?.error || 'Erreur annulation.', 'error');
+    toast(t('cancelError'), 'error');
   }
 }
 
@@ -645,7 +671,7 @@ async function renderDashboard() {
     $('statToday').textContent = stats.today;
     $('statPending').textContent = stats.pending;
     $('statConfirmed').textContent = stats.confirmed;
-    $('statRevenue').textContent = advanced.revenueMonth + '€';
+    $('statRevenue').textContent = money(advanced.revenueMonth);
 
     const list = $('upcomingList');
     list.innerHTML = '';
@@ -658,8 +684,8 @@ async function renderDashboard() {
         div.style.animationDelay = i * 0.05 + 's';
         div.innerHTML = `
           <div>
-            <strong>${formatDateFR(b.date)}</strong>
-            <div class="small">${b.time} — ${b.name || 'Client'} · ${b.phone}${b.serviceName ? ' · ' + b.serviceName : ''}</div>
+            <strong>${formatDateAdmin(b.date)}</strong>
+            <div class="small">${esc(b.time)} — ${esc(b.name || 'Client')} · ${esc(b.phone)}${b.serviceName ? ' · ' + esc(b.serviceName) : ''}</div>
           </div>
           <span class="status-pill confirmed">Confirmé</span>`;
         list.appendChild(div);
@@ -678,7 +704,7 @@ function renderAdvancedStats(data) {
   const maxBar = Math.max(...data.weekDays.map((d) => d.count), 1);
 
   el.innerHTML = `
-    <div class="stat-row"><span>Revenus Stripe</span><strong>${data.stripeRevenue || 0} €</strong></div>
+    <div class="stat-row"><span>Revenus Stripe</span><strong>${money(data.stripeRevenue || 0)}</strong></div>
     <div class="stat-row"><span>Nouveaux clients ce mois</span><strong>${data.newClientsMonth}</strong></div>
     <div class="stat-row"><span>Annulations</span><strong>${data.cancelled}</strong></div>
     <div class="stat-row"><span>Taux de remplissage</span><strong>${data.occupancyRate}%</strong></div>
@@ -718,12 +744,12 @@ function renderAgenda() {
 
   sorted.forEach((b, i) => {
     const statusLabel = b.status === 'confirmed' ? 'Confirmé' : 'En attente';
-    const service = b.serviceName ? ` · ${b.serviceName}` : '';
+    const service = b.serviceName ? ` · ${esc(b.serviceName)}` : '';
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>${b.date}</td><td>${b.time}</td>
-      <td>${b.name || '—'}${service}</td><td>${b.phone}</td>
+      <td>${esc(b.date)}</td><td>${esc(b.time)}</td>
+      <td>${esc(b.name || '—')}${service}</td><td>${esc(b.phone)}</td>
       <td><span class="status-pill ${b.status}">${statusLabel}</span></td>
       <td><button class="btn btn-danger btn-sm" type="button">Annuler</button></td>`;
     tr.querySelector('button').addEventListener('click', () => adminCancelBooking(b.id));
@@ -734,10 +760,10 @@ function renderAgenda() {
     card.style.animationDelay = i * 0.04 + 's';
     card.innerHTML = `
       <div class="agenda-card-top">
-        <span class="agenda-card-date">${b.date} · ${b.time}</span>
+        <span class="agenda-card-date">${esc(b.date)} · ${esc(b.time)}</span>
         <span class="status-pill ${b.status}">${statusLabel}</span>
       </div>
-      <div class="agenda-card-meta">${b.name || 'Client'} — ${b.phone}${service}</div>
+      <div class="agenda-card-meta">${esc(b.name || 'Client')} — ${esc(b.phone)}${service}</div>
       <button class="btn btn-danger btn-sm" style="margin-top:10px" type="button">Annuler</button>`;
     card.querySelector('button').addEventListener('click', () => adminCancelBooking(b.id));
     cards.appendChild(card);
@@ -787,8 +813,8 @@ function filterClients(query) {
     row.className = 'client-row';
     row.innerHTML = `
       <div>
-        <div class="client-row-name">${c.name || 'Client'}</div>
-        <div class="client-row-meta">${c.phone} · Dernière visite : ${c.lastVisit || '—'}</div>
+        <div class="client-row-name">${esc(c.name || 'Client')}</div>
+        <div class="client-row-meta">${esc(c.phone)} · Dernière visite : ${esc(c.lastVisit || '—')}</div>
       </div>
       <span class="client-visits">${c.visits} visite${c.visits > 1 ? 's' : ''}</span>`;
     row.addEventListener('click', () => showClientDetail(c));
@@ -806,7 +832,7 @@ function showClientDetail(client) {
   const hist = $('clientHistory');
   hist.innerHTML = client.history.map((h) => `
     <div class="history-item">
-      <span>${formatDateFR(h.date)} à ${h.time}${h.serviceName ? ' — ' + h.serviceName : ''}${h.paymentMethod ? ' (' + h.paymentMethod + ')' : ''}</span>
+      <span>${formatDateAdmin(h.date)} à ${esc(h.time)}${h.serviceName ? ' — ' + esc(h.serviceName) : ''}${h.paymentMethod ? ' (' + esc(h.paymentMethod) + ')' : ''}</span>
       <span class="status-pill ${h.status}">${h.status === 'confirmed' ? 'Confirmé' : 'En attente'}</span>
     </div>`).join('');
 
@@ -850,7 +876,7 @@ function renderSettings() {
   $('setOpen').value = settings.openingHour ?? 9;
   $('setClose').value = settings.closingHour ?? 19;
   $('setSlot').value = settings.slotIntervalMin ?? 30;
-  $('setDeposit').value = settings.depositAmount ?? 15;
+  $('setDeposit').value = settings.depositAmount ?? 0;
   $('adminComment').value = settings.adminComment || '';
   $('setSalonPhone').value = settings.salonPhone || '';
   $('setSalonAddress').value = settings.salonAddress || '';
@@ -903,8 +929,8 @@ function renderBlockedList() {
     div.className = 'blocked-item';
     div.innerHTML = `
       <div class="blocked-item-info">
-        <strong>${b.date}${b.time ? ' · ' + b.time : ' (journée entière)'}</strong>
-        ${b.reason ? `<div class="small">${b.reason}</div>` : ''}
+        <strong>${esc(b.date)}${b.time ? ' · ' + esc(b.time) : ' (journée entière)'}</strong>
+        ${b.reason ? `<div class="small">${esc(b.reason)}</div>` : ''}
       </div>
       <button class="btn btn-danger btn-sm" type="button">Supprimer</button>`;
     div.querySelector('button').addEventListener('click', () => removeBlock(b.id));
@@ -1023,7 +1049,7 @@ function handleAdminLogout() {
 }
 
 function updateStatusBadges() {
-  $('statusBadge').textContent = 'En ligne';
+  $('statusBadge').textContent = t('online');
   const ab = $('adminBadge');
   if (currentUser.isAdmin) {
     ab.textContent = 'Admin';
@@ -1031,7 +1057,7 @@ function updateStatusBadges() {
     $('adminLoginBtn').textContent = 'Déconnexion';
   } else {
     ab.hidden = true;
-    $('adminLoginBtn').textContent = 'Connexion admin';
+    $('adminLoginBtn').textContent = t('adminLogin');
   }
 }
 
@@ -1044,7 +1070,44 @@ function hideLoader() {
 }
 
 /* ── Init ── */
+/* Changement de langue : on réaffiche tout ce qui est construit en JavaScript. */
+function refreshLanguage() {
+  updateThemeLabel(document.documentElement.getAttribute('data-theme') || 'dark');
+  updateStatusBadges();
+  if (activePanel === 'reserve') $('pageTitle').textContent = t('pageReserve');
+  updateDepositDisplay();
+  updateScheduleHints();
+  updatePaymentModeHint();
+  renderServices();
+  updateSumService();
+  renderCalendar();
+  if (selectedDate) {
+    $('selectedLabel').textContent = formatDateFR(startOfDayISO(selectedDate));
+    $('sumDate').textContent = formatDateFR(startOfDayISO(selectedDate));
+    renderSlotsForDate(selectedDate);
+    if (selectedTime) {
+      $('slotsContainer').querySelectorAll('.slot').forEach((el) => {
+        if (el.textContent === selectedTime) el.classList.add('selected');
+      });
+    }
+  }
+  setBookingStep(bookingStep);
+  if ($('welcomeTyping')?.dataset.typed) $('welcomeTyping').textContent = welcomeMessage();
+  if ($('taglineTyping')) $('taglineTyping').textContent = t('tagline');
+}
+
+/* Message d'accueil : celui de l'admin, sinon le texte par défaut dans la langue choisie.
+   L'ancien message par défaut (français) est remplacé par la traduction. */
+function welcomeMessage() {
+  const custom = (settings.adminComment || '').trim();
+  const oldDefault = 'Bienvenue — réservez votre créneau en quelques clics.';
+  if (!custom || custom === oldDefault) return t('welcomeDefault');
+  return custom;
+}
+
 async function init() {
+  window.LKi18n.applyI18n();
+  if ($('openAppLink')) $('openAppLink').hidden = window.location.protocol !== 'file:';
   initTheme();
   setBookingStep(1);
 
@@ -1075,6 +1138,8 @@ async function init() {
   $('refreshNotifications')?.addEventListener('click', renderNotificationsLog);
   $('retryConnection')?.addEventListener('click', () => loadAll());
   $('adminPassword')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleAdminLogin(); });
+  $('langToggle')?.addEventListener('click', () => window.LKi18n.setLang(window.LKi18n.getLang() === 'ru' ? 'fr' : 'ru'));
+  document.addEventListener('lk:lang', refreshLanguage);
 
   updateNavLock();
   updateStatusBadges();
@@ -1082,7 +1147,7 @@ async function init() {
 
   await loadAll();
   if (window.LKTyping && settings.adminComment !== undefined) {
-    window.LKTyping.runWelcomeTyping(settings.adminComment || 'Bienvenue — réservez votre créneau en quelques clics.');
+    window.LKTyping.runWelcomeTyping(welcomeMessage(), t('tagline'));
     if ($('welcomeTyping')) $('welcomeTyping').dataset.typed = '1';
   }
   await handlePaymentReturn();

@@ -1,6 +1,6 @@
 /** Animation typing premium — LK Studio */
 
-const TAGLINE = 'Précision. Style. Confiance.';
+const TAGLINE = 'Точность. Стиль. Уверенность.';
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -17,15 +17,15 @@ async function typeText(el, text, speed = 42) {
   el.classList.remove('typing-active');
 }
 
-async function runWelcomeTyping(welcomeMessage) {
+async function runWelcomeTyping(welcomeMessage, tagline = TAGLINE) {
   const welcomeEl = document.getElementById('welcomeTyping');
   const taglineEl = document.getElementById('taglineTyping');
   if (!welcomeEl || !taglineEl) return;
 
-  const msg = welcomeMessage || 'Bienvenue — réservez votre créneau en quelques clics.';
+  const msg = welcomeMessage || 'Добро пожаловать — запишитесь в пару кликов.';
   await typeText(welcomeEl, msg, 38);
   await sleep(400);
-  await typeText(taglineEl, TAGLINE, 55);
+  await typeText(taglineEl, tagline, 55);
 }
 
 function restartWelcomeTyping(message) {

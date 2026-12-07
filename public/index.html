@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="fr" data-theme="dark">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0f0f0f" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>LK Studio BarberShop</title>
+  <title>LK Studio BarberShop — онлайн-запись</title>
+  <meta name="description" content="LK Studio BarberShop: мужские стрижки и борода. Онлайн-запись в пару кликов." />
   <link rel="icon" href="/assets/logo.png" type="image/png" />
   <link rel="apple-touch-icon" href="/assets/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -30,7 +31,7 @@
       <nav class="sidebar-nav" aria-label="Navigation principale">
         <button class="nav-btn active" data-panel="reserve" type="button">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          <span>Réserver</span>
+          <span data-i18n="navReserve">Запись</span>
         </button>
         <button class="nav-btn" data-panel="dashboard" data-admin type="button">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
@@ -68,14 +69,15 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
           <div>
-            <p class="topbar-eyebrow">Précision · Style · Confiance</p>
-            <h1 id="pageTitle">Réserver un créneau</h1>
+            <p class="topbar-eyebrow" data-i18n="eyebrow">Точность · Стиль · Уверенность</p>
+            <h1 id="pageTitle">Онлайн-запись</h1>
           </div>
         </div>
         <div class="topbar-actions">
-          <span id="statusBadge" class="badge live">En ligne</span>
+          <button id="langToggle" class="btn btn-ghost btn-sm lang-toggle" type="button" aria-label="Version française">FR</button>
+          <span id="statusBadge" class="badge live">Онлайн</span>
           <span id="adminBadge" class="badge admin" hidden>Admin</span>
-          <button id="adminLoginBtn" class="btn btn-ghost btn-sm" type="button">Connexion admin</button>
+          <button id="adminLoginBtn" class="btn btn-ghost btn-sm" type="button">Вход для персонала</button>
         </div>
       </header>
 
@@ -83,11 +85,11 @@
         <div id="connectionBanner" class="connection-banner" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           <div class="banner-body">
-            <span class="banner-text">Serveur injoignable</span>
+            <span class="banner-text" data-i18n="serverError">Нет связи с сервером.</span>
             <span class="banner-hint small"></span>
           </div>
-          <a href="http://localhost:3000" class="btn btn-primary btn-sm">Ouvrir l'app</a>
-          <button type="button" id="retryConnection" class="btn btn-secondary btn-sm">Réessayer</button>
+          <a href="http://localhost:3000" id="openAppLink" class="btn btn-primary btn-sm" hidden>Ouvrir l'app</a>
+          <button type="button" id="retryConnection" class="btn btn-secondary btn-sm" data-i18n="retry">Повторить</button>
         </div>
         <!-- RÉSERVATION -->
         <section id="panel-reserve" class="panel active">
@@ -110,39 +112,39 @@
 
           <!-- Services & tarifs -->
           <div class="card animate-in services-section" style="--delay:0.03s">
-            <h3 class="card-title">Nos prestations</h3>
+            <h3 class="card-title" data-i18n="services">Наши услуги</h3>
             <div id="servicesGrid" class="services-grid"></div>
           </div>
 
           <!-- Indicateur d'étapes -->
           <div class="steps-bar animate-in" style="--delay:0.05s" id="stepsBar">
-            <div class="step-item active" data-step="1"><span class="step-num">1</span><span class="step-label">Date</span></div>
+            <div class="step-item active" data-step="1"><span class="step-num">1</span><span class="step-label" data-i18n="stepDate">Дата</span></div>
             <div class="step-line"></div>
-            <div class="step-item" data-step="2"><span class="step-num">2</span><span class="step-label">Créneau</span></div>
+            <div class="step-item" data-step="2"><span class="step-num">2</span><span class="step-label" data-i18n="stepSlot">Время</span></div>
             <div class="step-line"></div>
-            <div class="step-item" data-step="3"><span class="step-num">3</span><span class="step-label">Infos</span></div>
+            <div class="step-item" data-step="3"><span class="step-num">3</span><span class="step-label" data-i18n="stepInfo">Данные</span></div>
             <div class="step-line"></div>
-            <div class="step-item" data-step="4"><span class="step-num">4</span><span class="step-label">Paiement</span></div>
+            <div class="step-item" data-step="4"><span class="step-num">4</span><span class="step-label" data-i18n="stepPay">Оплата</span></div>
           </div>
 
           <div class="calendar-grid">
             <div class="calendar-left card animate-in" id="calendarCard" style="--delay:0.07s">
               <div class="card-header">
                 <div class="month-nav">
-                  <button id="prevMonth" class="icon-btn" type="button" aria-label="Mois précédent">
+                  <button id="prevMonth" class="icon-btn" type="button" aria-label="Предыдущий месяц" data-i18n-aria="prevMonth">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
                   </button>
                   <span id="monthLabel" class="month-label"></span>
-                  <button id="nextMonth" class="icon-btn" type="button" aria-label="Mois suivant">
+                  <button id="nextMonth" class="icon-btn" type="button" aria-label="Следующий месяц" data-i18n-aria="nextMonth">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
                   </button>
                 </div>
-                <p class="small" id="calendarScheduleHint">Planning : 2 jours ouvrés, 2 jours off.</p>
+                <p class="small" id="calendarScheduleHint"></p>
               </div>
               <div class="calendar-scroll">
-                <table class="calendar" role="grid" aria-label="Calendrier">
+                <table class="calendar" role="grid" aria-label="Календарь">
                   <thead>
-                    <tr><th>Lun</th><th>Mar</th><th>Mer</th><th>Jeu</th><th>Ven</th><th>Sam</th><th>Dim</th></tr>
+                    <tr><th data-i18n-weekday="0">Пн</th><th data-i18n-weekday="1">Вт</th><th data-i18n-weekday="2">Ср</th><th data-i18n-weekday="3">Чт</th><th data-i18n-weekday="4">Пт</th><th data-i18n-weekday="5">Сб</th><th data-i18n-weekday="6">Вс</th></tr>
                   </thead>
                   <tbody id="calendarBody"></tbody>
                 </table>
@@ -153,30 +155,30 @@
               <!-- Étape 2 : créneaux -->
               <div class="wizard-step" id="wizardStep2" hidden>
                 <div class="card-header">
-                  <h3 class="card-title">Choisissez un créneau</h3>
+                  <h3 class="card-title" data-i18n="chooseSlot">Выберите время</h3>
                   <p id="selectedLabel" class="small">—</p>
                 </div>
                 <div class="slots" id="slotsContainer"></div>
-                <p id="slotsEmpty" class="slots-empty small">Choisissez une date pour voir les créneaux.</p>
+                <p id="slotsEmpty" class="slots-empty small" data-i18n="chooseDateFirst">Выберите дату, чтобы увидеть свободное время.</p>
               </div>
 
               <!-- Étape 3 : infos -->
               <div class="wizard-step" id="wizardStep3" hidden>
                 <div class="card-header">
-                  <h3 class="card-title">Vos coordonnées</h3>
+                  <h3 class="card-title" data-i18n="yourInfo">Ваши данные</h3>
                 </div>
                 <div class="booking-form">
                   <div class="form-group">
-                    <label for="nameInput">Nom <span class="optional">(optionnel)</span></label>
-                    <input id="nameInput" type="text" placeholder="Votre nom" autocomplete="name" />
+                    <label for="nameInput"><span data-i18n="name">Имя</span> <span class="optional" data-i18n="optional">(необязательно)</span></label>
+                    <input id="nameInput" type="text" placeholder="Ваше имя" data-i18n-placeholder="namePh" autocomplete="name" maxlength="80" />
                   </div>
                   <div class="form-group">
-                    <label for="phoneInput">Téléphone <span class="required">*</span></label>
-                    <input id="phoneInput" type="tel" placeholder="06 12 34 56 78" autocomplete="tel" inputmode="tel" />
+                    <label for="phoneInput"><span data-i18n="phone">Телефон</span> <span class="required">*</span></label>
+                    <input id="phoneInput" type="tel" placeholder="+7 900 123-45-67" data-i18n-placeholder="phonePh" autocomplete="tel" inputmode="tel" maxlength="30" />
                   </div>
                   <div class="form-group">
-                    <label for="emailInput">Email <span class="optional">(pour confirmation)</span></label>
-                    <input id="emailInput" type="email" placeholder="vous@email.com" autocomplete="email" />
+                    <label for="emailInput"><span data-i18n="email">Email</span> <span class="optional" data-i18n="emailHint">(для подтверждения)</span></label>
+                    <input id="emailInput" type="email" placeholder="vy@mail.ru" data-i18n-placeholder="emailPh" autocomplete="email" maxlength="120" />
                   </div>
                 </div>
               </div>
@@ -184,17 +186,17 @@
               <!-- Étape 4 : paiement -->
               <div class="wizard-step" id="wizardStep4" hidden>
                 <div class="card-header">
-                  <h3 class="card-title">Confirmation & paiement</h3>
+                  <h3 class="card-title" data-i18n="confirmPay">Подтверждение и оплата</h3>
                   <p id="paymentModeHint" class="small"></p>
                 </div>
                 <div class="recap recap-full">
-                  <div class="recap-row"><span>Prestation</span><strong id="sumService">—</strong></div>
-                  <div class="recap-row"><span>Date</span><strong id="sumDate">—</strong></div>
-                  <div class="recap-row"><span>Heure</span><strong id="sumTime">—</strong></div>
-                  <div class="recap-row recap-highlight"><span>Dépôt à payer</span><strong id="sumDeposit">—</strong></div>
+                  <div class="recap-row"><span data-i18n="service">Услуга</span><strong id="sumService">—</strong></div>
+                  <div class="recap-row"><span data-i18n="date">Дата</span><strong id="sumDate">—</strong></div>
+                  <div class="recap-row"><span data-i18n="time">Время</span><strong id="sumTime">—</strong></div>
+                  <div class="recap-row recap-highlight"><span data-i18n="depositToPay">Предоплата</span><strong id="sumDeposit">—</strong></div>
                 </div>
                 <button id="payBtn" class="btn btn-primary btn-block" type="button" disabled>
-                  Confirmer & payer le dépôt
+                  Подтвердить и внести предоплату
                 </button>
               </div>
 
@@ -202,16 +204,16 @@
               <div class="wizard-step" id="wizardStep1">
                 <div class="step-hint">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                  <p>Sélectionnez une <strong>date</strong> dans le calendrier pour commencer.</p>
+                  <p data-i18n-html="pickDateHint">Выберите <strong>дату</strong> в календаре, чтобы начать.</p>
                 </div>
               </div>
 
               <div class="wizard-nav">
-                <button id="wizardBack" class="btn btn-secondary" type="button" hidden>Retour</button>
-                <button id="wizardNext" class="btn btn-primary" type="button" hidden disabled>Continuer</button>
+                <button id="wizardBack" class="btn btn-secondary" type="button" hidden data-i18n="back">Назад</button>
+                <button id="wizardNext" class="btn btn-primary" type="button" hidden disabled data-i18n="next">Продолжить</button>
               </div>
 
-              <button id="cancelBtn" class="btn btn-secondary btn-block cancel-my-btn" type="button" disabled>Annuler ma réservation</button>
+              <button id="cancelBtn" class="btn btn-secondary btn-block cancel-my-btn" type="button" disabled data-i18n="cancelMine">Отменить мою запись</button>
             </div>
           </div>
         </section>
@@ -236,7 +238,7 @@
             </div>
             <div class="stat-card animate-in" style="--delay:0.15s">
               <svg class="stat-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-              <div id="statRevenue" class="stat-value">0€</div>
+              <div id="statRevenue" class="stat-value">0 ₽</div>
               <div class="stat-label">Revenus du mois</div>
             </div>
           </div>
@@ -337,8 +339,8 @@
                 </select>
               </div>
               <div class="form-group">
-                <label for="setDeposit">Dépôt (€)</label>
-                <input id="setDeposit" type="number" min="0" step="5" />
+                <label for="setDeposit">Acompte (₽)</label>
+                <input id="setDeposit" type="number" min="0" step="50" />
               </div>
             </div>
           </div>
@@ -405,7 +407,7 @@
     <nav class="bottom-nav" id="bottomNav" aria-label="Navigation mobile">
       <button class="bottom-nav-btn active" data-panel="reserve" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <span>Réserver</span>
+        <span data-i18n="navReserve">Запись</span>
       </button>
       <button class="bottom-nav-btn" data-panel="dashboard" data-admin type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
@@ -428,10 +430,10 @@
       <div class="confirm-check">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
       </div>
-      <h2 class="confirm-title">Réservation confirmée !</h2>
-      <p class="small confirm-sub">À bientôt chez LK Studio</p>
+      <h2 class="confirm-title" data-i18n="confirmedTitle">Вы записаны!</h2>
+      <p class="small confirm-sub" data-i18n="confirmedSub">До встречи в LK Studio</p>
       <div class="recap recap-full" id="confirmRecap"></div>
-      <button id="confirmCloseBtn" class="btn btn-primary btn-block" type="button">Nouvelle réservation</button>
+      <button id="confirmCloseBtn" class="btn btn-primary btn-block" type="button" data-i18n="newBooking">Новая запись</button>
     </div>
   </div>
 
@@ -457,6 +459,7 @@
   <!-- Toasts -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
+  <script src="/js/i18n.js"></script>
   <script src="/js/typing.js"></script>
   <script src="/js/app.js"></script>
 </body>
