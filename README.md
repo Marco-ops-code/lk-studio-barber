@@ -80,7 +80,8 @@ Après 5 essais ratés, la connexion est bloquée 15 min. La session admin dure 
 
 ```
 ├── server.js          # API Express
-├── data/store.json    # Données persistées
+├── data/store.json    # Valeurs de départ (copiées dans storage/ au 1er lancement)
+├── storage/           # Données réelles du salon — ignoré par git
 ├── public/
 │   ├── index.html
 │   ├── assets/logo.png
