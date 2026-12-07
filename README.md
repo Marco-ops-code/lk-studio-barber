@@ -42,6 +42,10 @@ Pour tester sans rien encaisser : `PAYMENT_SIMULATION=true` dans `.env`.
 Le prix final est toujours calculé par le serveur ; le client voit prix, réduction, total, acompte et reste à payer au salon.
 Réglages : **Paramètres → Offres clients**.
 
+## Mise en ligne
+
+Serveur Ubuntu **en Russie** (exigence 152-ФЗ) : voir **[deploy/DEPLOIEMENT.md](deploy/DEPLOIEMENT.md)** — une commande installe tout (Node.js, service, nginx, HTTPS, pare-feu, sauvegarde nocturne).
+
 ## Vitrine du salon
 
 Admin → Paramètres → **Vitrine du salon** :
