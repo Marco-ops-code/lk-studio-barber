@@ -219,6 +219,7 @@ async function loadAll() {
     renderServices();
     renderOffers();
     renderPolicy();
+    renderShowcase();
     updateStatusBadges();
     if (activePanel === 'reserve') renderCalendar();
     checkCancelButton();
@@ -474,6 +475,122 @@ function policyText() {
 function renderPolicy() {
   if ($('sumPolicy')) $('sumPolicy').textContent = settings.paymentMode === 'manual' ? policyText() : '';
   if ($('depositPolicy')) $('depositPolicy').textContent = policyText();
+}
+
+/* ── Vitrine : galerie, barbier, contacts ── */
+function renderShowcase() {
+  const lang = window.LKi18n.getLang();
+
+  // Galerie
+  const gallery = settings.gallery || [];
+  $('gallerySection').hidden = gallery.length === 0;
+  $('galleryGrid').innerHTML = gallery.map((g) => `
+    <button type="button" class="gallery-item" data-src="/gallery/${esc(g.file)}">
+      <img src="/gallery/${esc(g.file)}" alt="${esc(g.alt || t('photoAlt'))}" loading="lazy" decoding="async" />
+    </button>`).join('');
+  $('galleryGrid').querySelectorAll('.gallery-item').forEach((btn) => {
+    btn.addEventListener('click', () => openLightbox(btn.dataset.src));
+  });
+
+  // Barbier
+  const about = (lang === 'fr' && settings.aboutTextFr) ? settings.aboutTextFr : settings.aboutText;
+  $('aboutSection').hidden = !(about || settings.barberName);
+  $('aboutContent').innerHTML = `
+    ${settings.barberName ? `<div class="about-name">✂️ ${esc(settings.barberName)}</div>` : ''}
+    ${about ? `<p class="about-text">${esc(about)}</p>` : ''}`;
+
+  // Contacts
+  const rows = [];
+  const address = (settings.salonAddress || '').trim();
+  if (address) rows.push(`<div class="contact-row"><span>📍 ${t('addressLabel')}</span><strong>${esc(address)}</strong></div>`);
+  const tel = normalizePhone(settings.salonPhone);
+  if (settings.salonPhone) {
+    rows.push(`<div class="contact-row"><span>📞 ${t('phone')}</span><strong>${tel ? `<a href="tel:${tel}">${esc(settings.salonPhone)}</a>` : esc(settings.salonPhone)}</strong></div>`);
+  }
+  const hours = `${String(settings.openingHour ?? 9).padStart(2, '0')}:00–${String(settings.closingHour ?? 19).padStart(2, '0')}:00`;
+  rows.push(`<div class="contact-row"><span>🕒 ${t('hoursLabel')}</span><strong>${hours} · ${esc(t('scheduleLabel', settings.workDays ?? 2, settings.offDays ?? 2))}</strong></div>`);
+
+  const buttons = [];
+  const mapUrl = settings.mapUrl || (address ? 'https://yandex.ru/maps/?text=' + encodeURIComponent('LK Studio ' + address) : '');
+  if (mapUrl) buttons.push(`<a class="btn btn-primary btn-sm" href="${esc(mapUrl)}" target="_blank" rel="noopener">🗺 ${t('openMap')}</a>`);
+  if (tel) buttons.push(`<a class="btn btn-secondary btn-sm" href="tel:${tel}">📞 ${t('callUs')}</a>`);
+  const so = settings.socials || {};
+  if (so.telegram) buttons.push(`<a class="btn btn-ghost btn-sm" href="${esc(so.telegram)}" target="_blank" rel="noopener">Telegram</a>`);
+  if (so.vk) buttons.push(`<a class="btn btn-ghost btn-sm" href="${esc(so.vk)}" target="_blank" rel="noopener">ВКонтакте</a>`);
+  if (so.whatsapp) buttons.push(`<a class="btn btn-ghost btn-sm" href="${esc(so.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>`);
+
+  $('contactContent').innerHTML = rows.join('') + (buttons.length ? `<div class="contact-actions">${buttons.join('')}</div>` : '');
+}
+
+function openLightbox(src) {
+  $('lightboxImg').src = src;
+  $('lightbox').hidden = false;
+}
+
+function closeLightbox() {
+  $('lightbox').hidden = true;
+  $('lightboxImg').src = '';
+}
+
+/* Admin : photos réduites dans le navigateur (max 1600 px, JPEG) avant l'envoi -> chargement rapide pour les clients. */
+function resizeImage(file, max = 1600, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.src = url;
+  });
+}
+
+function renderGalleryAdmin() {
+  const box = $('galleryAdmin');
+  if (!box) return;
+  const gallery = settings.gallery || [];
+  box.innerHTML = gallery.length
+    ? gallery.map((g) => `
+      <div class="gallery-admin-item">
+        <img src="/gallery/${esc(g.file)}" alt="" loading="lazy" />
+        <button type="button" class="gallery-del" data-id="${esc(g.id)}" aria-label="Supprimer">×</button>
+      </div>`).join('')
+    : '<p class="small">Aucune photo pour l\'instant.</p>';
+  box.querySelectorAll('.gallery-del').forEach((btn) => btn.addEventListener('click', async () => {
+    if (!confirmAction('Supprimer cette photo de la galerie ?')) return;
+    try {
+      const r = await api('/api/admin/gallery/' + encodeURIComponent(btn.dataset.id), { method: 'DELETE' });
+      settings.gallery = r.gallery;
+      renderGalleryAdmin();
+      renderShowcase();
+    } catch { toast('Erreur de suppression.', 'error'); }
+  }));
+}
+
+async function uploadGallery(files) {
+  let added = 0;
+  for (const file of files) {
+    try {
+      const dataUrl = await resizeImage(file);
+      const r = await api('/api/admin/gallery', { method: 'POST', body: JSON.stringify({ dataUrl }) });
+      settings.gallery = r.gallery;
+      added++;
+      renderGalleryAdmin();
+    } catch (e) {
+      toast(e?.data?.error || `Photo refusée : ${file.name}`, 'error');
+    }
+  }
+  if (added) {
+    toast(`${added} photo(s) ajoutée(s).`, 'success');
+    renderShowcase();
+  }
+  $('galleryInput').value = '';
 }
 
 /* Bloc « Наши предложения » : uniquement les offres activées par l'admin. */
@@ -1196,6 +1313,14 @@ function renderSettings() {
   $('setSbpRecipient').value = settings.sbpRecipient || '';
   $('setDepositHold').value = settings.depositHoldMin ?? 60;
   $('setCancelCutoff').value = settings.cancelCutoffMin ?? 60;
+  $('setBarberName').value = settings.barberName || '';
+  $('setMapUrl').value = settings.mapUrl || '';
+  $('setAboutText').value = settings.aboutText || '';
+  $('setAboutTextFr').value = settings.aboutTextFr || '';
+  $('setSocialTelegram').value = settings.socials?.telegram || '';
+  $('setSocialVk').value = settings.socials?.vk || '';
+  $('setSocialWhatsapp').value = settings.socials?.whatsapp || '';
+  renderGalleryAdmin();
   $('setOperatorName').value = settings.operatorName || '';
   $('setOperatorStatus').value = settings.operatorStatus || '';
   $('setOperatorInn').value = settings.operatorInn || '';
@@ -1331,6 +1456,15 @@ async function saveSettings() {
         sbpRecipient: $('setSbpRecipient').value.trim(),
         depositHoldMin: Math.max(10, parseInt($('setDepositHold').value, 10) || 60),
         cancelCutoffMin: Math.max(0, parseInt($('setCancelCutoff').value, 10) || 0),
+        barberName: $('setBarberName').value.trim(),
+        mapUrl: $('setMapUrl').value.trim(),
+        aboutText: $('setAboutText').value.trim(),
+        aboutTextFr: $('setAboutTextFr').value.trim(),
+        socials: {
+          telegram: $('setSocialTelegram').value.trim(),
+          vk: $('setSocialVk').value.trim(),
+          whatsapp: $('setSocialWhatsapp').value.trim(),
+        },
         operatorName: $('setOperatorName').value.trim(),
         operatorStatus: $('setOperatorStatus').value.trim(),
         operatorInn: $('setOperatorInn').value.trim(),
@@ -1351,6 +1485,10 @@ async function saveSettings() {
     updateDepositDisplay();
     updateSalonInfo();
     renderOffers();
+    renderShowcase();
+    const ignored = ['setMapUrl', 'setSocialTelegram', 'setSocialVk', 'setSocialWhatsapp']
+      .filter((id) => $(id).value.trim() && !/^https:\/\//.test($(id).value.trim()));
+    if (ignored.length) toast('Certains liens ont été ignorés : ils doivent commencer par https://', 'error');
     toast('Paramètres enregistrés.', 'success');
     renderCalendar();
   } catch (e) {
@@ -1434,6 +1572,7 @@ function refreshLanguage() {
   renderServices();
   renderOffers();
   renderPolicy();
+  renderShowcase();
   updateSumService();
   renderPricing();
   renderCalendar();
@@ -1492,6 +1631,10 @@ async function init() {
   $('closeClientDetail')?.addEventListener('click', () => { $('clientDetailCard').hidden = true; });
   $('saveClientNotes')?.addEventListener('click', saveClientNotes);
   $('eraseClientBtn')?.addEventListener('click', eraseClient);
+  $('galleryInput')?.addEventListener('change', (e) => uploadGallery([...e.target.files]));
+  $('lightboxClose')?.addEventListener('click', closeLightbox);
+  $('lightbox')?.addEventListener('click', (e) => { if (e.target.id === 'lightbox') closeLightbox(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('lightbox').hidden) closeLightbox(); });
   $('consentInput')?.addEventListener('change', (e) => e.target.closest('.consent-check')?.classList.remove('is-error'));
   $('exportAgenda')?.addEventListener('click', exportAgenda);
   $('testNotification')?.addEventListener('click', testNotification);

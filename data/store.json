@@ -73,6 +73,16 @@
     "operatorName": "",
     "operatorStatus": "",
     "operatorInn": "",
-    "privacyContact": ""
+    "privacyContact": "",
+    "barberName": "",
+    "aboutText": "",
+    "aboutTextFr": "",
+    "mapUrl": "",
+    "socials": {
+      "telegram": "",
+      "vk": "",
+      "whatsapp": ""
+    },
+    "gallery": []
   }
 }

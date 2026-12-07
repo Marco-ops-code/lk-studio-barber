@@ -241,6 +241,20 @@
               <button id="cancelBtn" class="btn btn-secondary btn-block cancel-my-btn" type="button" disabled data-i18n="cancelMine">Отменить мою запись</button>
             </div>
           </div>
+        
+          <!-- Vitrine : galerie, barbier, contacts (remplis depuis l'admin) -->
+          <div class="card animate-in showcase" id="gallerySection" hidden>
+            <h3 class="card-title" data-i18n="galleryTitle">Наши работы</h3>
+            <div id="galleryGrid" class="gallery-grid"></div>
+          </div>
+          <div class="card animate-in showcase" id="aboutSection" hidden>
+            <h3 class="card-title" data-i18n="aboutTitle">О мастере</h3>
+            <div id="aboutContent" class="about-content"></div>
+          </div>
+          <div class="card animate-in showcase" id="contactSection">
+            <h3 class="card-title" data-i18n="contactTitle">Контакты</h3>
+            <div id="contactContent" class="contact-content"></div>
+          </div>
         </section>
 
         <!-- TABLEAU DE BORD -->
@@ -433,6 +447,41 @@
               </div>
             </div>
           </div>
+          <div class="card animate-in" style="--delay:0.085s">
+            <div class="card-title">Vitrine du salon</div>
+            <p class="small" style="margin-bottom:14px">Affiché aux clients sous la réservation : photos, présentation du barbier, contacts.</p>
+            <div class="form-group">
+              <label>Photos « Наши работы » (max 24)</label>
+              <div id="galleryAdmin" class="gallery-admin"></div>
+              <label class="btn btn-secondary btn-sm gallery-upload">
+                + Ajouter des photos
+                <input id="galleryInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+              </label>
+            </div>
+            <div class="settings-grid">
+              <div class="form-group">
+                <label for="setBarberName">Nom du barbier</label>
+                <input id="setBarberName" type="text" placeholder="Марк-Онель" maxlength="80" />
+              </div>
+              <div class="form-group">
+                <label for="setMapUrl">Lien Yandex Maps (https://…)</label>
+                <input id="setMapUrl" type="url" placeholder="https://yandex.ru/maps/-/…" maxlength="300" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="setAboutText">Présentation (russe)</label>
+              <textarea id="setAboutText" rows="3" maxlength="800" placeholder="Барбер с опытом … Стрижки, фейды, борода."></textarea>
+            </div>
+            <div class="form-group">
+              <label for="setAboutTextFr">Présentation (français, facultatif)</label>
+              <textarea id="setAboutTextFr" rows="3" maxlength="800"></textarea>
+            </div>
+            <div class="settings-grid">
+              <div class="form-group"><label for="setSocialTelegram">Telegram (https://t.me/…)</label><input id="setSocialTelegram" type="url" maxlength="300" /></div>
+              <div class="form-group"><label for="setSocialVk">VK (https://vk.com/…)</label><input id="setSocialVk" type="url" maxlength="300" /></div>
+              <div class="form-group"><label for="setSocialWhatsapp">WhatsApp (https://wa.me/…)</label><input id="setSocialWhatsapp" type="url" maxlength="300" /></div>
+            </div>
+          </div>
           <div class="card animate-in" style="--delay:0.09s">
             <div class="card-title">Données personnelles (152-ФЗ)</div>
             <p class="small" style="margin-bottom:14px">Affiché dans les pages <a href="/soglasie" target="_blank">Согласие</a> et <a href="/privacy" target="_blank">Политика</a>. Textes à faire valider par un juriste.</p>
@@ -565,6 +614,12 @@
         <button id="loginCancel" class="btn btn-secondary" type="button">Annuler</button>
       </div>
     </div>
+  </div>
+
+  <!-- Agrandissement des photos -->
+  <div id="lightbox" class="lightbox" hidden>
+    <button id="lightboxClose" class="lightbox-close" type="button" aria-label="Закрыть">×</button>
+    <img id="lightboxImg" alt="" />
   </div>
 
   <!-- Toasts -->
