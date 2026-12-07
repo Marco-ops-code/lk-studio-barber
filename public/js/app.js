@@ -217,6 +217,7 @@ async function loadAll() {
     updateScheduleHints();
     updatePaymentModeHint();
     renderServices();
+    renderOffers();
     updateStatusBadges();
     if (activePanel === 'reserve') renderCalendar();
     checkCancelButton();
@@ -365,21 +366,119 @@ function setBookingStep(step) {
   }
 }
 
-function wizardNext() {
+async function wizardNext() {
   if (bookingStep === 2) {
     if (!selectedTime) return toast(t('pickSlotToast'), 'error');
     setBookingStep(3);
   } else if (bookingStep === 3) {
+    if (!selectedService) {
+      toast(t('pickService'), 'error');
+      $('servicesGrid')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     const raw = $('phoneInput').value.trim();
     if (!raw) return toast(t('phoneToast'), 'error');
     if (!normalizePhone(raw)) return toast(t('phoneInvalid'), 'error');
+    const refRaw = $('referrerInput')?.value.trim() || '';
+    if (refRaw && !normalizePhone(refRaw)) return toast(t('referrerInvalid'), 'error');
+
+    $('wizardNext').disabled = true;
+    try {
+      lastPreview = await api('/api/offers/preview', {
+        method: 'POST',
+        body: JSON.stringify({
+          phone: normalizePhone(raw),
+          serviceId: selectedService.id,
+          referrerPhone: refRaw ? normalizePhone(refRaw) : '',
+          userId: currentUser.id,
+        }),
+      });
+    } catch {
+      lastPreview = null; // pas bloquant : le serveur recalcule de toute façon à la réservation
+    } finally {
+      $('wizardNext').disabled = false;
+    }
+    if (lastPreview?.referral && lastPreview.referral !== 'applied') {
+      const msg = { unknown: 'referralUnknown', not_new: 'referralNotNew', self: 'referralSelf' }[lastPreview.referral];
+      if (msg) toast(t(msg), 'info');
+    }
+
     updateSumService();
     $('sumDate').textContent = formatDateFR(startOfDayISO(selectedDate));
     $('sumTime').textContent = selectedTime;
     updateDepositDisplay();
+    renderPricing();
     setBookingStep(4);
     $('payBtn').disabled = false;
   }
+}
+
+/* ── Offres & prix ── */
+let lastPreview = null;
+
+function discountLabel(d) {
+  if (!d) return '';
+  return t('discount_' + d.type) + (d.percent ? ` (−${d.percent} %)` : '');
+}
+
+/* Récapitulatif étape 4 : prix, réduction, total, acompte, reste à payer au salon. */
+function renderPricing() {
+  const box = $('sumPricing');
+  if (!box) return;
+  const p = lastPreview;
+  const progress = $('sumProgress');
+  if (!p) {
+    box.innerHTML = '';
+    $('sumRestRow').hidden = true;
+    if (progress) progress.hidden = true;
+    return;
+  }
+  const rows = [`<div class="recap-row"><span>${t('price')}</span><strong>${money(p.price)}</strong></div>`];
+  if (p.discount) {
+    rows.push(`<div class="recap-row recap-discount"><span>${esc(discountLabel(p.discount))}</span><strong>−${money(p.discount.amount)}</strong></div>`);
+  }
+  rows.push(`<div class="recap-row recap-total"><span>${t('total')}</span><strong>${money(p.total)}</strong></div>`);
+  box.innerHTML = rows.join('');
+  const deposit = Math.min(p.deposit ?? settings.depositAmount ?? 0, p.total);
+  $('sumRest').textContent = money(Math.max(0, p.total - deposit));
+  $('sumRestRow').hidden = false;
+  if ($('sumDeposit')) $('sumDeposit').textContent = money(p.deposit ?? settings.depositAmount ?? 0);
+  document.querySelector('#wizardStep4 [data-i18n="depositToPay"]').textContent = t('depositIncluded');
+
+  if (progress) {
+    const pr = p.progress;
+    const show = pr && settings.offers?.loyalty?.enabled && p.discount?.type !== 'loyalty';
+    progress.hidden = !show;
+    if (show) progress.textContent = t('progressText', Math.min(pr.paidVisits, pr.every), pr.every);
+  }
+}
+
+/* Bloc « Наши предложения » : uniquement les offres activées par l'admin. */
+function renderOffers() {
+  const section = $('offersSection');
+  const grid = $('offersGrid');
+  if (!section || !grid) return;
+  const o = settings.offers || {};
+  const cards = [];
+  if (o.firstVisit?.enabled) {
+    cards.push({ icon: '✨', title: t('offerFirstTitle'), text: t('offerFirstText', money(o.firstVisit.amount)) });
+  }
+  if (o.loyalty?.enabled) {
+    cards.push({ icon: '🏆', title: t('offerLoyaltyTitle', o.loyalty.every, o.loyalty.percent), text: t('offerLoyaltyText', o.loyalty.every) });
+  }
+  if (o.referral?.enabled) {
+    cards.push({ icon: '🤝', title: t('offerReferralTitle', o.referral.percent), text: t('offerReferralText') });
+  }
+  section.hidden = cards.length === 0;
+  if ($('referrerGroup')) $('referrerGroup').hidden = !o.referral?.enabled;
+  grid.innerHTML = cards.map((c) => `
+    <div class="offer-card">
+      <div class="offer-icon" aria-hidden="true">${c.icon}</div>
+      <div>
+        <div class="offer-title">${esc(c.title)}</div>
+        <div class="offer-text small">${esc(c.text)}</div>
+      </div>
+    </div>`).join('');
 }
 
 function wizardBack() {
@@ -397,6 +496,9 @@ function resetBooking() {
   bookingStep = 1;
   $('nameInput').value = '';
   $('phoneInput').value = '';
+  if ($('referrerInput')) $('referrerInput').value = '';
+  lastPreview = null;
+  renderPricing();
   $('payBtn').disabled = true;
   setBookingStep(1);
   renderCalendar();
@@ -571,7 +673,7 @@ async function handlePay() {
         name,
         email,
         serviceId: selectedService?.id || null,
-        serviceName: selectedService?.name || null,
+        referrerPhone: normalizePhone($('referrerInput')?.value) || '',
       }),
     });
 
@@ -710,6 +812,10 @@ function renderDepositModal() {
   if (serviceLabel) rows.push(`<div class="recap-row"><span>${t('service')}</span><strong>${esc(serviceLabel)}</strong></div>`);
   rows.push(`<div class="recap-row"><span>${t('date')}</span><strong>${esc(formatDateFR(b.date))}</strong></div>`);
   rows.push(`<div class="recap-row"><span>${t('time')}</span><strong>${esc(b.time)}</strong></div>`);
+  if (b.total != null) {
+    if (b.discount) rows.push(`<div class="recap-row recap-discount"><span>${esc(discountLabel(b.discount))}</span><strong>−${money(b.discount.amount)}</strong></div>`);
+    rows.push(`<div class="recap-row"><span>${t('total')}</span><strong>${money(b.total)}</strong></div>`);
+  }
   rows.push(`<div class="recap-row recap-highlight"><span>${t('amount')}</span><strong>${money(settings.depositAmount || 0)}</strong></div>`);
   if (sbpPhone) {
     rows.push(`<div class="recap-row sbp-row"><span>${t('sbpPhone')}</span>
@@ -866,7 +972,13 @@ function renderAgenda() {
       ? 'Confirmé'
       : (b.clientPaidAt ? 'Acompte signalé ✓' : 'Attente acompte');
     const pillClass = b.status === 'pending' && b.clientPaidAt ? 'pending paid-reported' : b.status;
-    const service = b.serviceName ? ` · ${esc(b.serviceName)}` : '';
+    const adminDiscount = {
+      first_visit: '1re visite', loyalty: 'fidélité', referral: 'parrainé', referrer_reward: 'bonus parrain',
+    }[b.discount?.type];
+    const priceInfo = b.total != null
+      ? ` · ${money(b.total)}${adminDiscount ? ` (${adminDiscount} −${money(b.discount.amount)})` : ''}`
+      : '';
+    const service = (b.serviceName ? ` · ${esc(b.serviceName)}` : '') + priceInfo;
     const confirmBtn = b.status === 'pending'
       ? '<button class="btn btn-primary btn-sm js-confirm" type="button">Confirmer l\'acompte</button> '
       : '';
@@ -1024,6 +1136,14 @@ function renderSettings() {
   $('setSbpBank').value = settings.sbpBank || '';
   $('setSbpRecipient').value = settings.sbpRecipient || '';
   $('setDepositHold').value = settings.depositHoldMin ?? 60;
+  const of = settings.offers || {};
+  $('offFirstOn').checked = Boolean(of.firstVisit?.enabled);
+  $('offFirstAmount').value = of.firstVisit?.amount ?? 100;
+  $('offLoyaltyOn').checked = Boolean(of.loyalty?.enabled);
+  $('offLoyaltyEvery').value = of.loyalty?.every ?? 5;
+  $('offLoyaltyPercent').value = of.loyalty?.percent ?? 50;
+  $('offReferralOn').checked = Boolean(of.referral?.enabled);
+  $('offReferralPercent').value = of.referral?.percent ?? 15;
   if ($('setNotifications')) $('setNotifications').checked = settings.notificationsEnabled !== false;
   updateScheduleHints();
   renderBlockedList();
@@ -1136,6 +1256,11 @@ async function saveSettings() {
         sbpBank: $('setSbpBank').value.trim(),
         sbpRecipient: $('setSbpRecipient').value.trim(),
         depositHoldMin: Math.max(10, parseInt($('setDepositHold').value, 10) || 60),
+        offers: {
+          firstVisit: { enabled: $('offFirstOn').checked, amount: Number($('offFirstAmount').value) },
+          loyalty: { enabled: $('offLoyaltyOn').checked, every: Number($('offLoyaltyEvery').value), percent: Number($('offLoyaltyPercent').value) },
+          referral: { enabled: $('offReferralOn').checked, percent: Number($('offReferralPercent').value) },
+        },
         notificationsEnabled: $('setNotifications')?.checked ?? true,
       }),
     });
@@ -1146,6 +1271,7 @@ async function saveSettings() {
     }
     updateDepositDisplay();
     updateSalonInfo();
+    renderOffers();
     toast('Paramètres enregistrés.', 'success');
     renderCalendar();
   } catch (e) {
@@ -1227,7 +1353,9 @@ function refreshLanguage() {
   updateScheduleHints();
   updatePaymentModeHint();
   renderServices();
+  renderOffers();
   updateSumService();
+  renderPricing();
   renderCalendar();
   if (selectedDate) {
     $('selectedLabel').textContent = formatDateFR(startOfDayISO(selectedDate));

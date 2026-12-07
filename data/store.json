@@ -53,6 +53,21 @@
     "sbpPhone": "+7 996 509-44-86",
     "sbpBank": "Сбербанк или Т-Банк",
     "sbpRecipient": "Марк-Онель В.",
-    "depositHoldMin": 60
+    "depositHoldMin": 60,
+    "offers": {
+      "firstVisit": {
+        "enabled": true,
+        "amount": 100
+      },
+      "loyalty": {
+        "enabled": true,
+        "every": 5,
+        "percent": 50
+      },
+      "referral": {
+        "enabled": true,
+        "percent": 15
+      }
+    }
   }
 }
