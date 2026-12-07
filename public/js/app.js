@@ -144,6 +144,7 @@ function syncNavButtons(name) {
 
 function showPanel(name) {
   activePanel = name;
+  if (typeof updateStickyCta === 'function') setTimeout(updateStickyCta, 0);
   document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
   $('panel-' + name)?.classList.add('active');
   syncNavButtons(name);
@@ -168,6 +169,50 @@ function updateNavLock() {
   document.querySelectorAll('[data-admin]').forEach((btn) => {
     btn.classList.toggle('locked', !currentUser.isAdmin);
   });
+  // Barre du bas = navigation admin ; les clients ont le bouton « Записаться » à la place.
+  document.body.classList.toggle('is-admin', Boolean(currentUser.isAdmin));
+  updateStickyCta();
+}
+
+/* ── Action principale : réserver ── */
+// Tant qu'aucune prestation n'est choisie, on commence par les prestations ; ensuite, le calendrier.
+function goToBooking() {
+  if (activePanel !== 'reserve') showPanel('reserve');
+  const target = selectedService ? $('stepsBar') : $('servicesSection');
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!selectedService) {
+    $('servicesSection')?.classList.remove('attention');
+    void $('servicesSection')?.offsetWidth; // relance l'animation
+    $('servicesSection')?.classList.add('attention');
+  }
+}
+
+function renderFromPrice() {
+  const prices = (settings.services || []).map((s) => Number(s.price)).filter((n) => n > 0);
+  const text = prices.length ? t('fromPrice', money(Math.min(...prices))) : '';
+  if ($('heroFrom')) $('heroFrom').textContent = text;
+  if ($('stickyFrom')) $('stickyFrom').textContent = text ? '· ' + text : '';
+}
+
+// Le bouton du bas n'apparaît que si le bouton de l'accueil et la zone de réservation sont hors de l'écran.
+const ctaVisibility = { hero: true, booking: false };
+function updateStickyCta() {
+  const bar = $('stickyCta');
+  if (!bar) return;
+  const show = !currentUser.isAdmin && activePanel === 'reserve' && !ctaVisibility.hero && !ctaVisibility.booking;
+  bar.classList.toggle('show', show);
+}
+
+function watchCtaVisibility() {
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.target.id === 'heroBookBtn') ctaVisibility.hero = e.isIntersecting;
+      else ctaVisibility.booking = e.isIntersecting;
+    });
+    updateStickyCta();
+  }, { threshold: 0.15 });
+  ['heroBookBtn', 'bookingArea'].forEach((id) => $(id) && io.observe($(id)));
 }
 
 function handleNavClick(btn) {
@@ -220,6 +265,7 @@ async function loadAll() {
     renderOffers();
     renderPolicy();
     renderShowcase();
+    renderFromPrice();
     updateStatusBadges();
     if (activePanel === 'reserve') renderCalendar();
     checkCancelButton();
@@ -1573,6 +1619,7 @@ function refreshLanguage() {
   renderOffers();
   renderPolicy();
   renderShowcase();
+  renderFromPrice();
   updateSumService();
   renderPricing();
   renderCalendar();
@@ -1631,6 +1678,9 @@ async function init() {
   $('closeClientDetail')?.addEventListener('click', () => { $('clientDetailCard').hidden = true; });
   $('saveClientNotes')?.addEventListener('click', saveClientNotes);
   $('eraseClientBtn')?.addEventListener('click', eraseClient);
+  $('heroBookBtn')?.addEventListener('click', goToBooking);
+  $('stickyBookBtn')?.addEventListener('click', goToBooking);
+  watchCtaVisibility();
   $('galleryInput')?.addEventListener('change', (e) => uploadGallery([...e.target.files]));
   $('lightboxClose')?.addEventListener('click', closeLightbox);
   $('lightbox')?.addEventListener('click', (e) => { if (e.target.id === 'lightbox') closeLightbox(); });

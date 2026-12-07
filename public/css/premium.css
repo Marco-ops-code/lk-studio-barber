@@ -526,3 +526,43 @@ body::before {
 .gallery-admin-item img { width: 100%; height: 100%; object-fit: cover; }
 .gallery-del { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(0,0,0,.7); color: #fff; cursor: pointer; }
 .gallery-upload { cursor: pointer; display: inline-flex; }
+
+/* ── UI 1 : réserver toujours à portée de main ── */
+.hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 22px; }
+.hero-cta { min-height: 52px; padding: 0 32px; font-size: 1rem; border-radius: 14px; }
+.hero-from { color: rgba(255,255,255,0.85); font-weight: 600; }
+
+#servicesSection, #stepsBar { scroll-margin-top: 84px; }
+@keyframes attention-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(212,175,55,0); }
+  30% { box-shadow: 0 0 0 3px rgba(212,175,55,0.55); }
+}
+.attention { animation: attention-glow 1.6s ease 0.35s 2; }
+
+/* Bouton fixe en bas (mobile, clients) — remplace la barre « Запись » isolée */
+.sticky-cta { display: none; }
+@media (max-width: 768px) {
+  .sticky-cta {
+    display: block;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0));
+    background: rgba(15,15,15,0.92);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border);
+    transform: translateY(110%);
+    transition: transform .25s ease;
+  }
+  [data-theme="light"] .sticky-cta { background: rgba(255,255,255,0.94); }
+  .sticky-cta.show { transform: translateY(0); }
+  .sticky-cta-btn { min-height: 52px; font-size: 1rem; gap: 6px; }
+  .sticky-from { font-weight: 500; opacity: 0.85; }
+  body:not(.is-admin) .bottom-nav { display: none; }
+  body.is-admin .sticky-cta { display: none; }
+  body:not(.is-admin) .main { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0)); }
+  .hero-actions { margin-top: 18px; }
+  .hero-cta { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sticky-cta { transition: none; }
+  .attention { animation: none; }
+}

@@ -107,11 +107,16 @@
               </div>
               <p id="scheduleHint" class="schedule-hint"></p>
               <div class="salon-info" id="salonInfo"></div>
+              <!-- Action principale : réserver -->
+              <div class="hero-actions">
+                <button id="heroBookBtn" class="btn btn-primary hero-cta" type="button" data-i18n="bookNow">Записаться</button>
+                <span class="hero-from" id="heroFrom"></span>
+              </div>
             </div>
           </div>
 
           <!-- Services & tarifs -->
-          <div class="card animate-in services-section" style="--delay:0.03s">
+          <div class="card animate-in services-section" id="servicesSection" style="--delay:0.03s">
             <h3 class="card-title" data-i18n="services">Наши услуги</h3>
             <div id="servicesGrid" class="services-grid"></div>
           </div>
@@ -134,7 +139,7 @@
             <div class="step-item" data-step="4"><span class="step-num">4</span><span class="step-label" data-i18n="stepPay">Оплата</span></div>
           </div>
 
-          <div class="calendar-grid">
+          <div class="calendar-grid" id="bookingArea">
             <div class="calendar-left card animate-in" id="calendarCard" style="--delay:0.07s">
               <div class="card-header">
                 <div class="month-nav">
@@ -548,6 +553,14 @@
     </div>
 
     <!-- Navigation mobile bas -->
+    <!-- Mobile : bouton « Записаться » toujours à portée de pouce (clients) -->
+    <div class="sticky-cta" id="stickyCta">
+      <button id="stickyBookBtn" class="btn btn-primary btn-block sticky-cta-btn" type="button">
+        <span data-i18n="bookNow">Записаться</span>
+        <span class="sticky-from" id="stickyFrom"></span>
+      </button>
+    </div>
+
     <nav class="bottom-nav" id="bottomNav" aria-label="Navigation mobile">
       <button class="bottom-nav-btn active" data-panel="reserve" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
