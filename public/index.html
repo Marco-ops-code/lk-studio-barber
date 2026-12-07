@@ -116,6 +116,13 @@
             <div id="servicesGrid" class="services-grid"></div>
           </div>
 
+          <!-- Offres : 1re visite, fidélité, parrainage -->
+          <div class="card animate-in offers-section" id="offersSection" style="--delay:0.04s" hidden>
+            <h3 class="card-title" data-i18n="offersTitle">Наши предложения</h3>
+            <div id="offersGrid" class="offers-grid"></div>
+            <p class="small offers-note" data-i18n="offersNote"></p>
+          </div>
+
           <!-- Indicateur d'étapes -->
           <div class="steps-bar animate-in" style="--delay:0.05s" id="stepsBar">
             <div class="step-item active" data-step="1"><span class="step-num">1</span><span class="step-label" data-i18n="stepDate">Дата</span></div>
@@ -180,6 +187,10 @@
                     <label for="emailInput"><span data-i18n="email">Email</span> <span class="optional" data-i18n="emailHint">(для подтверждения)</span></label>
                     <input id="emailInput" type="email" placeholder="vy@mail.ru" data-i18n-placeholder="emailPh" autocomplete="email" maxlength="120" />
                   </div>
+                  <div class="form-group" id="referrerGroup">
+                    <label for="referrerInput"><span data-i18n="referrer">Номер друга, который вас пригласил</span> <span class="optional" data-i18n="optional">(необязательно)</span></label>
+                    <input id="referrerInput" type="tel" placeholder="+7 900 000-00-00" data-i18n-placeholder="referrerPh" inputmode="tel" maxlength="30" />
+                  </div>
                 </div>
               </div>
 
@@ -193,8 +204,11 @@
                   <div class="recap-row"><span data-i18n="service">Услуга</span><strong id="sumService">—</strong></div>
                   <div class="recap-row"><span data-i18n="date">Дата</span><strong id="sumDate">—</strong></div>
                   <div class="recap-row"><span data-i18n="time">Время</span><strong id="sumTime">—</strong></div>
+                  <div id="sumPricing"></div>
                   <div class="recap-row recap-highlight"><span data-i18n="depositToPay">Предоплата</span><strong id="sumDeposit">—</strong></div>
+                  <div class="recap-row" id="sumRestRow" hidden><span data-i18n="payAtSalon">Оплата в салоне</span><strong id="sumRest">—</strong></div>
                 </div>
+                <p id="sumProgress" class="small loyalty-progress" hidden></p>
                 <button id="payBtn" class="btn btn-primary btn-block" type="button" disabled>
                   Подтвердить и внести предоплату
                 </button>
@@ -367,6 +381,24 @@
             <button id="saveSettings" class="btn btn-primary" type="button">Enregistrer les paramètres</button>
           </div>
 
+          <div class="card animate-in" style="--delay:0.07s">
+            <div class="card-title">Offres clients</div>
+            <p class="small" style="margin-bottom:14px">Non cumulables : le client reçoit automatiquement la plus avantageuse. Calcul par numéro de téléphone.</p>
+            <div class="offer-settings">
+              <label class="toggle-switch"><input type="checkbox" id="offFirstOn" /> <span>Première visite : −</span></label>
+              <input id="offFirstAmount" type="number" min="0" step="50" class="offer-num" /> <span class="small">₽</span>
+            </div>
+            <div class="offer-settings">
+              <label class="toggle-switch"><input type="checkbox" id="offLoyaltyOn" /> <span>Fidélité : après</span></label>
+              <input id="offLoyaltyEvery" type="number" min="1" max="50" class="offer-num" />
+              <span class="small">visites, la suivante −</span>
+              <input id="offLoyaltyPercent" type="number" min="0" max="100" step="5" class="offer-num" /> <span class="small">%</span>
+            </div>
+            <div class="offer-settings">
+              <label class="toggle-switch"><input type="checkbox" id="offReferralOn" /> <span>Parrainage : ami et parrain −</span></label>
+              <input id="offReferralPercent" type="number" min="0" max="100" step="5" class="offer-num" /> <span class="small">%</span>
+            </div>
+          </div>
           <div class="card animate-in" style="--delay:0.08s">
             <div class="card-title">Acompte par virement SBP</div>
             <p class="small" style="margin-bottom:14px">Affiché au client après sa réservation. Vous confirmez dans l'Agenda quand l'argent est reçu.</p>

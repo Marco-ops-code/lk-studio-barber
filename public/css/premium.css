@@ -455,3 +455,32 @@ body::before {
 /* Admin : statut « acompte signalé » et boutons d'action */
 .status-pill.paid-reported { background: rgba(46,204,113,0.12); color: var(--success); }
 .agenda-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ── Offres clients ── */
+.offers-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.offer-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border: 1px solid rgba(212,175,55,0.25);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, rgba(212,175,55,0.10), rgba(212,175,55,0.02));
+}
+.offer-icon { font-size: 1.5rem; line-height: 1; }
+.offer-title { font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+.offer-text { line-height: 1.45; }
+.offers-note { margin-top: 12px; opacity: 0.8; }
+
+/* Récapitulatif : réduction et total */
+.recap-discount strong { color: var(--success); }
+.recap-total { border-top: 1px dashed rgba(255,255,255,0.12); padding-top: 8px; }
+.recap-total strong { font-size: 1.05rem; }
+.loyalty-progress { margin: -6px 0 14px; color: var(--primary); text-align: center; }
+
+/* Admin : réglages des offres */
+.offer-settings { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.offer-settings .toggle-switch { margin: 0; }
+.offer-num { width: 80px; }
+.recap-row strong { white-space: nowrap; }
+.recap-row span { min-width: 0; }

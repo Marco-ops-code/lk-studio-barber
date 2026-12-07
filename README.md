@@ -31,6 +31,17 @@ Ouvrez [http://localhost:3000](http://localhost:3000)
 Réglages : **Paramètres → Acompte par virement SBP** (numéro, banque, bénéficiaire, délai).
 Pour tester sans rien encaisser : `PAYMENT_SIMULATION=true` dans `.env`.
 
+## Offres clients (non cumulables)
+
+| Offre | Règle par défaut |
+|-------|------------------|
+| Première visite | −100 ₽ pour un numéro de téléphone jamais venu |
+| Fidélité | après 5 visites confirmées, la suivante −50 % |
+| Parrainage | l'ami (nouveau client) −15 % ; le parrain −15 % sur sa prochaine visite, une fois l'ami venu |
+
+Le prix final est toujours calculé par le serveur ; le client voit prix, réduction, total, acompte et reste à payer au salon.
+Réglages : **Paramètres → Offres clients**.
+
 ## Fonctionnalités
 
 - **Réservation client** — calendrier, créneaux horaires, dépôt

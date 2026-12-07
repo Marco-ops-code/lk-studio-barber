@@ -9,6 +9,7 @@ const payments = require('./lib/payments');
 const notifications = require('./lib/notifications');
 const schedule = require('./lib/schedule');
 const { salonDateISO, salonTimeHM, normalizePhone } = require('./lib/locale');
+const offersLib = require('./lib/offers');
 const { seedDataFile } = require('./lib/paths');
 
 const PORT = process.env.PORT || 3000;
@@ -168,7 +169,35 @@ app.get('/api/settings', (_req, res) => {
     stripeEnabled: payments.isStripeEnabled(),
     stripePublishableKey: payments.getPublishableKey(),
     paymentMode: paymentMode(),
+    offers: offersLib.getOffers(store.settings),
     scheduleLabel: schedule.cycleLabel(store.settings),
+  });
+});
+
+/* Aperçu du prix et de la réduction avant de réserver.
+   La progression fidélité n'est montrée que si ce téléphone a déjà réservé depuis cet appareil. */
+app.post('/api/offers/preview', (req, res) => {
+  const body = req.body || {};
+  const phone = normalizePhone(clean(body.phone, 30));
+  const serviceId = clean(body.serviceId, 40);
+  const userId = clean(body.userId, 100);
+  const refRaw = clean(body.referrerPhone, 30);
+  const referrerPhone = refRaw ? normalizePhone(refRaw) : null;
+  if (!phone || !serviceId) return res.status(400).json({ error: 'Champs requis manquants' });
+  if (refRaw && !referrerPhone) return res.status(400).json({ error: 'Numéro du parrain invalide', field: 'referrer' });
+
+  const store = purgeExpiredPending(readStore());
+  const offer = offersLib.computeOffer(store, { phone, serviceId, referrerPhone, today: salonDateISO() });
+  if (!offer) return res.status(400).json({ error: 'Prestation inconnue' });
+
+  const knownDevice = store.bookings.some((b) => b.phone === phone && ownsBooking(b, userId));
+  res.json({
+    price: offer.price,
+    discount: offer.discount ? { type: offer.discount.type, percent: offer.discount.percent || null, amount: offer.discount.amount } : null,
+    total: offer.total,
+    deposit: store.settings.depositAmount || 0,
+    referral: offer.referral,
+    progress: knownDevice ? offer.progress : null,
   });
 });
 
@@ -196,6 +225,7 @@ app.get('/api/bookings', (req, res) => {
           id: b.id, userId: b.userId, date: b.date, time: b.time, status: b.status,
           serviceId: b.serviceId || null, serviceName: b.serviceName || null, phone: b.phone,
           pendingUntil: b.pendingUntil || null, clientPaidAt: b.clientPaidAt || null,
+          price: b.price ?? null, discount: b.discount ? { type: b.discount.type, amount: b.discount.amount, percent: b.discount.percent || null } : null, total: b.total ?? null,
         }
         : { date: b.date, time: b.time, status: b.status }))
   );
@@ -364,10 +394,11 @@ app.post('/api/create-booking-intent', async (req, res) => {
   const phone = normalizePhone(clean(body.phone, 30));
   const name = clean(body.name, 80);
   const email = clean(body.email, 120);
-  const serviceId = clean(body.serviceId, 40) || null;
-  const serviceName = clean(body.serviceName, 80) || null;
+  const serviceId = clean(body.serviceId, 40);
+  const refRaw = clean(body.referrerPhone, 30);
+  const referrerPhone = refRaw ? normalizePhone(refRaw) : null;
 
-  if (!DATE_RE.test(date) || !TIME_RE.test(time) || userId.length < 8 || !phone) {
+  if (!DATE_RE.test(date) || !TIME_RE.test(time) || userId.length < 8 || !phone || !serviceId) {
     return res.status(400).json({ error: 'Champs requis manquants ou invalides' });
   }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -382,6 +413,10 @@ app.post('/api/create-booking-intent', async (req, res) => {
   if (isSlotBlocked(store, date, time)) {
     return res.status(409).json({ error: 'Créneau indisponible' });
   }
+
+  // Prix et réduction toujours calculés par le serveur (jamais repris du navigateur).
+  const offer = offersLib.computeOffer(store, { phone, serviceId, referrerPhone, today: salonDateISO() });
+  if (!offer) return res.status(400).json({ error: 'Prestation inconnue' });
 
   const conflict = store.bookings.find(
     (b) => b.date === date && b.time === time && b.status !== 'cancelled'
@@ -406,8 +441,11 @@ app.post('/api/create-booking-intent', async (req, res) => {
     phone,
     name,
     email,
-    serviceId,
-    serviceName,
+    serviceId: offer.serviceId,
+    serviceName: offer.serviceName,
+    price: offer.price,
+    discount: offer.discount,
+    total: offer.total,
     status: 'pending',
     createdAt: new Date().toISOString(),
     pendingUntil,
@@ -447,6 +485,7 @@ app.post('/api/create-booking-intent', async (req, res) => {
       stripeMode: false,
       paymentMode: 'manual',
       pendingUntil,
+      pricing: { price: offer.price, discount: offer.discount, total: offer.total },
       sbp: {
         phone: store.settings.sbpPhone || '',
         bank: store.settings.sbpBank || '',
@@ -604,12 +643,23 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   for (const key of allowed) {
     if (req.body[key] !== undefined) store.settings[key] = req.body[key];
   }
+  if (req.body.offers && typeof req.body.offers === 'object') {
+    const o = req.body.offers;
+    const num = (v, min, max, def) => Math.min(max, Math.max(min, Number.isFinite(Number(v)) ? Math.round(Number(v)) : def));
+    const cur = offersLib.getOffers(store.settings);
+    store.settings.offers = {
+      firstVisit: { enabled: Boolean(o.firstVisit?.enabled), amount: num(o.firstVisit?.amount, 0, 5000, cur.firstVisit.amount) },
+      loyalty: { enabled: Boolean(o.loyalty?.enabled), every: num(o.loyalty?.every, 1, 50, cur.loyalty.every), percent: num(o.loyalty?.percent, 0, 100, cur.loyalty.percent) },
+      referral: { enabled: Boolean(o.referral?.enabled), percent: num(o.referral?.percent, 0, 100, cur.referral.percent) },
+    };
+  }
   writeStore(store);
   res.json({
     ...store.settings,
     stripeEnabled: payments.isStripeEnabled(),
     stripePublishableKey: payments.getPublishableKey(),
     paymentMode: paymentMode(),
+    offers: offersLib.getOffers(store.settings),
     scheduleLabel: schedule.cycleLabel(store.settings),
   });
 });
