@@ -492,3 +492,16 @@ body::before {
 /* Règle d'annulation */
 .cancel-policy { margin: 4px 0 14px; font-size: 0.78rem; line-height: 1.45; opacity: 0.8; text-align: left; }
 .confirm-modal .recap-row span { text-align: left; }
+
+/* ── Consentement 152-ФЗ ── */
+.consent-check {
+  display: flex; gap: 10px; align-items: flex-start;
+  margin-top: 6px; padding: 12px; border-radius: var(--radius);
+  border: 1px solid rgba(255,255,255,0.08); font-size: 0.82rem; line-height: 1.45; cursor: pointer;
+}
+.consent-check input { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; accent-color: var(--primary); }
+.consent-check a { color: var(--primary); }
+.consent-check.is-error { border-color: var(--danger); background: rgba(231,76,60,0.08); }
+.legal-footer { text-align: center; padding: 8px 16px 90px; opacity: 0.7; }
+.legal-footer a { color: inherit; }
+@media (min-width: 769px) { .legal-footer { padding-bottom: 24px; } }

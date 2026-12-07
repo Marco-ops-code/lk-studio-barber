@@ -382,6 +382,10 @@ async function wizardNext() {
     if (!normalizePhone(raw)) return toast(t('phoneInvalid'), 'error');
     const refRaw = $('referrerInput')?.value.trim() || '';
     if (refRaw && !normalizePhone(refRaw)) return toast(t('referrerInvalid'), 'error');
+    if (!$('consentInput')?.checked) {
+      $('consentInput')?.closest('.consent-check')?.classList.add('is-error');
+      return toast(t('consentRequired'), 'error');
+    }
 
     $('wizardNext').disabled = true;
     try {
@@ -516,6 +520,7 @@ function resetBooking() {
   $('nameInput').value = '';
   $('phoneInput').value = '';
   if ($('referrerInput')) $('referrerInput').value = '';
+  if ($('consentInput')) $('consentInput').checked = false;
   lastPreview = null;
   renderPricing();
   $('payBtn').disabled = true;
@@ -678,6 +683,7 @@ async function handlePay() {
   const name = $('nameInput').value.trim();
   const email = $('emailInput')?.value.trim() || '';
   if (!phone) return toast(t('phoneInvalid'), 'error');
+  if (!$('consentInput')?.checked) return toast(t('consentRequired'), 'error');
 
   $('payBtn').disabled = true;
 
@@ -693,6 +699,7 @@ async function handlePay() {
         email,
         serviceId: selectedService?.id || null,
         referrerPhone: normalizePhone($('referrerInput')?.value) || '',
+        consent: Boolean($('consentInput')?.checked),
       }),
     });
 
@@ -1111,7 +1118,8 @@ function showClientDetail(client) {
   selectedClient = client;
   $('clientDetailCard').hidden = false;
   $('clientDetailName').textContent = client.name || 'Client';
-  $('clientDetailPhone').textContent = client.phone + ' · ' + client.visits + ' visite(s)' + (client.email ? ' · ' + client.email : '');
+  $('clientDetailPhone').textContent = client.phone + ' · ' + client.visits + ' visite(s)' + (client.email ? ' · ' + client.email : '')
+    + ' · ' + (client.consentAt ? 'consentement le ' + new Date(client.consentAt).toLocaleDateString('fr-FR') : 'pas de consentement enregistré');
   if ($('clientNotes')) $('clientNotes').value = client.notes || '';
 
   const hist = $('clientHistory');
@@ -1122,6 +1130,24 @@ function showClientDetail(client) {
     </div>`).join('');
 
   $('clientDetailCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* Retrait du consentement (152-ФЗ) : efface nom, téléphone, email et notes du client. */
+async function eraseClient() {
+  if (!selectedClient || !currentUser.isAdmin) return;
+  const msg = `Supprimer définitivement les données de ${selectedClient.name || 'ce client'} (${selectedClient.phone}) ?\n\n`
+    + 'Nom, téléphone, email et notes seront effacés de toutes ses réservations. Ses avoirs et sa fidélité seront perdus. Action irréversible.';
+  if (!confirmAction(msg)) return;
+  try {
+    const r = await api('/api/admin/clients/' + encodeURIComponent(selectedClient.phone), { method: 'DELETE' });
+    toast(`Données supprimées (${r.count} réservation(s)).`, 'success');
+    $('clientDetailCard').hidden = true;
+    selectedClient = null;
+    await loadAll();
+    renderClients();
+  } catch {
+    toast('Erreur lors de la suppression.', 'error');
+  }
 }
 
 async function saveClientNotes() {
@@ -1170,6 +1196,10 @@ function renderSettings() {
   $('setSbpRecipient').value = settings.sbpRecipient || '';
   $('setDepositHold').value = settings.depositHoldMin ?? 60;
   $('setCancelCutoff').value = settings.cancelCutoffMin ?? 60;
+  $('setOperatorName').value = settings.operatorName || '';
+  $('setOperatorStatus').value = settings.operatorStatus || '';
+  $('setOperatorInn').value = settings.operatorInn || '';
+  $('setPrivacyContact').value = settings.privacyContact || '';
   const of = settings.offers || {};
   $('offFirstOn').checked = Boolean(of.firstVisit?.enabled);
   $('offFirstAmount').value = of.firstVisit?.amount ?? 100;
@@ -1301,6 +1331,10 @@ async function saveSettings() {
         sbpRecipient: $('setSbpRecipient').value.trim(),
         depositHoldMin: Math.max(10, parseInt($('setDepositHold').value, 10) || 60),
         cancelCutoffMin: Math.max(0, parseInt($('setCancelCutoff').value, 10) || 0),
+        operatorName: $('setOperatorName').value.trim(),
+        operatorStatus: $('setOperatorStatus').value.trim(),
+        operatorInn: $('setOperatorInn').value.trim(),
+        privacyContact: $('setPrivacyContact').value.trim(),
         offers: {
           firstVisit: { enabled: $('offFirstOn').checked, amount: Number($('offFirstAmount').value) },
           loyalty: { enabled: $('offLoyaltyOn').checked, every: Number($('offLoyaltyEvery').value), percent: Number($('offLoyaltyPercent').value) },
@@ -1457,6 +1491,8 @@ async function init() {
   $('clientSearch')?.addEventListener('input', (e) => filterClients(e.target.value));
   $('closeClientDetail')?.addEventListener('click', () => { $('clientDetailCard').hidden = true; });
   $('saveClientNotes')?.addEventListener('click', saveClientNotes);
+  $('eraseClientBtn')?.addEventListener('click', eraseClient);
+  $('consentInput')?.addEventListener('change', (e) => e.target.closest('.consent-check')?.classList.remove('is-error'));
   $('exportAgenda')?.addEventListener('click', exportAgenda);
   $('testNotification')?.addEventListener('click', testNotification);
   $('refreshNotifications')?.addEventListener('click', renderNotificationsLog);

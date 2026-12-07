@@ -42,6 +42,14 @@ Pour tester sans rien encaisser : `PAYMENT_SIMULATION=true` dans `.env`.
 Le prix final est toujours calculé par le serveur ; le client voit prix, réduction, total, acompte et reste à payer au salon.
 Réglages : **Paramètres → Offres clients**.
 
+## Données personnelles (152-ФЗ)
+
+- Case **« согласие на обработку персональных данных »** obligatoire, décochée par défaut ; date et version enregistrées avec chaque réservation.
+- Deux documents séparés, générés depuis les réglages : **/soglasie** (consentement) et **/privacy** (politique) — `?lang=fr` pour la traduction.
+- Admin → Paramètres → **Données personnelles** : nom complet de l'opérateur, statut, ИНН, contact.
+- Admin → Clients → **Supprimer les données du client** (retrait du consentement).
+- ⚠ Les données doivent être stockées sur un serveur **en Russie** (ч. 5 ст. 18 152-ФЗ). Modèles de textes à faire valider par un juriste.
+
 ## Annulation et avoir (pas de remboursement)
 
 - **Annulation au moins 1 h avant** (réglable : `Paramètres → Annulation sans perte jusqu'à`) : l'acompte payé devient un **avoir**.

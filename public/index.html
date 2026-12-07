@@ -191,6 +191,11 @@
                     <label for="referrerInput"><span data-i18n="referrer">Номер друга, который вас пригласил</span> <span class="optional" data-i18n="optional">(необязательно)</span></label>
                     <input id="referrerInput" type="tel" placeholder="+7 900 000-00-00" data-i18n-placeholder="referrerPh" inputmode="tel" maxlength="30" />
                   </div>
+                  <!-- Consentement 152-ФЗ : case non cochée par défaut, document séparé -->
+                  <label class="consent-check" for="consentInput">
+                    <input id="consentInput" type="checkbox" />
+                    <span data-i18n-html="consentLabel">Я даю <a href="/soglasie" target="_blank" rel="noopener">согласие на обработку персональных данных</a> и ознакомлен(а) с <a href="/privacy" target="_blank" rel="noopener">политикой конфиденциальности</a></span>
+                  </label>
                 </div>
               </div>
 
@@ -321,6 +326,7 @@
               <label for="clientNotes">Notes internes</label>
               <textarea id="clientNotes" rows="3" placeholder="Préférences, allergies, style habituel…"></textarea>
               <button id="saveClientNotes" class="btn btn-primary btn-sm" style="margin-top:8px" type="button">Enregistrer les notes</button>
+              <button id="eraseClientBtn" class="btn btn-danger btn-sm" style="margin-top:8px" type="button">Supprimer les données du client</button>
             </div>
             <div class="card-title" style="margin-top:16px;font-size:0.9rem">Historique</div>
             <div id="clientHistory" class="client-history"></div>
@@ -427,6 +433,28 @@
               </div>
             </div>
           </div>
+          <div class="card animate-in" style="--delay:0.09s">
+            <div class="card-title">Données personnelles (152-ФЗ)</div>
+            <p class="small" style="margin-bottom:14px">Affiché dans les pages <a href="/soglasie" target="_blank">Согласие</a> et <a href="/privacy" target="_blank">Политика</a>. Textes à faire valider par un juriste.</p>
+            <div class="settings-grid">
+              <div class="form-group">
+                <label for="setOperatorName">Opérateur (nom complet, en russe)</label>
+                <input id="setOperatorName" type="text" placeholder="Вольсимюс Марк-Онель" maxlength="120" />
+              </div>
+              <div class="form-group">
+                <label for="setOperatorStatus">Statut</label>
+                <input id="setOperatorStatus" type="text" placeholder="самозанятый / ИП" maxlength="60" />
+              </div>
+              <div class="form-group">
+                <label for="setOperatorInn">INN (ИНН)</label>
+                <input id="setOperatorInn" type="text" inputmode="numeric" maxlength="12" />
+              </div>
+              <div class="form-group">
+                <label for="setPrivacyContact">Contact pour les données</label>
+                <input id="setPrivacyContact" type="text" placeholder="email ou téléphone" maxlength="120" />
+              </div>
+            </div>
+          </div>
           <div class="card animate-in" style="--delay:0.1s">
             <div class="card-title">Bloquer des créneaux</div>
             <p class="small" style="margin-bottom:14px">Fermez une journée entière ou un créneau précis (congés, pause…).</p>
@@ -465,6 +493,8 @@
             <div id="notificationsLog" class="notifications-log"></div>
           </div>
         </section>
+        <!-- Liens légaux (152-ФЗ) -->
+        <p class="legal-footer small" data-i18n-html="legalFooter"><a href="/privacy" target="_blank" rel="noopener">Политика конфиденциальности</a> · <a href="/soglasie" target="_blank" rel="noopener">Согласие на обработку данных</a></p>
       </main>
     </div>
 
