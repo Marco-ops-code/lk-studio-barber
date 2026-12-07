@@ -203,9 +203,9 @@ body::before {
   content: "|";
   display: inline;
   margin-left: 2px;
-  color: var(--primary);
+  color: var(--primary-text);
   animation: blink-cursor 0.75s step-end infinite;
-  -webkit-text-fill-color: var(--primary);
+  -webkit-text-fill-color: var(--primary-text);
 }
 
 @keyframes blink-cursor {
@@ -436,7 +436,7 @@ body::before {
 .sbp-number { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 .sbp-copy { padding: 4px 10px; font-size: 0.72rem; }
 .sbp-missing { text-align: left; margin-top: 8px; }
-.sbp-missing a { color: var(--primary); }
+.sbp-missing a { color: var(--primary-text); }
 
 .pending-notice {
   display: flex;
@@ -468,7 +468,7 @@ body::before {
   background: linear-gradient(135deg, rgba(212,175,55,0.10), rgba(212,175,55,0.02));
 }
 .offer-icon { font-size: 1.5rem; line-height: 1; }
-.offer-title { font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+.offer-title { font-weight: 700; color: var(--primary-text); margin-bottom: 4px; }
 .offer-text { line-height: 1.45; }
 .offers-note { margin-top: 12px; opacity: 0.8; }
 
@@ -476,7 +476,7 @@ body::before {
 .recap-discount strong { color: var(--success); }
 .recap-total { border-top: 1px dashed rgba(255,255,255,0.12); padding-top: 8px; }
 .recap-total strong { font-size: 1.05rem; }
-.loyalty-progress { margin: -6px 0 14px; color: var(--primary); text-align: center; }
+.loyalty-progress { margin: -6px 0 14px; color: var(--primary-text); text-align: center; }
 
 /* Admin : réglages des offres */
 .offer-settings { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -500,7 +500,7 @@ body::before {
   border: 1px solid rgba(255,255,255,0.08); font-size: 0.82rem; line-height: 1.45; cursor: pointer;
 }
 .consent-check input { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; accent-color: var(--primary); }
-.consent-check a { color: var(--primary); }
+.consent-check a { color: var(--primary-text); }
 .consent-check.is-error { border-color: var(--danger); background: rgba(231,76,60,0.08); }
 .legal-footer { text-align: center; padding: 8px 16px 90px; opacity: 0.7; }
 .legal-footer a { color: inherit; }
@@ -515,7 +515,7 @@ body::before {
 .lightbox { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.92); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; }
 .lightbox-close { position: absolute; top: 12px; right: 16px; font-size: 2rem; line-height: 1; color: #fff; background: none; border: 0; cursor: pointer; }
-.about-name { font-weight: 700; color: var(--primary); margin-bottom: 6px; }
+.about-name { font-weight: 700; color: var(--primary-text); margin-bottom: 6px; }
 .about-text { white-space: pre-line; line-height: 1.55; }
 .contact-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06); font-size: .9rem; }
 .contact-row strong { text-align: right; }
@@ -611,7 +611,7 @@ button.step-item.step-service { background: none; border: 0; color: inherit; fon
 .mb-service { color: var(--text-muted); font-size: .9rem; }
 .mb-status { font-size: .8rem; font-weight: 600; }
 .mb-status.ok { color: var(--success); }
-.mb-status.wait { color: var(--primary); }
+.mb-status.wait { color: var(--primary-text); }
 .mb-status.todo { color: var(--warning); }
 .mb-actions { display: flex; gap: 8px; flex-shrink: 0; }
 .mb-actions .btn { min-height: 44px; padding: 0 16px; }
@@ -619,3 +619,7 @@ button.step-item.step-service { background: none; border: 0; color: inherit; fon
   .mb-actions { width: 100%; }
   .mb-actions .btn { flex: 1; }
 }
+
+/* ── UI 4 : contraste en mode clair ── */
+/* L'accueil et le menu latéral restent sombres dans les deux modes : on y garde l'or lumineux. */
+.welcome-hero, .sidebar, .toast { --primary-text: #d4af37; --success: #2ecc71; --warning: #f0b429; }

@@ -8,12 +8,15 @@
 [data-theme="light"] {
   --primary: #d4af37;
   --primary-dim: #b8962e;
+  /* Mode clair : couleurs de TEXTE foncées, contraste ≥ 4,5:1 (WCAG AA) */
+  --primary-text: #7a5c0e;   /* 6,2:1 sur blanc (l'or #d4af37 n'avait que 2,1:1) */
   --primary-glow: rgba(212, 175, 55, 0.25);
   --dark: #1a1a1a;
   --dark-2: #222222;
-  --success: #2ecc71;
-  --warning: #f0b429;
-  --danger: #e74c3c;
+  --success: #1a7f45;        /* 5,0:1 (avant 2,1:1) */
+  --warning: #8a5a00;        /* 5,9:1 (avant 1,9:1) */
+  --danger: #c0392b;         /* 5,4:1 (avant 3,8:1) */
+  --on-success: #ffffff;     /* texte posé sur le vert */
 
   --bg: #f4f4f5;
   --surface: #ffffff;
@@ -40,6 +43,12 @@
 }
 
 [data-theme="dark"] {
+  /* Mode sombre : l'or et les couleurs vives restent très lisibles (or : 9,4:1) */
+  --primary-text: #d4af37;
+  --success: #2ecc71;
+  --warning: #f0b429;
+  --danger: #e74c3c;
+  --on-success: #0a0a0a;     /* sur le vert vif : texte foncé (10:1) */
   --bg: #0a0a0a;
   --surface: #141414;
   --surface-2: #1c1c1c;
@@ -198,7 +207,7 @@ input:focus, select:focus, textarea:focus {
 .nav-btn:active { transform: scale(0.98); }
 .nav-btn.active {
   background: rgba(212,175,55,0.15);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .nav-btn.locked { opacity: 0.4; pointer-events: none; }
 .nav-icon { width: 20px; height: 20px; flex-shrink: 0; }
@@ -258,7 +267,7 @@ input:focus, select:focus, textarea:focus {
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 600;
 }
 .topbar h1 {
@@ -362,7 +371,7 @@ input:focus, select:focus, textarea:focus {
   white-space: nowrap;
 }
 .badge.live { background: rgba(46,204,113,0.12); border-color: var(--success); color: var(--success); }
-.badge.admin { background: rgba(212,175,55,0.12); border-color: var(--primary); color: var(--primary); }
+.badge.admin { background: rgba(212,175,55,0.12); border-color: var(--primary); color: var(--primary-text); }
 
 .btn {
   display: inline-flex;
@@ -394,7 +403,7 @@ input:focus, select:focus, textarea:focus {
   border: 1px solid var(--border);
   padding: 7px 14px;
 }
-.btn-ghost:hover { border-color: var(--primary); color: var(--primary); }
+.btn-ghost:hover { border-color: var(--primary); color: var(--primary-text); }
 .btn-danger { background: var(--danger); color: #fff; }
 .btn-block { width: 100%; }
 .btn-sm { padding: 7px 14px; font-size: 0.85rem; }
@@ -469,7 +478,7 @@ input:focus, select:focus, textarea:focus {
 }
 .stat-icon {
   font-size: 1.1rem;
-  color: var(--primary);
+  color: var(--primary-text);
   margin-bottom: 6px;
   font-weight: 700;
 }
@@ -477,7 +486,7 @@ input:focus, select:focus, textarea:focus {
   font-family: var(--font-display);
   font-size: 2.2rem;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--primary-text);
   line-height: 1;
 }
 .stat-label {
@@ -554,7 +563,7 @@ input:focus, select:focus, textarea:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 2px var(--primary-glow);
   font-weight: 700;
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .calendar td.has-booking::after {
   content: "";
@@ -599,7 +608,7 @@ input:focus, select:focus, textarea:focus {
 .slot.selected {
   border-color: var(--primary);
   background: rgba(212,175,55,0.18);
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 700;
   box-shadow: 0 0 0 2px var(--primary-glow);
 }
@@ -644,7 +653,7 @@ input:focus, select:focus, textarea:focus {
 .form-group select,
 .form-group textarea { width: 100%; padding: 11px 14px; font-size: 0.95rem; }
 .optional { font-weight: 400; opacity: 0.7; }
-.required { color: var(--primary); }
+.required { color: var(--primary-text); }
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -815,7 +824,7 @@ input:focus, select:focus, textarea:focus {
   transition: color var(--transition), background var(--transition);
 }
 .bottom-nav-btn svg { width: 22px; height: 22px; }
-.bottom-nav-btn.active { color: var(--primary); background: rgba(212,175,55,0.1); }
+.bottom-nav-btn.active { color: var(--primary-text); background: rgba(212,175,55,0.1); }
 .bottom-nav-btn.locked { opacity: 0.35; pointer-events: none; }
 
 /* ── Responsive ── */
@@ -918,7 +927,7 @@ input:focus, select:focus, textarea:focus {
   margin-bottom: 4px;
 }
 .service-price {
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 700;
   font-size: 1.15rem;
 }
@@ -957,7 +966,7 @@ input:focus, select:focus, textarea:focus {
   transition: opacity var(--transition);
 }
 .step-item.active, .step-item.done { opacity: 1; }
-.step-item.done .step-num { background: var(--success); color: #fff; }
+.step-item.done .step-num { background: var(--success); color: var(--on-success); }
 .step-num {
   width: 32px;
   height: 32px;
@@ -997,11 +1006,11 @@ input:focus, select:focus, textarea:focus {
   padding: 32px 16px;
   color: var(--text-muted);
 }
-.step-hint svg { color: var(--primary); opacity: 0.5; margin-bottom: 12px; }
+.step-hint svg { color: var(--primary-text); opacity: 0.5; margin-bottom: 12px; }
 .cancel-my-btn { margin-top: 12px; }
 
 .recap-full { margin: 0 0 16px; padding: 16px; background: var(--surface-2); border-radius: var(--radius); }
-.recap-highlight strong { color: var(--primary); font-size: 1.1rem; }
+.recap-highlight strong { color: var(--primary-text); font-size: 1.1rem; }
 
 .calendar td.blocked {
   background: repeating-linear-gradient(45deg, var(--cal-disabled), var(--cal-disabled) 4px, var(--surface-3) 4px, var(--surface-3) 8px);
@@ -1043,7 +1052,7 @@ input:focus, select:focus, textarea:focus {
 .stat-icon-svg {
   width: 28px;
   height: 28px;
-  color: var(--primary);
+  color: var(--primary-text);
   margin: 0 auto 8px;
   display: block;
 }
@@ -1054,7 +1063,7 @@ input:focus, select:focus, textarea:focus {
   align-items: center;
   font-size: 0.9rem;
 }
-.stat-row strong { color: var(--primary); }
+.stat-row strong { color: var(--primary-text); }
 .bar-chart { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .bar-row { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; }
 .bar-label { width: 28px; color: var(--text-muted); flex-shrink: 0; }
@@ -1080,7 +1089,7 @@ input:focus, select:focus, textarea:focus {
 .client-row-meta { font-size: 0.82rem; color: var(--text-muted); }
 .client-visits {
   background: rgba(212,175,55,0.12);
-  color: var(--primary);
+  color: var(--primary-text);
   padding: 4px 10px;
   border-radius: 12px;
   font-size: 0.78rem;
