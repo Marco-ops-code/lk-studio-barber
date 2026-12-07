@@ -10,6 +10,7 @@ const notifications = require('./lib/notifications');
 const schedule = require('./lib/schedule');
 const { salonDateISO, salonTimeHM, normalizePhone } = require('./lib/locale');
 const offersLib = require('./lib/offers');
+const telegram = require('./lib/telegram');
 const { seedDataFile } = require('./lib/paths');
 
 const PORT = process.env.PORT || 3000;
@@ -92,12 +93,16 @@ function writeStore(data) {
 function purgeExpiredPending(store) {
   const now = Date.now();
   const before = store.bookings.length;
+  const expired = [];
   store.bookings = store.bookings.filter((b) => {
     if (b.status !== 'pending' || !b.pendingUntil) return true;
     if (b.clientPaidAt) return true; // le client dit avoir payé : seul l'admin décide
-    return new Date(b.pendingUntil).getTime() >= now;
+    const keep = new Date(b.pendingUntil).getTime() >= now;
+    if (!keep) expired.push(b);
+    return keep;
   });
   if (store.bookings.length !== before) writeStore(store);
+  expired.forEach((b) => telegram.notifyExpired(b)); // alerte « créneau libéré »
   return store;
 }
 
@@ -159,6 +164,7 @@ app.get('/api/health', (_req, res) => {
     time: new Date().toISOString(),
     stripe: payments.isStripeEnabled(),
     notifications: Boolean(process.env.SMTP_HOST) ? 'smtp' : 'simulated',
+    telegram: telegram.isEnabled(),
   });
 });
 
@@ -383,6 +389,7 @@ app.post('/api/admin/notifications/test', requireAdmin, async (_req, res) => {
     serviceName: 'Coupe',
   };
   const result = await notifications.notifyBooking('confirmation', fake, store.settings);
+  result.telegram = telegram.isEnabled() ? await telegram.sendTest() : { ok: false, skipped: true };
   res.json({ ok: true, result });
 });
 
@@ -479,6 +486,7 @@ app.post('/api/create-booking-intent', async (req, res) => {
     if (store.settings.notificationsEnabled !== false) {
       notifications.notifyBooking('awaiting', booking, store.settings);
     }
+    telegram.notifyNewBooking(booking, store.settings);
     return res.json({
       bookingId,
       depositAmount,
@@ -517,6 +525,7 @@ app.post('/api/booking/mark-paid', (req, res) => {
       body: `${booking.name || 'Client'} (${booking.phone}) dit avoir envoyé l'acompte pour le ${booking.date} à ${booking.time}. À vérifier puis confirmer dans l'agenda.`,
       status: 'info',
     });
+    telegram.notifyClientPaid(booking, store.settings);
   }
   res.json({ ok: true, status: booking.status, clientPaidAt: booking.clientPaidAt });
 });
@@ -591,6 +600,7 @@ app.post('/api/cancel-booking', async (req, res) => {
   if (store.settings.notificationsEnabled !== false) {
     notifications.notifyBooking('cancellation', booking, store.settings);
   }
+  telegram.notifyCancelled(booking);
 
   res.json({ ok: true, refunded: booking.paymentMethod === 'stripe' });
 });
@@ -727,4 +737,15 @@ app.listen(PORT, () => {
     console.warn('  ⚠ Espace admin désactivé : définissez un ADMIN_PASSWORD solide (8+ caractères) dans .env');
   }
   notifications.startReminderScheduler(readStore, writeStore);
+
+  // Bouton « ✅ Confirmer l'acompte » dans Telegram
+  telegram.startPolling((id) => {
+    const store = readStore();
+    const b = store.bookings.find((x) => x.id === id);
+    if (!b) return { ok: false, reason: 'Réservation introuvable (expirée ?)' };
+    if (b.status === 'cancelled') return { ok: false, reason: 'Réservation annulée' };
+    if (b.status === 'confirmed') return { ok: true, already: true, booking: b };
+    const booking = confirmBookingById(id, { paymentMethod: 'sbp_manual', paidAmount: store.settings.depositAmount || 0 });
+    return { ok: true, booking };
+  });
 });

@@ -484,3 +484,7 @@ body::before {
 .offer-num { width: 80px; }
 .recap-row strong { white-space: nowrap; }
 .recap-row span { min-width: 0; }
+
+/* Statut des alertes Telegram (admin) */
+.telegram-status { margin: -4px 0 12px; color: var(--warning); }
+.telegram-status.is-on { color: var(--success); }

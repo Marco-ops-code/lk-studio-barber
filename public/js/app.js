@@ -1148,6 +1148,14 @@ function renderSettings() {
   updateScheduleHints();
   renderBlockedList();
   renderNotificationsLog();
+  api('/api/health').then((h) => {
+    const el = $('telegramStatus');
+    if (!el) return;
+    el.textContent = h.telegram
+      ? '📲 Alertes Telegram : actives (réservations, virements signalés, annulations, créneaux libérés).'
+      : '📲 Alertes Telegram : non configurées — ajoutez TELEGRAM_BOT_TOKEN et TELEGRAM_CHAT_ID dans .env.';
+    el.classList.toggle('is-on', Boolean(h.telegram));
+  }).catch(() => {});
 }
 
 async function renderNotificationsLog() {
@@ -1172,8 +1180,10 @@ async function renderNotificationsLog() {
 
 async function testNotification() {
   try {
-    await api('/api/admin/notifications/test', { method: 'POST' });
-    toast('Notification test envoyée (voir journal).', 'success');
+    const { result } = await api('/api/admin/notifications/test', { method: 'POST' });
+    if (result?.telegram?.ok) toast('Test envoyé — regardez Telegram.', 'success');
+    else if (result?.telegram?.error) toast('Telegram : ' + result.telegram.error, 'error');
+    else toast('Notification test enregistrée (voir journal).', 'success');
     renderNotificationsLog();
   } catch {
     toast('Erreur envoi test.', 'error');

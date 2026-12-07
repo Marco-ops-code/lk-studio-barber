@@ -42,6 +42,19 @@ Pour tester sans rien encaisser : `PAYMENT_SIMULATION=true` dans `.env`.
 Le prix final est toujours calculé par le serveur ; le client voit prix, réduction, total, acompte et reste à payer au salon.
 Réglages : **Paramètres → Offres clients**.
 
+## Alertes Telegram (gérant)
+
+Un message Telegram à chaque **nouvelle réservation**, **virement signalé**, **annulation** et **créneau libéré**,
+avec un bouton **« ✅ Confirmer l'acompte »** qui confirme la réservation et prévient le client.
+
+1. Dans Telegram, ouvrez **@BotFather** → `/newbot` → choisissez un nom → copiez le jeton.
+2. Dans `.env` : `TELEGRAM_BOT_TOKEN=le_jeton`
+3. Ouvrez votre nouveau bot et envoyez `/start`.
+4. `npm run telegram` → copiez la ligne `TELEGRAM_CHAT_ID=…` affichée dans `.env`.
+5. `npm run telegram` à nouveau → message de test. Puis relancez `npm start`.
+
+Seuls les clics venant de votre conversation sont acceptés. Si Telegram est indisponible, les réservations continuent normalement.
+
 ## Fonctionnalités
 
 - **Réservation client** — calendrier, créneaux horaires, dépôt
