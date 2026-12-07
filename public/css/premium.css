@@ -381,3 +381,46 @@ body::before {
   .gold-shimmer { animation: none; }
   .typing-line.typing-active::after { display: none; }
 }
+
+/* ── Russie / langues (déc. 2026) ── */
+
+/* L'attribut hidden doit toujours gagner sur display:flex des boutons et badges. */
+[hidden] { display: none !important; }
+
+/* Bouton de langue RU / FR */
+.lang-toggle {
+  min-width: 44px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+/* Téléphone cliquable dans le hero : même style que le texte, pas de lien bleu. */
+.salon-info a {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px dotted currentColor;
+}
+
+/* Clients : on cache les onglets réservés à l'admin (accès via « Вход для персонала »). */
+.nav-btn.locked,
+.bottom-nav-btn.locked { display: none; }
+
+/* Mobile : barre du haut plus compacte, le titre ne chevauche plus les boutons. */
+@media (max-width: 768px) {
+  .topbar { gap: 8px; }
+  .topbar-left { min-width: 0; flex: 1 1 auto; }
+  .topbar-left > div { min-width: 0; }
+  #statusBadge { display: none; } /* « Онлайн » : inutile sur petit écran */
+  .topbar-left h1 {
+    font-size: 1.05rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-eyebrow { display: none; }
+  .topbar-actions { gap: 6px; }
+  .topbar-actions .btn-sm { padding: 6px 10px; font-size: 0.75rem; }
+}
+
+/* Une seule entrée « Запись » dans la barre du bas : on la centre. */
+.bottom-nav:not(:has(.bottom-nav-btn:not(.locked):nth-child(2))) { justify-content: center; }
