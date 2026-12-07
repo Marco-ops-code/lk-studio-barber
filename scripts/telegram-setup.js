@@ -25,8 +25,11 @@ const telegram = require('../lib/telegram');
       console.log('Aucun message reçu : ouvrez votre bot dans Telegram, envoyez « /start », puis relancez « npm run telegram ».');
       return;
     }
-    console.log('Ajoutez cette ligne dans .env :');
-    chats.forEach((name, id) => console.log(`  TELEGRAM_CHAT_ID=${id}    (${name})`));
+    chats.forEach((name, id) => {
+      console.log(`\nConversation avec : ${name}`);
+      console.log('Copiez UNIQUEMENT la ligne suivante dans .env :\n');
+      console.log(`TELEGRAM_CHAT_ID=${id}`);
+    });
   } catch (err) {
     console.log('❌ Erreur Telegram :', err.message, '— vérifiez le jeton.');
   }
