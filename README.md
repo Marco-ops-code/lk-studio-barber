@@ -42,6 +42,14 @@ Pour tester sans rien encaisser : `PAYMENT_SIMULATION=true` dans `.env`.
 Le prix final est toujours calculé par le serveur ; le client voit prix, réduction, total, acompte et reste à payer au salon.
 Réglages : **Paramètres → Offres clients**.
 
+## Annulation et avoir (pas de remboursement)
+
+- **Annulation au moins 1 h avant** (réglable : `Paramètres → Annulation sans perte jusqu'à`) : l'acompte payé devient un **avoir**.
+  À la prochaine réservation, le client paie un nouvel acompte et l'avoir est déduit du **reste à payer au salon**.
+- **Moins d'1 h avant** (ou absence) : l'acompte est perdu, ainsi que l'avoir éventuellement utilisé pour ce rendez-vous.
+- **Annulation par le salon** : le client garde toujours son acompte en avoir.
+- Virement signalé mais pas encore confirmé, puis annulé à temps : bouton Telegram « 🎟 Virement reçu : garder l'avoir ».
+
 ## Alertes Telegram (gérant)
 
 Un message Telegram à chaque **nouvelle réservation**, **virement signalé**, **annulation** et **créneau libéré**,

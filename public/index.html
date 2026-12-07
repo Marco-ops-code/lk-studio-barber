@@ -206,9 +206,11 @@
                   <div class="recap-row"><span data-i18n="time">Время</span><strong id="sumTime">—</strong></div>
                   <div id="sumPricing"></div>
                   <div class="recap-row recap-highlight"><span data-i18n="depositToPay">Предоплата</span><strong id="sumDeposit">—</strong></div>
+                  <div class="recap-row recap-discount" id="sumCreditRow" hidden><span data-i18n="creditRow">Предоплата с отменённой записи</span><strong id="sumCredit">—</strong></div>
                   <div class="recap-row" id="sumRestRow" hidden><span data-i18n="payAtSalon">Оплата в салоне</span><strong id="sumRest">—</strong></div>
                 </div>
                 <p id="sumProgress" class="small loyalty-progress" hidden></p>
+                <p id="sumPolicy" class="small cancel-policy"></p>
                 <button id="payBtn" class="btn btn-primary btn-block" type="button" disabled>
                   Подтвердить и внести предоплату
                 </button>
@@ -419,6 +421,10 @@
                 <label for="setDepositHold">Délai pour payer (min)</label>
                 <input id="setDepositHold" type="number" min="10" max="1440" step="10" />
               </div>
+              <div class="form-group">
+                <label for="setCancelCutoff">Annulation sans perte jusqu'à (min avant)</label>
+                <input id="setCancelCutoff" type="number" min="0" max="2880" step="15" />
+              </div>
             </div>
           </div>
           <div class="card animate-in" style="--delay:0.1s">
@@ -506,6 +512,7 @@
       <p class="small confirm-sub" data-i18n="awaitSub"></p>
       <div class="recap recap-full" id="depositRecap"></div>
       <p class="small deposit-deadline" id="depositDeadline"></p>
+      <p class="small cancel-policy" id="depositPolicy"></p>
       <button id="depositPaidBtn" class="btn btn-primary btn-block" type="button" data-i18n="iPaid">Я перевёл(а) предоплату</button>
       <button id="depositCloseBtn" class="btn btn-secondary btn-block deposit-close" type="button" data-i18n="close">Закрыть</button>
     </div>

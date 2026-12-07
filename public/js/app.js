@@ -218,6 +218,7 @@ async function loadAll() {
     updatePaymentModeHint();
     renderServices();
     renderOffers();
+    renderPolicy();
     updateStatusBadges();
     if (activePanel === 'reserve') renderCalendar();
     checkCancelButton();
@@ -430,6 +431,7 @@ function renderPricing() {
   if (!p) {
     box.innerHTML = '';
     $('sumRestRow').hidden = true;
+    $('sumCreditRow').hidden = true;
     if (progress) progress.hidden = true;
     return;
   }
@@ -440,7 +442,10 @@ function renderPricing() {
   rows.push(`<div class="recap-row recap-total"><span>${t('total')}</span><strong>${money(p.total)}</strong></div>`);
   box.innerHTML = rows.join('');
   const deposit = Math.min(p.deposit ?? settings.depositAmount ?? 0, p.total);
-  $('sumRest').textContent = money(Math.max(0, p.total - deposit));
+  const creditUsed = p.creditUsed || 0;
+  $('sumCreditRow').hidden = !creditUsed;
+  if (creditUsed) $('sumCredit').textContent = '−' + money(creditUsed);
+  $('sumRest').textContent = money(p.payAtSalon ?? Math.max(0, p.total - deposit - creditUsed));
   $('sumRestRow').hidden = false;
   if ($('sumDeposit')) $('sumDeposit').textContent = money(p.deposit ?? settings.depositAmount ?? 0);
   document.querySelector('#wizardStep4 [data-i18n="depositToPay"]').textContent = t('depositIncluded');
@@ -451,6 +456,20 @@ function renderPricing() {
     progress.hidden = !show;
     if (show) progress.textContent = t('progressText', Math.min(pr.paidVisits, pr.every), pr.every);
   }
+}
+
+/* Règle d'annulation (pas de remboursement, avoir si annulé à temps). */
+function cancelCutoff() {
+  return Number(settings.cancelCutoffMin ?? 60);
+}
+
+function policyText() {
+  return t('policyText', t('cutoffLabel', cancelCutoff()), money(settings.depositAmount || 0));
+}
+
+function renderPolicy() {
+  if ($('sumPolicy')) $('sumPolicy').textContent = settings.paymentMode === 'manual' ? policyText() : '';
+  if ($('depositPolicy')) $('depositPolicy').textContent = policyText();
 }
 
 /* Bloc « Наши предложения » : uniquement les offres activées par l'admin. */
@@ -756,14 +775,25 @@ async function handleCancel() {
     (b) => b.userId === currentUser.id && (b.status === 'confirmed' || b.status === 'pending')
   );
   if (!mine) return toast(t('noBookingToCancel'), 'info');
-  if (!confirmAction(t('confirmCancel', formatDateFR(mine.date), mine.time))) return;
+
+  // Message adapté : à temps -> l'argent est gardé ; trop tard -> acompte perdu ; non payé -> simple annulation.
+  const minutesLeft = (new Date(`${mine.date}T${mine.time}:00`) - new Date()) / 60000;
+  const inTime = minutesLeft >= cancelCutoff();
+  const atStake = (mine.status === 'confirmed' ? Number(settings.depositAmount) || 0 : 0) + (Number(mine.creditUsed) || 0);
+  let question = t('confirmCancel', formatDateFR(mine.date), mine.time);
+  if (atStake > 0) {
+    question = inTime ? t('cancelInTime', money(atStake)) : t('cancelLate', t('cutoffLabel', cancelCutoff()), money(atStake));
+  }
+  if (!confirmAction(question)) return;
 
   try {
-    await api('/api/cancel-booking', {
+    const r = await api('/api/cancel-booking', {
       method: 'POST',
       body: JSON.stringify({ bookingId: mine.id, userId: currentUser.id }),
     });
-    toast(t('cancelled'), 'success');
+    if (r.creditKept > 0) toast(t('cancelledCredit', money(r.creditKept)), 'success');
+    else if (r.depositLost > 0) toast(t('cancelledLost'), 'info');
+    else toast(t('cancelled'), 'success');
     await loadAll();
     $('cancelBtn').disabled = true;
   } catch (e) {
@@ -815,6 +845,9 @@ function renderDepositModal() {
   if (b.total != null) {
     if (b.discount) rows.push(`<div class="recap-row recap-discount"><span>${esc(discountLabel(b.discount))}</span><strong>−${money(b.discount.amount)}</strong></div>`);
     rows.push(`<div class="recap-row"><span>${t('total')}</span><strong>${money(b.total)}</strong></div>`);
+  }
+  if (b.creditUsed) {
+    rows.push(`<div class="recap-row recap-discount"><span>${t('creditRow')}</span><strong>−${money(b.creditUsed)}</strong></div>`);
   }
   rows.push(`<div class="recap-row recap-highlight"><span>${t('amount')}</span><strong>${money(settings.depositAmount || 0)}</strong></div>`);
   if (sbpPhone) {
@@ -975,9 +1008,9 @@ function renderAgenda() {
     const adminDiscount = {
       first_visit: '1re visite', loyalty: 'fidélité', referral: 'parrainé', referrer_reward: 'bonus parrain',
     }[b.discount?.type];
-    const priceInfo = b.total != null
+    const priceInfo = (b.total != null
       ? ` · ${money(b.total)}${adminDiscount ? ` (${adminDiscount} −${money(b.discount.amount)})` : ''}`
-      : '';
+      : '') + (b.creditUsed ? ` · avoir −${money(b.creditUsed)}` : '');
     const service = (b.serviceName ? ` · ${esc(b.serviceName)}` : '') + priceInfo;
     const confirmBtn = b.status === 'pending'
       ? '<button class="btn btn-primary btn-sm js-confirm" type="button">Confirmer l\'acompte</button> '
@@ -1023,10 +1056,10 @@ async function adminConfirmDeposit(b) {
 }
 
 async function adminCancelBooking(id) {
-  if (!confirmAction('Annuler cette réservation ?')) return;
+  if (!confirmAction('Annuler cette réservation (annulation par le salon) ?\nSi l\'acompte a été payé, le client le garde en avoir pour sa prochaine réservation.')) return;
   try {
-    await api('/api/admin/bookings/' + id, { method: 'DELETE' });
-    toast('Réservation annulée.', 'success');
+    const r = await api('/api/admin/bookings/' + id, { method: 'DELETE' });
+    toast(r?.creditKept ? `Réservation annulée — ${money(r.creditKept)} gardés en avoir pour le client.` : 'Réservation annulée.', 'success');
     await loadAll();
     renderAgenda();
     renderDashboard();
@@ -1136,6 +1169,7 @@ function renderSettings() {
   $('setSbpBank').value = settings.sbpBank || '';
   $('setSbpRecipient').value = settings.sbpRecipient || '';
   $('setDepositHold').value = settings.depositHoldMin ?? 60;
+  $('setCancelCutoff').value = settings.cancelCutoffMin ?? 60;
   const of = settings.offers || {};
   $('offFirstOn').checked = Boolean(of.firstVisit?.enabled);
   $('offFirstAmount').value = of.firstVisit?.amount ?? 100;
@@ -1266,6 +1300,7 @@ async function saveSettings() {
         sbpBank: $('setSbpBank').value.trim(),
         sbpRecipient: $('setSbpRecipient').value.trim(),
         depositHoldMin: Math.max(10, parseInt($('setDepositHold').value, 10) || 60),
+        cancelCutoffMin: Math.max(0, parseInt($('setCancelCutoff').value, 10) || 0),
         offers: {
           firstVisit: { enabled: $('offFirstOn').checked, amount: Number($('offFirstAmount').value) },
           loyalty: { enabled: $('offLoyaltyOn').checked, every: Number($('offLoyaltyEvery').value), percent: Number($('offLoyaltyPercent').value) },
@@ -1364,6 +1399,7 @@ function refreshLanguage() {
   updatePaymentModeHint();
   renderServices();
   renderOffers();
+  renderPolicy();
   updateSumService();
   renderPricing();
   renderCalendar();

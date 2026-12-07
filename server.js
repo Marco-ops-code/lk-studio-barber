@@ -8,7 +8,7 @@ const { v4: uuidv4 } = require('uuid');
 const payments = require('./lib/payments');
 const notifications = require('./lib/notifications');
 const schedule = require('./lib/schedule');
-const { salonDateISO, salonTimeHM, normalizePhone } = require('./lib/locale');
+const { salonDateISO, salonTimeHM, minutesUntil, normalizePhone } = require('./lib/locale');
 const offersLib = require('./lib/offers');
 const telegram = require('./lib/telegram');
 const { seedDataFile } = require('./lib/paths');
@@ -201,7 +201,10 @@ app.post('/api/offers/preview', (req, res) => {
     price: offer.price,
     discount: offer.discount ? { type: offer.discount.type, percent: offer.discount.percent || null, amount: offer.discount.amount } : null,
     total: offer.total,
-    deposit: store.settings.depositAmount || 0,
+    deposit: offer.deposit,
+    credit: offer.credit,
+    creditUsed: offer.creditUsed,
+    payAtSalon: offer.payAtSalon,
     referral: offer.referral,
     progress: knownDevice ? offer.progress : null,
   });
@@ -232,6 +235,7 @@ app.get('/api/bookings', (req, res) => {
           serviceId: b.serviceId || null, serviceName: b.serviceName || null, phone: b.phone,
           pendingUntil: b.pendingUntil || null, clientPaidAt: b.clientPaidAt || null,
           price: b.price ?? null, discount: b.discount ? { type: b.discount.type, amount: b.discount.amount, percent: b.discount.percent || null } : null, total: b.total ?? null,
+          creditUsed: b.creditUsed || 0, depositCredit: b.depositCredit || 0,
         }
         : { date: b.date, time: b.time, status: b.status }))
   );
@@ -453,6 +457,7 @@ app.post('/api/create-booking-intent', async (req, res) => {
     price: offer.price,
     discount: offer.discount,
     total: offer.total,
+    creditUsed: offer.creditUsed,
     status: 'pending',
     createdAt: new Date().toISOString(),
     pendingUntil,
@@ -493,7 +498,10 @@ app.post('/api/create-booking-intent', async (req, res) => {
       stripeMode: false,
       paymentMode: 'manual',
       pendingUntil,
-      pricing: { price: offer.price, discount: offer.discount, total: offer.total },
+      pricing: {
+        price: offer.price, discount: offer.discount, total: offer.total,
+        creditUsed: offer.creditUsed, payAtSalon: offer.payAtSalon,
+      },
       sbp: {
         phone: store.settings.sbpPhone || '',
         bank: store.settings.sbpBank || '',
@@ -589,12 +597,19 @@ app.post('/api/cancel-booking', async (req, res) => {
   }
   if (booking.status === 'cancelled') return res.json({ ok: true, refunded: false });
 
-  if (booking.paymentMethod === 'stripe' && booking.stripePaymentIntentId) {
-    await payments.refundBooking(booking);
-  }
-
+  // Règle du salon : pas de remboursement.
+  // Annulée au moins `cancelCutoffMin` (60 min) avant -> l'acompte payé devient un avoir pour la prochaine fois.
+  // Plus tard -> acompte (et avoir éventuellement utilisé) perdus.
+  const cutoff = Number(store.settings.cancelCutoffMin ?? 60);
+  const inTime = minutesUntil(booking.date, booking.time) >= cutoff;
+  const paid = booking.status === 'confirmed';
   booking.status = 'cancelled';
   booking.cancelledAt = new Date().toISOString();
+  booking.cancelledBy = 'client';
+  booking.cancelledInTime = inTime;
+  booking.depositCredit = paid && inTime ? (Number(booking.paidAmount) || Number(store.settings.depositAmount) || 0) : 0;
+  booking.creditForfeited = !inTime && Boolean(booking.creditUsed);
+  booking.depositLost = paid && !inTime ? (Number(booking.paidAmount) || Number(store.settings.depositAmount) || 0) : 0;
   writeStore(store);
 
   if (store.settings.notificationsEnabled !== false) {
@@ -602,7 +617,13 @@ app.post('/api/cancel-booking', async (req, res) => {
   }
   telegram.notifyCancelled(booking);
 
-  res.json({ ok: true, refunded: booking.paymentMethod === 'stripe' });
+  res.json({
+    ok: true,
+    refunded: false,
+    inTime,
+    creditKept: booking.depositCredit + (inTime ? Number(booking.creditUsed) || 0 : 0),
+    depositLost: booking.depositLost,
+  });
 });
 
 app.post('/api/admin/login', (req, res) => {
@@ -647,7 +668,7 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     'openingHour', 'closingHour', 'slotIntervalMin',
     'pendingTimeoutSec', 'depositAmount', 'adminComment', 'salonPhone',
     'salonAddress', 'services', 'notificationsEnabled',
-    'sbpPhone', 'sbpBank', 'sbpRecipient', 'depositHoldMin',
+    'sbpPhone', 'sbpBank', 'sbpRecipient', 'depositHoldMin', 'cancelCutoffMin',
   ];
   const store = readStore();
   for (const key of allowed) {
@@ -716,13 +737,19 @@ app.delete('/api/admin/bookings/:id', requireAdmin, async (req, res) => {
   const booking = store.bookings.find((b) => b.id === req.params.id);
   if (!booking) return res.status(404).json({ error: 'Réservation introuvable' });
 
-  if (booking.paymentMethod === 'stripe') await payments.refundBooking(booking);
+  if (booking.status === 'cancelled') return res.json({ ok: true });
 
+  // Annulation par le salon : le client ne perd rien, son acompte devient un avoir.
+  const paid = booking.status === 'confirmed';
   booking.status = 'cancelled';
   booking.cancelledAt = new Date().toISOString();
+  booking.cancelledBy = 'salon';
+  booking.cancelledInTime = true;
+  booking.depositCredit = paid ? (Number(booking.paidAmount) || Number(store.settings.depositAmount) || 0) : 0;
+  booking.creditForfeited = false;
   writeStore(store);
   notifications.notifyBooking('cancellation', booking, store.settings);
-  res.json({ ok: true });
+  res.json({ ok: true, creditKept: booking.depositCredit + (Number(booking.creditUsed) || 0) });
 });
 
 app.get('*', (_req, res) => {
@@ -747,5 +774,16 @@ app.listen(PORT, () => {
     if (b.status === 'confirmed') return { ok: true, already: true, booking: b };
     const booking = confirmBookingById(id, { paymentMethod: 'sbp_manual', paidAmount: store.settings.depositAmount || 0 });
     return { ok: true, booking };
+  }, (id) => {
+    // « Virement reçu : garder l'avoir » (annulation à temps d'une réservation payée mais pas encore confirmée)
+    const store = readStore();
+    const b = store.bookings.find((x) => x.id === id);
+    if (!b || b.status !== 'cancelled') return { ok: false, reason: 'Réservation introuvable' };
+    if (b.depositCredit) return { ok: true, amount: b.depositCredit, booking: b };
+    if (!b.clientPaidAt || !b.cancelledInTime) return { ok: false, reason: 'Non éligible' };
+    b.depositCredit = Number(store.settings.depositAmount) || 0;
+    b.paymentMethod = 'sbp_manual';
+    writeStore(store);
+    return { ok: true, amount: b.depositCredit, booking: b };
   });
 });

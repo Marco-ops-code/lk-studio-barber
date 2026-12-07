@@ -488,3 +488,7 @@ body::before {
 /* Statut des alertes Telegram (admin) */
 .telegram-status { margin: -4px 0 12px; color: var(--warning); }
 .telegram-status.is-on { color: var(--success); }
+
+/* Règle d'annulation */
+.cancel-policy { margin: 4px 0 14px; font-size: 0.78rem; line-height: 1.45; opacity: 0.8; text-align: left; }
+.confirm-modal .recap-row span { text-align: left; }
