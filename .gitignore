@@ -1,3 +1,7 @@
 node_modules/
 .env
 *.log
+
+# Données réelles du salon (réservations, clients) : jamais sur GitHub
+storage/
+data/*-sauvegarde.json
