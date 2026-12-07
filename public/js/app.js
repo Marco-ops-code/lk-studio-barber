@@ -929,7 +929,6 @@ async function handlePay() {
     }, deposit);
 
     await loadAll();
-    $('cancelBtn').disabled = false;
   } catch (e) {
     const msg = e?.status === 409 ? t('slotTaken')
       : e?.data?.error === 'Date passée' ? t('pastDate')
@@ -960,9 +959,9 @@ function closeConfirmationModal() {
   resetBooking();
 }
 
-async function handleCancel() {
+async function handleCancel(id) {
   const mine = bookings.find(
-    (b) => b.userId === currentUser.id && (b.status === 'confirmed' || b.status === 'pending')
+    (b) => b.userId === currentUser.id && (b.status === 'confirmed' || b.status === 'pending') && (!id || b.id === id)
   );
   if (!mine) return toast(t('noBookingToCancel'), 'info');
 
@@ -985,7 +984,6 @@ async function handleCancel() {
     else if (r.depositLost > 0) toast(t('cancelledLost'), 'info');
     else toast(t('cancelled'), 'success');
     await loadAll();
-    $('cancelBtn').disabled = true;
   } catch (e) {
     toast(t('cancelError'), 'error');
   }
@@ -995,20 +993,54 @@ function myPendingBooking() {
   return bookings.find((b) => b.userId === currentUser.id && b.status === 'pending');
 }
 
-function checkCancelButton() {
-  const has = bookings.some(
-    (b) => b.userId === currentUser.id && (b.status === 'confirmed' || b.status === 'pending')
-  );
-  if ($('cancelBtn')) $('cancelBtn').disabled = !has;
+/* Réservations à venir du client (sur cet appareil). */
+function myUpcomingBookings() {
+  const now = new Date();
+  return bookings
+    .filter((b) => b.userId === currentUser.id && (b.status === 'confirmed' || b.status === 'pending'))
+    .filter((b) => new Date(`${b.date}T${b.time}:00`) > now)
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+}
 
-  // Rappel "acompte à payer" tant que la réservation n'est pas confirmée (mode SBP).
-  const notice = $('pendingNotice');
-  if (!notice) return;
-  const pending = settings.paymentMode === 'manual' ? myPendingBooking() : null;
-  notice.hidden = !pending;
-  if (pending) {
-    $('pendingNoticeText').textContent = pending.clientPaidAt ? t('paidWaiting') : t('pendingNotice');
-  }
+/* Carte « Моя запись » : statut, prix restant, coordonnées SBP et annulation — seulement si le client a une réservation. */
+function checkCancelButton() {
+  const card = $('myBookingCard');
+  if (!card) return;
+  const mine = myUpcomingBookings();
+  card.hidden = mine.length === 0;
+  if (!mine.length) return;
+  $('myBookingTitle').textContent = mine.length > 1 ? t('myBookings') : t('myBooking');
+  const deposit = Number(settings.depositAmount) || 0;
+
+  $('myBookingList').innerHTML = mine.map((b) => {
+    const svc = (settings.services || []).find((x) => x.id === b.serviceId);
+    const name = svc ? serviceText(svc, 'name') : (b.serviceName || '');
+    let status;
+    if (b.status === 'confirmed') status = `<span class="mb-status ok">${t('statusConfirmed')}</span>`;
+    else if (b.clientPaidAt) status = `<span class="mb-status wait">${t('statusPaidReported')}</span>`;
+    else status = `<span class="mb-status todo">${t('statusPending')}${b.pendingUntil ? ' · ' + t('payUntil', timeHM(b.pendingUntil)) : ''}</span>`;
+    const rest = b.total != null ? Math.max(0, b.total - deposit - (Number(b.creditUsed) || 0)) : null;
+    const showDetails = b.status === 'pending' && settings.paymentMode === 'manual';
+    return `
+      <div class="mb-item" data-id="${esc(b.id)}">
+        <div class="mb-main">
+          <div class="mb-when">${esc(formatDateFR(b.date))} · <strong>${esc(b.time)}</strong></div>
+          ${name ? `<div class="mb-service">${esc(name)}</div>` : ''}
+          ${status}
+          ${rest != null ? `<div class="mb-rest small">${t('atSalonShort', money(rest))}</div>` : ''}
+        </div>
+        <div class="mb-actions">
+          ${showDetails ? `<button type="button" class="btn btn-primary btn-sm js-details">${t('showDetails')}</button>` : ''}
+          <button type="button" class="btn btn-ghost btn-sm js-cancel">${t('cancelShort')}</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  $('myBookingList').querySelectorAll('.mb-item').forEach((el) => {
+    const b = mine.find((x) => x.id === el.dataset.id);
+    el.querySelector('.js-details')?.addEventListener('click', () => showDepositModal(b));
+    el.querySelector('.js-cancel')?.addEventListener('click', () => handleCancel(b.id));
+  });
 }
 
 /* ── Acompte par virement SBP ── */
@@ -1687,7 +1719,6 @@ async function init() {
   $('wizardNext')?.addEventListener('click', wizardNext);
   $('wizardBack')?.addEventListener('click', wizardBack);
   $('payBtn')?.addEventListener('click', handlePay);
-  $('cancelBtn')?.addEventListener('click', handleCancel);
   $('confirmCloseBtn')?.addEventListener('click', closeConfirmationModal);
   $('adminLoginBtn')?.addEventListener('click', () => currentUser.isAdmin ? handleAdminLogout() : openLoginModal());
   $('loginSubmit')?.addEventListener('click', handleAdminLogin);
@@ -1715,10 +1746,6 @@ async function init() {
   $('adminPassword')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleAdminLogin(); });
   $('depositPaidBtn')?.addEventListener('click', handleMarkPaid);
   $('depositCloseBtn')?.addEventListener('click', closeDepositModal);
-  $('pendingNoticeBtn')?.addEventListener('click', () => {
-    const p = myPendingBooking();
-    if (p) showDepositModal(p);
-  });
   $('langToggle')?.addEventListener('click', () => window.LKi18n.setLang(window.LKi18n.getLang() === 'ru' ? 'fr' : 'ru'));
   document.addEventListener('lk:lang', refreshLanguage);
 

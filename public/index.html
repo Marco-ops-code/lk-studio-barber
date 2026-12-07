@@ -117,6 +117,12 @@
 
 
 
+          <!-- « Моя запись » : uniquement si le client a une réservation à venir -->
+          <div class="card my-booking animate-in" id="myBookingCard" hidden>
+            <h3 class="card-title" id="myBookingTitle" data-i18n="myBooking">Моя запись</h3>
+            <div id="myBookingList" class="my-booking-list"></div>
+          </div>
+
           <!-- Indicateur d'étapes -->
           <div class="steps-bar animate-in" style="--delay:0.05s" id="stepsBar">
             <button type="button" class="step-item step-service active" data-step="0" id="stepServiceBtn"><span class="step-num">1</span><span class="step-label" data-i18n="stepService">Услуга</span></button>
@@ -240,11 +246,6 @@
                 <button id="wizardNext" class="btn btn-primary" type="button" hidden disabled data-i18n="next">Продолжить</button>
               </div>
 
-              <div id="pendingNotice" class="pending-notice" hidden>
-                <span id="pendingNoticeText"></span>
-                <button id="pendingNoticeBtn" class="btn btn-secondary btn-sm" type="button" data-i18n="showDetails">Реквизиты</button>
-              </div>
-              <button id="cancelBtn" class="btn btn-secondary btn-block cancel-my-btn" type="button" disabled data-i18n="cancelMine">Отменить мою запись</button>
             </div>
           </div>
         
