@@ -444,13 +444,14 @@
 
           <div class="card animate-in" style="--delay:0.15s">
             <div class="card-header row-between">
-              <div class="card-title">Notifications (Phase 5)</div>
+              <div class="card-title">Notifications</div>
               <label class="toggle-switch">
                 <input type="checkbox" id="setNotifications" checked />
                 <span>Actives</span>
               </label>
             </div>
             <p class="small" style="margin-bottom:12px">Confirmations, rappels J-1 (SMS simulé si Twilio non configuré). Emails via SMTP ou journal local.</p>
+            <p class="small telegram-status" id="telegramStatus"></p>
             <div class="row" style="gap:8px;margin-bottom:12px">
               <button id="testNotification" class="btn btn-secondary btn-sm" type="button">Envoyer un test</button>
               <button id="refreshNotifications" class="btn btn-ghost btn-sm" type="button">Actualiser le journal</button>
