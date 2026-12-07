@@ -532,7 +532,7 @@ body::before {
 .hero-cta { min-height: 52px; padding: 0 32px; font-size: 1rem; border-radius: 14px; }
 .hero-from { color: rgba(255,255,255,0.85); font-weight: 600; }
 
-#servicesSection, #stepsBar { scroll-margin-top: 84px; }
+#servicesSection, #stepsBar, #bookingArea { scroll-margin-top: 84px; }
 @keyframes attention-glow {
   0%, 100% { box-shadow: 0 0 0 0 rgba(212,175,55,0); }
   30% { box-shadow: 0 0 0 3px rgba(212,175,55,0.55); }
@@ -565,4 +565,35 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .sticky-cta { transition: none; }
   .attention { animation: none; }
+}
+
+/* ── UI 2 : la prestation = étape 1 de la réservation ── */
+button.service-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  width: 100%; text-align: left; color: inherit; font: inherit; position: relative;
+}
+.service-card .service-name { font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; }
+.service-check {
+  position: absolute; top: 12px; right: 12px;
+  font-size: .72rem; font-weight: 700; letter-spacing: .02em;
+  color: #111; background: var(--primary); padding: 3px 9px; border-radius: 999px;
+}
+.service-card:focus-visible, .step-service:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+
+button.step-item.step-service { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+
+/* Calendrier verrouillé tant qu'aucune prestation n'est choisie */
+.service-lock { display: none; }
+.calendar-grid.needs-service .service-lock {
+  display: flex; grid-column: 1 / -1; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 10px 16px; padding: 14px 18px;
+  border: 1px dashed rgba(212,175,55,.45); border-radius: var(--radius);
+  background: rgba(212,175,55,.06); color: var(--text);
+}
+.service-lock p { margin: 0; font-weight: 600; }
+.calendar-grid.needs-service > :not(.service-lock) {
+  opacity: .35 !important; pointer-events: none; filter: grayscale(.5); user-select: none;
+}
+@media (max-width: 768px) {
+  .service-lock .btn { width: 100%; min-height: 44px; }
 }

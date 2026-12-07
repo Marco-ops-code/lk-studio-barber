@@ -115,31 +115,32 @@
             </div>
           </div>
 
-          <!-- Services & tarifs -->
-          <div class="card animate-in services-section" id="servicesSection" style="--delay:0.03s">
-            <h3 class="card-title" data-i18n="services">Наши услуги</h3>
-            <div id="servicesGrid" class="services-grid"></div>
-          </div>
 
-          <!-- Offres : 1re visite, fidélité, parrainage -->
-          <div class="card animate-in offers-section" id="offersSection" style="--delay:0.04s" hidden>
-            <h3 class="card-title" data-i18n="offersTitle">Наши предложения</h3>
-            <div id="offersGrid" class="offers-grid"></div>
-            <p class="small offers-note" data-i18n="offersNote"></p>
-          </div>
 
           <!-- Indicateur d'étapes -->
           <div class="steps-bar animate-in" style="--delay:0.05s" id="stepsBar">
-            <div class="step-item active" data-step="1"><span class="step-num">1</span><span class="step-label" data-i18n="stepDate">Дата</span></div>
+            <button type="button" class="step-item step-service active" data-step="0" id="stepServiceBtn"><span class="step-num">1</span><span class="step-label" data-i18n="stepService">Услуга</span></button>
             <div class="step-line"></div>
-            <div class="step-item" data-step="2"><span class="step-num">2</span><span class="step-label" data-i18n="stepSlot">Время</span></div>
+            <div class="step-item" data-step="1"><span class="step-num">2</span><span class="step-label" data-i18n="stepDate">Дата</span></div>
             <div class="step-line"></div>
-            <div class="step-item" data-step="3"><span class="step-num">3</span><span class="step-label" data-i18n="stepInfo">Данные</span></div>
+            <div class="step-item" data-step="2"><span class="step-num">3</span><span class="step-label" data-i18n="stepSlot">Время</span></div>
             <div class="step-line"></div>
-            <div class="step-item" data-step="4"><span class="step-num">4</span><span class="step-label" data-i18n="stepPay">Оплата</span></div>
+            <div class="step-item" data-step="3"><span class="step-num">4</span><span class="step-label" data-i18n="stepInfo">Данные</span></div>
+            <div class="step-line"></div>
+            <div class="step-item" data-step="4"><span class="step-num">5</span><span class="step-label" data-i18n="stepPay">Оплата</span></div>
           </div>
 
-          <div class="calendar-grid" id="bookingArea">
+          <!-- Services & tarifs -->
+          <div class="card animate-in services-section" id="servicesSection" style="--delay:0.03s">
+            <h3 class="card-title" data-i18n="servicesStep">Шаг 1 · Выберите услугу</h3>
+            <div id="servicesGrid" class="services-grid"></div>
+          </div>
+
+          <div class="calendar-grid needs-service" id="bookingArea">
+            <div class="service-lock" id="serviceLock">
+              <p data-i18n="chooseServiceFirst">Сначала выберите услугу — затем дату и время.</p>
+              <button type="button" class="btn btn-secondary btn-sm" id="serviceLockBtn" data-i18n="chooseServiceBtn">Выбрать услугу</button>
+            </div>
             <div class="calendar-left card animate-in" id="calendarCard" style="--delay:0.07s">
               <div class="card-header">
                 <div class="month-nav">
@@ -247,6 +248,13 @@
             </div>
           </div>
         
+          <!-- Offres : 1re visite, fidélité, parrainage -->
+          <div class="card animate-in offers-section" id="offersSection" style="--delay:0.04s" hidden>
+            <h3 class="card-title" data-i18n="offersTitle">Наши предложения</h3>
+            <div id="offersGrid" class="offers-grid"></div>
+            <p class="small offers-note" data-i18n="offersNote"></p>
+          </div>
+
           <!-- Vitrine : galerie, barbier, contacts (remplis depuis l'admin) -->
           <div class="card animate-in showcase" id="gallerySection" hidden>
             <h3 class="card-title" data-i18n="galleryTitle">Наши работы</h3>
