@@ -32,9 +32,22 @@ const $ = (id) => document.getElementById(id);
 function loadUser() {
   const saved = localStorage.getItem(STORAGE.user);
   if (saved) return JSON.parse(saved);
-  const user = { id: 'u_' + Math.random().toString(36).slice(2, 9), isAdmin: false };
+  // Identifiant privé du client : sert de preuve pour annuler SA réservation.
+  const rand = window.crypto?.randomUUID
+    ? window.crypto.randomUUID().replace(/-/g, '')
+    : Array.from(window.crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const user = { id: 'u_' + rand, isAdmin: false };
   localStorage.setItem(STORAGE.user, JSON.stringify(user));
   return user;
+}
+
+function clearAdminSession() {
+  adminToken = null;
+  localStorage.removeItem(STORAGE.adminToken);
+  currentUser.isAdmin = false;
+  localStorage.setItem(STORAGE.user, JSON.stringify(currentUser));
+  if (typeof updateNavLock === 'function') updateNavLock();
+  if (typeof updateStatusBadges === 'function') updateStatusBadges();
 }
 
 function adminHeaders() {
@@ -52,9 +65,15 @@ async function api(path, opts = {}) {
     throw { network: true, message: 'Serveur injoignable' };
   }
   const ct = res.headers.get('content-type') || '';
-  const data = res.ok && ct.includes('application/json')
+  const data = ct.includes('application/json')
     ? await res.json().catch(() => null)
     : null;
+  // Session admin expirée (ou serveur redémarré) : on repasse en mode client et on réessaie une fois.
+  if (res.status === 401 && adminToken && !opts._retried) {
+    clearAdminSession();
+    toast('Session admin expirée — reconnectez-vous.', 'info');
+    return api(path, { ...opts, _retried: true });
+  }
   if (!res.ok) throw { status: res.status, data };
   if (data === null && path.startsWith('/api/')) {
     throw { network: true, message: 'Réponse invalide du serveur — redémarrez-le avec npm start' };
@@ -179,7 +198,7 @@ async function loadAll() {
   try {
     const [sRes, bRes, blRes] = await Promise.allSettled([
       api('/api/settings'),
-      api('/api/bookings'),
+      api('/api/bookings?userId=' + encodeURIComponent(currentUser.id)),
       api('/api/blocked-slots'),
     ]);
 
@@ -540,14 +559,17 @@ async function handlePay() {
 
     const deposit = data.depositAmount ?? 15;
     if (!confirmAction(`Confirmer le paiement du dépôt de ${deposit} € ?`)) {
-      await api('/api/cancel-pending', { method: 'POST', body: JSON.stringify({ bookingId: data.bookingId }) });
+      await api('/api/cancel-pending', {
+        method: 'POST',
+        body: JSON.stringify({ bookingId: data.bookingId, userId: currentUser.id }),
+      });
       $('payBtn').disabled = false;
       return;
     }
 
     const result = await api('/api/confirm-booking', {
       method: 'POST',
-      body: JSON.stringify({ bookingId: data.bookingId }),
+      body: JSON.stringify({ bookingId: data.bookingId, userId: currentUser.id }),
     });
 
     showConfirmationModal(result.booking || {
@@ -592,7 +614,10 @@ async function handleCancel() {
   if (!confirmAction(`Annuler la réservation du ${mine.date} à ${mine.time} ?`)) return;
 
   try {
-    await api('/api/cancel-booking', { method: 'POST', body: JSON.stringify({ bookingId: mine.id }) });
+    await api('/api/cancel-booking', {
+      method: 'POST',
+      body: JSON.stringify({ bookingId: mine.id, userId: currentUser.id }),
+    });
     toast('Réservation annulée.', 'success');
     await loadAll();
     $('cancelBtn').disabled = true;
@@ -980,20 +1005,20 @@ async function handleAdminLogin() {
     closeLoginModal();
     updateNavLock();
     updateStatusBadges();
+    await loadAll(); // recharge la liste complète (réservée à l'admin)
     toast('Bienvenue dans l\'espace admin.', 'success');
-  } catch {
-    toast('Mot de passe incorrect.', 'error');
+  } catch (e) {
+    toast(e.data?.error || 'Mot de passe incorrect.', 'error');
   }
 }
 
 function handleAdminLogout() {
-  currentUser.isAdmin = false;
-  adminToken = null;
-  localStorage.removeItem(STORAGE.adminToken);
-  localStorage.setItem(STORAGE.user, JSON.stringify(currentUser));
-  updateNavLock();
-  updateStatusBadges();
+  if (adminToken) {
+    fetch(API + '/api/admin/logout', { method: 'POST', headers: adminHeaders() }).catch(() => {});
+  }
+  clearAdminSession();
   showPanel('reserve');
+  loadAll(); // repasse en vue client (sans données personnelles)
   toast('Déconnexion admin.', 'info');
 }
 
