@@ -30,7 +30,7 @@
       {
         "id": "s2",
         "name": "Борода",
-        "price": 500,
+        "price": 600,
         "duration": 20,
         "description": "Моделирование, контуры и финиш",
         "fr": {
@@ -41,12 +41,12 @@
       {
         "id": "s3",
         "name": "Стрижка + борода",
-        "price": 1300,
+        "price": 1500,
         "duration": 50,
-        "description": "Комплекс по выгодной цене",
+        "description": "Стрижка и борода за один визит",
         "fr": {
           "name": "Coupe + barbe",
-          "description": "Forfait complet à prix réduit"
+          "description": "Coupe et barbe en une seule visite"
         }
       }
     ],
