@@ -361,18 +361,18 @@ function renderServices() {
     return;
   }
   services.forEach((s) => {
-    const card = document.createElement('div');
-    card.className = 'service-card' + (selectedService?.id === s.id ? ' selected' : '');
+    const isSel = selectedService?.id === s.id;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'service-card' + (isSel ? ' selected' : '');
+    card.setAttribute('aria-pressed', String(isSel));
     card.innerHTML = `
-      <div class="service-name">${esc(serviceText(s, 'name'))}</div>
-      <div class="service-price">${money(s.price)}</div>
-      <div class="service-desc">${esc(serviceText(s, 'description'))}</div>
-      <div class="service-duration">${Number(s.duration) || 0} ${t('minutes')}</div>`;
-    card.addEventListener('click', () => {
-      selectedService = s;
-      renderServices();
-      updateSumService();
-    });
+      ${isSel ? `<span class="service-check">✓ ${t('selected')}</span>` : ''}
+      <span class="service-name">${esc(serviceText(s, 'name'))}</span>
+      <span class="service-price">${money(s.price)}</span>
+      <span class="service-desc">${esc(serviceText(s, 'description'))}</span>
+      <span class="service-duration">${Number(s.duration) || 0} ${t('minutes')}</span>`;
+    card.addEventListener('click', () => chooseService(s));
     grid.appendChild(card);
   });
 }
@@ -393,11 +393,14 @@ function setBookingStep(step) {
     if (el) el.hidden = n !== step;
   });
 
+  // Étape « Услуга » (0) active tant qu'aucune prestation n'est choisie.
+  const current = selectedService ? step : 0;
   document.querySelectorAll('.step-item').forEach((item) => {
     const s = parseInt(item.dataset.step, 10);
-    item.classList.toggle('active', s === step);
-    item.classList.toggle('done', s < step);
+    item.classList.toggle('active', s === current);
+    item.classList.toggle('done', s < current);
   });
+  $('bookingArea')?.classList.toggle('needs-service', !selectedService);
 
   $('calendarCard').hidden = step > 2;
   $('wizardBack').hidden = step <= 1;
@@ -462,6 +465,23 @@ async function wizardNext() {
     renderPricing();
     setBookingStep(4);
     $('payBtn').disabled = false;
+  }
+}
+
+/* Étape 1 : prestation choisie -> le calendrier se déverrouille et on y va. */
+function chooseService(s) {
+  const first = !selectedService;
+  selectedService = s;
+  renderServices();
+  updateSumService();
+  // Prix déjà calculé pour une autre prestation : on revient aux coordonnées pour le recalculer.
+  if (bookingStep === 4) { lastPreview = null; renderPricing(); setBookingStep(3); } else setBookingStep(bookingStep);
+  if (first) {
+    // On amène le calendrier à l'écran s'il n'y est pas bien visible.
+    const r = $('bookingArea')?.getBoundingClientRect();
+    if (r && (r.top < 0 || r.top > window.innerHeight * 0.55)) {
+      setTimeout(() => $('bookingArea')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    }
   }
 }
 
@@ -1679,6 +1699,8 @@ async function init() {
   $('saveClientNotes')?.addEventListener('click', saveClientNotes);
   $('eraseClientBtn')?.addEventListener('click', eraseClient);
   $('heroBookBtn')?.addEventListener('click', goToBooking);
+  $('stepServiceBtn')?.addEventListener('click', () => $('servicesSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  $('serviceLockBtn')?.addEventListener('click', goToBooking);
   $('stickyBookBtn')?.addEventListener('click', goToBooking);
   watchCtaVisibility();
   $('galleryInput')?.addEventListener('change', (e) => uploadGallery([...e.target.files]));
