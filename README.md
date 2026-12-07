@@ -22,7 +22,8 @@ Ouvrez [http://localhost:3000](http://localhost:3000)
 
 ## Connexion admin
 
-Mot de passe par défaut : `admin123` (modifiable via `ADMIN_PASSWORD` dans `.env`)
+Aucun mot de passe par défaut : définissez `ADMIN_PASSWORD` (8 caractères minimum) dans `.env`, sinon l'espace admin reste fermé.
+Après 5 essais ratés, la connexion est bloquée 15 min. La session admin dure 12 h.
 
 ## Structure
 

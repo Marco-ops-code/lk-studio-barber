@@ -11,13 +11,54 @@ const schedule = require('./lib/schedule');
 const { seedDataFile } = require('./lib/paths');
 
 const PORT = process.env.PORT || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+// Aucun mot de passe par défaut : l'espace admin reste fermé tant que ADMIN_PASSWORD n'est pas défini.
+const ADMIN_PASSWORD = (process.env.ADMIN_PASSWORD || '').trim();
+const WEAK_PASSWORDS = new Set(['admin123', 'admin', 'password', '123456']);
+const ADMIN_ENABLED = ADMIN_PASSWORD.length >= 8 && !WEAK_PASSWORDS.has(ADMIN_PASSWORD.toLowerCase());
+const ADMIN_TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // session admin : 12 h
+const LOGIN_MAX_FAILS = 5;
+const LOGIN_LOCK_MS = 15 * 60 * 1000; // blocage 15 min après 5 échecs
 const DATA_FILE = seedDataFile('store.json');
 
 const app = express();
+app.set('trust proxy', 1); // IP réelle derrière l'hébergeur (Render…)
+app.disable('x-powered-by');
 app.use(cors());
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 
-const adminTokens = new Set();
+const adminTokens = new Map(); // token -> date d'expiration
+const loginAttempts = new Map(); // ip -> { fails, lockedUntil }
+
+function isValidAdminToken(token) {
+  if (!token) return false;
+  const exp = adminTokens.get(token);
+  if (!exp) return false;
+  if (exp < Date.now()) {
+    adminTokens.delete(token);
+    return false;
+  }
+  return true;
+}
+
+function safeEqual(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+/* Le client prouve qu'une réservation est la sienne avec son identifiant privé (userId). */
+function ownsBooking(booking, userId) {
+  return Boolean(booking && userId && booking.userId && safeEqual(booking.userId, userId));
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^\d{2}:\d{2}$/;
+const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 function readStore() {
   const raw = fs.readFileSync(DATA_FILE, 'utf8');
@@ -58,7 +99,7 @@ function isSlotBlocked(store, date, time) {
 
 function requireAdmin(req, res, next) {
   const token = req.headers['x-admin-token'];
-  if (!token || !adminTokens.has(token)) {
+  if (!isValidAdminToken(token)) {
     return res.status(401).json({ error: 'Non autorisé' });
   }
   next();
@@ -122,8 +163,28 @@ app.get('/api/blocked-slots', (_req, res) => {
   res.json(readStore().blockedSlots);
 });
 
-app.get('/api/bookings', (_req, res) => {
-  res.json(purgeExpiredPending(readStore()).bookings);
+app.get('/api/bookings', (req, res) => {
+  const bookings = purgeExpiredPending(readStore()).bookings;
+  const token = req.headers['x-admin-token'];
+
+  if (token) {
+    if (!isValidAdminToken(token)) return res.status(401).json({ error: 'Session admin expirée' });
+    return res.json(bookings); // admin : liste complète
+  }
+
+  // Public : uniquement l'occupation des créneaux, sans nom / téléphone / email.
+  // Le client voit en plus le détail de SES réservations (via son identifiant privé).
+  const userId = clean(req.query.userId, 100);
+  res.json(
+    bookings
+      .filter((b) => b.status !== 'cancelled' || ownsBooking(b, userId))
+      .map((b) => (ownsBooking(b, userId)
+        ? {
+          id: b.id, userId: b.userId, date: b.date, time: b.time, status: b.status,
+          serviceName: b.serviceName || null,
+        }
+        : { date: b.date, time: b.time, status: b.status }))
+  );
 });
 
 app.get('/api/stats', requireAdmin, (_req, res) => {
@@ -283,9 +344,24 @@ app.post('/api/admin/notifications/test', requireAdmin, async (_req, res) => {
 });
 
 app.post('/api/create-booking-intent', async (req, res) => {
-  const { date, time, userId, phone, name, email, serviceId, serviceName } = req.body || {};
-  if (!date || !time || !userId || !phone) {
-    return res.status(400).json({ error: 'Champs requis manquants' });
+  const body = req.body || {};
+  const date = clean(body.date, 10);
+  const time = clean(body.time, 5);
+  const userId = clean(body.userId, 100);
+  const phone = clean(body.phone, 30);
+  const name = clean(body.name, 80);
+  const email = clean(body.email, 120);
+  const serviceId = clean(body.serviceId, 40) || null;
+  const serviceName = clean(body.serviceName, 80) || null;
+
+  if (!DATE_RE.test(date) || !TIME_RE.test(time) || userId.length < 8 || phone.replace(/\D/g, '').length < 6) {
+    return res.status(400).json({ error: 'Champs requis manquants ou invalides' });
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Email invalide' });
+  }
+  if (date < new Date().toISOString().slice(0, 10)) {
+    return res.status(400).json({ error: 'Date passée' });
   }
 
   const store = purgeExpiredPending(readStore());
@@ -312,10 +388,10 @@ app.post('/api/create-booking-intent', async (req, res) => {
     time,
     userId,
     phone,
-    name: name || '',
-    email: email || '',
-    serviceId: serviceId || null,
-    serviceName: serviceName || null,
+    name,
+    email,
+    serviceId,
+    serviceName,
     status: 'pending',
     createdAt: new Date().toISOString(),
     pendingUntil,
@@ -349,8 +425,16 @@ app.post('/api/create-booking-intent', async (req, res) => {
 });
 
 app.post('/api/confirm-booking', (req, res) => {
-  const { bookingId } = req.body || {};
+  // Confirmation "simulée" : seulement quand le paiement en ligne n'est pas activé.
+  if (payments.isStripeEnabled()) {
+    return res.status(403).json({ error: 'Le paiement en ligne est obligatoire' });
+  }
+  const { bookingId, userId } = req.body || {};
   if (!bookingId) return res.status(400).json({ error: 'bookingId requis' });
+  const existing = readStore().bookings.find((b) => b.id === bookingId);
+  if (!existing || !ownsBooking(existing, userId)) {
+    return res.status(404).json({ error: 'Réservation introuvable' });
+  }
 
   const booking = confirmBookingById(bookingId, { paymentMethod: 'simulated', paidAmount: readStore().settings.depositAmount });
   if (!booking) return res.status(404).json({ error: 'Réservation introuvable' });
@@ -379,18 +463,25 @@ app.get('/api/payment/verify', async (req, res) => {
 });
 
 app.post('/api/cancel-pending', (req, res) => {
-  const { bookingId } = req.body || {};
+  const { bookingId, userId } = req.body || {};
   const store = readStore();
-  store.bookings = store.bookings.filter((b) => b.id !== bookingId);
+  // Ne supprime qu'une réservation EN ATTENTE appartenant à ce client.
+  store.bookings = store.bookings.filter(
+    (b) => !(b.id === bookingId && b.status === 'pending' && ownsBooking(b, userId))
+  );
   writeStore(store);
   res.json({ ok: true });
 });
 
 app.post('/api/cancel-booking', async (req, res) => {
-  const { bookingId } = req.body || {};
+  const { bookingId, userId } = req.body || {};
   const store = readStore();
   const booking = store.bookings.find((b) => b.id === bookingId);
-  if (!booking) return res.status(404).json({ error: 'Réservation introuvable' });
+  // Même réponse si elle n'existe pas ou n'appartient pas au client : on ne révèle rien.
+  if (!booking || !ownsBooking(booking, userId)) {
+    return res.status(404).json({ error: 'Réservation introuvable' });
+  }
+  if (booking.status === 'cancelled') return res.json({ ok: true, refunded: false });
 
   if (booking.paymentMethod === 'stripe' && booking.stripePaymentIntentId) {
     await payments.refundBooking(booking);
@@ -408,13 +499,39 @@ app.post('/api/cancel-booking', async (req, res) => {
 });
 
 app.post('/api/admin/login', (req, res) => {
+  if (!ADMIN_ENABLED) {
+    return res.status(503).json({
+      error: 'Espace admin désactivé : définissez ADMIN_PASSWORD (8 caractères minimum) dans .env',
+    });
+  }
+
+  const ip = req.ip || 'unknown';
+  const entry = loginAttempts.get(ip) || { fails: 0, lockedUntil: 0 };
+  if (entry.lockedUntil > Date.now()) {
+    const min = Math.ceil((entry.lockedUntil - Date.now()) / 60000);
+    return res.status(429).json({ error: `Trop de tentatives. Réessayez dans ${min} min.` });
+  }
+
   const { password } = req.body || {};
-  if (password !== ADMIN_PASSWORD) {
+  if (typeof password !== 'string' || !safeEqual(password, ADMIN_PASSWORD)) {
+    entry.fails += 1;
+    if (entry.fails >= LOGIN_MAX_FAILS) {
+      entry.fails = 0;
+      entry.lockedUntil = Date.now() + LOGIN_LOCK_MS;
+    }
+    loginAttempts.set(ip, entry);
     return res.status(401).json({ error: 'Mot de passe incorrect' });
   }
+
+  loginAttempts.delete(ip);
   const token = crypto.randomBytes(32).toString('hex');
-  adminTokens.add(token);
-  res.json({ token });
+  adminTokens.set(token, Date.now() + ADMIN_TOKEN_TTL_MS);
+  res.json({ token, expiresInSec: ADMIN_TOKEN_TTL_MS / 1000 });
+});
+
+app.post('/api/admin/logout', (req, res) => {
+  adminTokens.delete(req.headers['x-admin-token']);
+  res.json({ ok: true });
 });
 
 app.put('/api/admin/settings', requireAdmin, (req, res) => {
@@ -483,5 +600,8 @@ app.listen(PORT, () => {
   console.log(`LK Studio Barber — http://localhost:${PORT}`);
   console.log(`  Stripe: ${payments.isStripeEnabled() ? 'activé' : 'simulation'}`);
   console.log(`  Notifications: ${process.env.SMTP_HOST ? 'SMTP' : 'simulation (journal local)'}`);
+  if (!ADMIN_ENABLED) {
+    console.warn('  ⚠ Espace admin désactivé : définissez un ADMIN_PASSWORD solide (8+ caractères) dans .env');
+  }
   notifications.startReminderScheduler(readStore, writeStore);
 });
