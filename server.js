@@ -8,16 +8,69 @@ const { v4: uuidv4 } = require('uuid');
 const payments = require('./lib/payments');
 const notifications = require('./lib/notifications');
 const schedule = require('./lib/schedule');
+const { salonDateISO, salonTimeHM, normalizePhone } = require('./lib/locale');
+const offersLib = require('./lib/offers');
 const { seedDataFile } = require('./lib/paths');
 
 const PORT = process.env.PORT || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+// Aucun mot de passe par défaut : l'espace admin reste fermé tant que ADMIN_PASSWORD n'est pas défini.
+const ADMIN_PASSWORD = (process.env.ADMIN_PASSWORD || '').trim();
+const WEAK_PASSWORDS = new Set(['admin123', 'admin', 'password', '123456']);
+const ADMIN_ENABLED = ADMIN_PASSWORD.length >= 8 && !WEAK_PASSWORDS.has(ADMIN_PASSWORD.toLowerCase());
+const ADMIN_TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // session admin : 12 h
+const LOGIN_MAX_FAILS = 5;
+const LOGIN_LOCK_MS = 15 * 60 * 1000; // blocage 15 min après 5 échecs
 const DATA_FILE = seedDataFile('store.json');
 
-const app = express();
-app.use(cors());
+// Mode de paiement de l'acompte :
+//  - 'stripe'    : clés Stripe présentes (paiement carte en ligne)
+//  - 'simulated' : PAYMENT_SIMULATION=true (tests uniquement, aucune somme encaissée)
+//  - 'manual'    : par défaut — virement SBP, l'admin confirme à réception
+function paymentMode() {
+  if (payments.isStripeEnabled()) return 'stripe';
+  if (process.env.PAYMENT_SIMULATION === 'true') return 'simulated';
+  return 'manual';
+}
 
-const adminTokens = new Set();
+const app = express();
+app.set('trust proxy', 1); // IP réelle derrière l'hébergeur (Render…)
+app.disable('x-powered-by');
+app.use(cors());
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+const adminTokens = new Map(); // token -> date d'expiration
+const loginAttempts = new Map(); // ip -> { fails, lockedUntil }
+
+function isValidAdminToken(token) {
+  if (!token) return false;
+  const exp = adminTokens.get(token);
+  if (!exp) return false;
+  if (exp < Date.now()) {
+    adminTokens.delete(token);
+    return false;
+  }
+  return true;
+}
+
+function safeEqual(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+/* Le client prouve qu'une réservation est la sienne avec son identifiant privé (userId). */
+function ownsBooking(booking, userId) {
+  return Boolean(booking && userId && booking.userId && safeEqual(booking.userId, userId));
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^\d{2}:\d{2}$/;
+const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 function readStore() {
   const raw = fs.readFileSync(DATA_FILE, 'utf8');
@@ -41,6 +94,7 @@ function purgeExpiredPending(store) {
   const before = store.bookings.length;
   store.bookings = store.bookings.filter((b) => {
     if (b.status !== 'pending' || !b.pendingUntil) return true;
+    if (b.clientPaidAt) return true; // le client dit avoir payé : seul l'admin décide
     return new Date(b.pendingUntil).getTime() >= now;
   });
   if (store.bookings.length !== before) writeStore(store);
@@ -58,7 +112,7 @@ function isSlotBlocked(store, date, time) {
 
 function requireAdmin(req, res, next) {
   const token = req.headers['x-admin-token'];
-  if (!token || !adminTokens.has(token)) {
+  if (!isValidAdminToken(token)) {
     return res.status(401).json({ error: 'Non autorisé' });
   }
   next();
@@ -114,7 +168,36 @@ app.get('/api/settings', (_req, res) => {
     ...store.settings,
     stripeEnabled: payments.isStripeEnabled(),
     stripePublishableKey: payments.getPublishableKey(),
+    paymentMode: paymentMode(),
+    offers: offersLib.getOffers(store.settings),
     scheduleLabel: schedule.cycleLabel(store.settings),
+  });
+});
+
+/* Aperçu du prix et de la réduction avant de réserver.
+   La progression fidélité n'est montrée que si ce téléphone a déjà réservé depuis cet appareil. */
+app.post('/api/offers/preview', (req, res) => {
+  const body = req.body || {};
+  const phone = normalizePhone(clean(body.phone, 30));
+  const serviceId = clean(body.serviceId, 40);
+  const userId = clean(body.userId, 100);
+  const refRaw = clean(body.referrerPhone, 30);
+  const referrerPhone = refRaw ? normalizePhone(refRaw) : null;
+  if (!phone || !serviceId) return res.status(400).json({ error: 'Champs requis manquants' });
+  if (refRaw && !referrerPhone) return res.status(400).json({ error: 'Numéro du parrain invalide', field: 'referrer' });
+
+  const store = purgeExpiredPending(readStore());
+  const offer = offersLib.computeOffer(store, { phone, serviceId, referrerPhone, today: salonDateISO() });
+  if (!offer) return res.status(400).json({ error: 'Prestation inconnue' });
+
+  const knownDevice = store.bookings.some((b) => b.phone === phone && ownsBooking(b, userId));
+  res.json({
+    price: offer.price,
+    discount: offer.discount ? { type: offer.discount.type, percent: offer.discount.percent || null, amount: offer.discount.amount } : null,
+    total: offer.total,
+    deposit: store.settings.depositAmount || 0,
+    referral: offer.referral,
+    progress: knownDevice ? offer.progress : null,
   });
 });
 
@@ -122,13 +205,35 @@ app.get('/api/blocked-slots', (_req, res) => {
   res.json(readStore().blockedSlots);
 });
 
-app.get('/api/bookings', (_req, res) => {
-  res.json(purgeExpiredPending(readStore()).bookings);
+app.get('/api/bookings', (req, res) => {
+  const bookings = purgeExpiredPending(readStore()).bookings;
+  const token = req.headers['x-admin-token'];
+
+  if (token) {
+    if (!isValidAdminToken(token)) return res.status(401).json({ error: 'Session admin expirée' });
+    return res.json(bookings); // admin : liste complète
+  }
+
+  // Public : uniquement l'occupation des créneaux, sans nom / téléphone / email.
+  // Le client voit en plus le détail de SES réservations (via son identifiant privé).
+  const userId = clean(req.query.userId, 100);
+  res.json(
+    bookings
+      .filter((b) => b.status !== 'cancelled' || ownsBooking(b, userId))
+      .map((b) => (ownsBooking(b, userId)
+        ? {
+          id: b.id, userId: b.userId, date: b.date, time: b.time, status: b.status,
+          serviceId: b.serviceId || null, serviceName: b.serviceName || null, phone: b.phone,
+          pendingUntil: b.pendingUntil || null, clientPaidAt: b.clientPaidAt || null,
+          price: b.price ?? null, discount: b.discount ? { type: b.discount.type, amount: b.discount.amount, percent: b.discount.percent || null } : null, total: b.total ?? null,
+        }
+        : { date: b.date, time: b.time, status: b.status }))
+  );
 });
 
 app.get('/api/stats', requireAdmin, (_req, res) => {
   const store = purgeExpiredPending(readStore());
-  const today = new Date().toISOString().slice(0, 10);
+  const today = salonDateISO();
   const bookings = store.bookings;
   res.json({
     today: bookings.filter((b) => b.date === today && b.status === 'confirmed').length,
@@ -145,15 +250,14 @@ app.get('/api/stats', requireAdmin, (_req, res) => {
 app.get('/api/stats/advanced', requireAdmin, (_req, res) => {
   const store = purgeExpiredPending(readStore());
   const bookings = store.bookings;
-  const deposit = store.settings.depositAmount || 15;
-  const now = new Date();
-  const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  const deposit = store.settings.depositAmount || 0;
+  const monthStart = salonDateISO().slice(0, 8) + '01';
 
   const confirmed = bookings.filter((b) => b.status === 'confirmed');
   const confirmedMonth = confirmed.filter((b) => b.date >= monthStart);
   const cancelled = bookings.filter((b) => b.status === 'cancelled');
 
-  const weekDays = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+  const weekDays = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']; // admin en français
   const byWeekday = weekDays.map((label, i) => ({
     label,
     count: confirmed.filter((b) => new Date(b.date + 'T12:00:00').getDay() === i).length,
@@ -273,8 +377,8 @@ app.post('/api/admin/notifications/test', requireAdmin, async (_req, res) => {
   const store = readStore();
   const fake = {
     name: 'Test',
-    phone: store.settings.salonPhone || '0600000000',
-    date: new Date().toISOString().slice(0, 10),
+    phone: normalizePhone(store.settings.salonPhone) || '+79000000000',
+    date: salonDateISO(),
     time: '10:00',
     serviceName: 'Coupe',
   };
@@ -283,9 +387,25 @@ app.post('/api/admin/notifications/test', requireAdmin, async (_req, res) => {
 });
 
 app.post('/api/create-booking-intent', async (req, res) => {
-  const { date, time, userId, phone, name, email, serviceId, serviceName } = req.body || {};
-  if (!date || !time || !userId || !phone) {
-    return res.status(400).json({ error: 'Champs requis manquants' });
+  const body = req.body || {};
+  const date = clean(body.date, 10);
+  const time = clean(body.time, 5);
+  const userId = clean(body.userId, 100);
+  const phone = normalizePhone(clean(body.phone, 30));
+  const name = clean(body.name, 80);
+  const email = clean(body.email, 120);
+  const serviceId = clean(body.serviceId, 40);
+  const refRaw = clean(body.referrerPhone, 30);
+  const referrerPhone = refRaw ? normalizePhone(refRaw) : null;
+
+  if (!DATE_RE.test(date) || !TIME_RE.test(time) || userId.length < 8 || !phone || !serviceId) {
+    return res.status(400).json({ error: 'Champs requis manquants ou invalides' });
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Email invalide' });
+  }
+  if (date < salonDateISO() || (date === salonDateISO() && time <= salonTimeHM())) {
+    return res.status(400).json({ error: 'Date passée' });
   }
 
   const store = purgeExpiredPending(readStore());
@@ -293,6 +413,10 @@ app.post('/api/create-booking-intent', async (req, res) => {
   if (isSlotBlocked(store, date, time)) {
     return res.status(409).json({ error: 'Créneau indisponible' });
   }
+
+  // Prix et réduction toujours calculés par le serveur (jamais repris du navigateur).
+  const offer = offersLib.computeOffer(store, { phone, serviceId, referrerPhone, today: salonDateISO() });
+  if (!offer) return res.status(400).json({ error: 'Prestation inconnue' });
 
   const conflict = store.bookings.find(
     (b) => b.date === date && b.time === time && b.status !== 'cancelled'
@@ -302,9 +426,12 @@ app.post('/api/create-booking-intent', async (req, res) => {
   }
 
   const bookingId = uuidv4();
-  const pendingUntil = new Date(
-    Date.now() + store.settings.pendingTimeoutSec * 1000
-  ).toISOString();
+  const mode = paymentMode();
+  // Virement SBP : le client a plus de temps pour payer (réglable dans l'admin, 60 min par défaut).
+  const holdSec = mode === 'manual'
+    ? Math.max(10, Number(store.settings.depositHoldMin) || 60) * 60
+    : store.settings.pendingTimeoutSec;
+  const pendingUntil = new Date(Date.now() + holdSec * 1000).toISOString();
 
   const booking = {
     id: bookingId,
@@ -312,10 +439,13 @@ app.post('/api/create-booking-intent', async (req, res) => {
     time,
     userId,
     phone,
-    name: name || '',
-    email: email || '',
-    serviceId: serviceId || null,
-    serviceName: serviceName || null,
+    name,
+    email,
+    serviceId: offer.serviceId,
+    serviceName: offer.serviceName,
+    price: offer.price,
+    discount: offer.discount,
+    total: offer.total,
     status: 'pending',
     createdAt: new Date().toISOString(),
     pendingUntil,
@@ -345,12 +475,63 @@ app.post('/api/create-booking-intent', async (req, res) => {
     }
   }
 
-  res.json({ bookingId, depositAmount, stripeMode: false });
+  if (mode === 'manual') {
+    if (store.settings.notificationsEnabled !== false) {
+      notifications.notifyBooking('awaiting', booking, store.settings);
+    }
+    return res.json({
+      bookingId,
+      depositAmount,
+      stripeMode: false,
+      paymentMode: 'manual',
+      pendingUntil,
+      pricing: { price: offer.price, discount: offer.discount, total: offer.total },
+      sbp: {
+        phone: store.settings.sbpPhone || '',
+        bank: store.settings.sbpBank || '',
+        recipient: store.settings.sbpRecipient || '',
+      },
+    });
+  }
+
+  res.json({ bookingId, depositAmount, stripeMode: false, paymentMode: mode });
+});
+
+/* Le client signale qu'il a fait le virement SBP : la réservation ne peut plus expirer,
+   l'admin vérifie la réception puis confirme (ou annule). */
+app.post('/api/booking/mark-paid', (req, res) => {
+  const { bookingId, userId } = req.body || {};
+  const store = readStore();
+  const booking = store.bookings.find((b) => b.id === bookingId);
+  if (!booking || !ownsBooking(booking, userId)) {
+    return res.status(404).json({ error: 'Réservation introuvable' });
+  }
+  if (booking.status !== 'pending') return res.json({ ok: true, status: booking.status });
+  if (!booking.clientPaidAt) {
+    booking.clientPaidAt = new Date().toISOString();
+    writeStore(store);
+    notifications.appendLog({
+      channel: 'admin',
+      to: 'salon',
+      subject: 'Acompte signalé par le client',
+      body: `${booking.name || 'Client'} (${booking.phone}) dit avoir envoyé l'acompte pour le ${booking.date} à ${booking.time}. À vérifier puis confirmer dans l'agenda.`,
+      status: 'info',
+    });
+  }
+  res.json({ ok: true, status: booking.status, clientPaidAt: booking.clientPaidAt });
 });
 
 app.post('/api/confirm-booking', (req, res) => {
-  const { bookingId } = req.body || {};
+  // Confirmation "simulée" : uniquement en mode test (PAYMENT_SIMULATION=true).
+  if (paymentMode() !== 'simulated') {
+    return res.status(403).json({ error: 'Confirmation réservée au salon après réception de l\'acompte' });
+  }
+  const { bookingId, userId } = req.body || {};
   if (!bookingId) return res.status(400).json({ error: 'bookingId requis' });
+  const existing = readStore().bookings.find((b) => b.id === bookingId);
+  if (!existing || !ownsBooking(existing, userId)) {
+    return res.status(404).json({ error: 'Réservation introuvable' });
+  }
 
   const booking = confirmBookingById(bookingId, { paymentMethod: 'simulated', paidAmount: readStore().settings.depositAmount });
   if (!booking) return res.status(404).json({ error: 'Réservation introuvable' });
@@ -379,18 +560,25 @@ app.get('/api/payment/verify', async (req, res) => {
 });
 
 app.post('/api/cancel-pending', (req, res) => {
-  const { bookingId } = req.body || {};
+  const { bookingId, userId } = req.body || {};
   const store = readStore();
-  store.bookings = store.bookings.filter((b) => b.id !== bookingId);
+  // Ne supprime qu'une réservation EN ATTENTE appartenant à ce client.
+  store.bookings = store.bookings.filter(
+    (b) => !(b.id === bookingId && b.status === 'pending' && ownsBooking(b, userId))
+  );
   writeStore(store);
   res.json({ ok: true });
 });
 
 app.post('/api/cancel-booking', async (req, res) => {
-  const { bookingId } = req.body || {};
+  const { bookingId, userId } = req.body || {};
   const store = readStore();
   const booking = store.bookings.find((b) => b.id === bookingId);
-  if (!booking) return res.status(404).json({ error: 'Réservation introuvable' });
+  // Même réponse si elle n'existe pas ou n'appartient pas au client : on ne révèle rien.
+  if (!booking || !ownsBooking(booking, userId)) {
+    return res.status(404).json({ error: 'Réservation introuvable' });
+  }
+  if (booking.status === 'cancelled') return res.json({ ok: true, refunded: false });
 
   if (booking.paymentMethod === 'stripe' && booking.stripePaymentIntentId) {
     await payments.refundBooking(booking);
@@ -408,13 +596,39 @@ app.post('/api/cancel-booking', async (req, res) => {
 });
 
 app.post('/api/admin/login', (req, res) => {
+  if (!ADMIN_ENABLED) {
+    return res.status(503).json({
+      error: 'Espace admin désactivé : définissez ADMIN_PASSWORD (8 caractères minimum) dans .env',
+    });
+  }
+
+  const ip = req.ip || 'unknown';
+  const entry = loginAttempts.get(ip) || { fails: 0, lockedUntil: 0 };
+  if (entry.lockedUntil > Date.now()) {
+    const min = Math.ceil((entry.lockedUntil - Date.now()) / 60000);
+    return res.status(429).json({ error: `Trop de tentatives. Réessayez dans ${min} min.` });
+  }
+
   const { password } = req.body || {};
-  if (password !== ADMIN_PASSWORD) {
+  if (typeof password !== 'string' || !safeEqual(password, ADMIN_PASSWORD)) {
+    entry.fails += 1;
+    if (entry.fails >= LOGIN_MAX_FAILS) {
+      entry.fails = 0;
+      entry.lockedUntil = Date.now() + LOGIN_LOCK_MS;
+    }
+    loginAttempts.set(ip, entry);
     return res.status(401).json({ error: 'Mot de passe incorrect' });
   }
+
+  loginAttempts.delete(ip);
   const token = crypto.randomBytes(32).toString('hex');
-  adminTokens.add(token);
-  res.json({ token });
+  adminTokens.set(token, Date.now() + ADMIN_TOKEN_TTL_MS);
+  res.json({ token, expiresInSec: ADMIN_TOKEN_TTL_MS / 1000 });
+});
+
+app.post('/api/admin/logout', (req, res) => {
+  adminTokens.delete(req.headers['x-admin-token']);
+  res.json({ ok: true });
 });
 
 app.put('/api/admin/settings', requireAdmin, (req, res) => {
@@ -423,18 +637,44 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     'openingHour', 'closingHour', 'slotIntervalMin',
     'pendingTimeoutSec', 'depositAmount', 'adminComment', 'salonPhone',
     'salonAddress', 'services', 'notificationsEnabled',
+    'sbpPhone', 'sbpBank', 'sbpRecipient', 'depositHoldMin',
   ];
   const store = readStore();
   for (const key of allowed) {
     if (req.body[key] !== undefined) store.settings[key] = req.body[key];
+  }
+  if (req.body.offers && typeof req.body.offers === 'object') {
+    const o = req.body.offers;
+    const num = (v, min, max, def) => Math.min(max, Math.max(min, Number.isFinite(Number(v)) ? Math.round(Number(v)) : def));
+    const cur = offersLib.getOffers(store.settings);
+    store.settings.offers = {
+      firstVisit: { enabled: Boolean(o.firstVisit?.enabled), amount: num(o.firstVisit?.amount, 0, 5000, cur.firstVisit.amount) },
+      loyalty: { enabled: Boolean(o.loyalty?.enabled), every: num(o.loyalty?.every, 1, 50, cur.loyalty.every), percent: num(o.loyalty?.percent, 0, 100, cur.loyalty.percent) },
+      referral: { enabled: Boolean(o.referral?.enabled), percent: num(o.referral?.percent, 0, 100, cur.referral.percent) },
+    };
   }
   writeStore(store);
   res.json({
     ...store.settings,
     stripeEnabled: payments.isStripeEnabled(),
     stripePublishableKey: payments.getPublishableKey(),
+    paymentMode: paymentMode(),
+    offers: offersLib.getOffers(store.settings),
     scheduleLabel: schedule.cycleLabel(store.settings),
   });
+});
+
+/* Admin : acompte reçu -> réservation confirmée (le client reçoit la confirmation). */
+app.post('/api/admin/bookings/:id/confirm', requireAdmin, (req, res) => {
+  const store = readStore();
+  const existing = store.bookings.find((b) => b.id === req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Réservation introuvable' });
+  if (existing.status === 'cancelled') return res.status(409).json({ error: 'Réservation déjà annulée' });
+  const booking = confirmBookingById(req.params.id, {
+    paymentMethod: 'sbp_manual',
+    paidAmount: store.settings.depositAmount || 0,
+  });
+  res.json({ ok: true, booking });
 });
 
 app.post('/api/admin/blocked-slots', requireAdmin, (req, res) => {
@@ -483,5 +723,8 @@ app.listen(PORT, () => {
   console.log(`LK Studio Barber — http://localhost:${PORT}`);
   console.log(`  Stripe: ${payments.isStripeEnabled() ? 'activé' : 'simulation'}`);
   console.log(`  Notifications: ${process.env.SMTP_HOST ? 'SMTP' : 'simulation (journal local)'}`);
+  if (!ADMIN_ENABLED) {
+    console.warn('  ⚠ Espace admin désactivé : définissez un ADMIN_PASSWORD solide (8+ caractères) dans .env');
+  }
   notifications.startReminderScheduler(readStore, writeStore);
 });

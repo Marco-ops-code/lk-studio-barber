@@ -12,6 +12,36 @@ npm start
 
 Ouvrez [http://localhost:3000](http://localhost:3000)
 
+## Russie : langue, roubles, fuseau horaire
+
+- **Site client en russe par défaut**, bouton **FR** en haut pour passer en français. L'espace admin reste en français.
+- **Prix en roubles (₽)** partout (prestations, acompte, statistiques).
+- **Téléphone** : `8 900…`, `9001234567` ou `+7 (900)…` sont acceptés et enregistrés au format `+79001234567`.
+- **Fuseau horaire** du salon : `SALON_TZ` (par défaut `Europe/Moscow`). Les créneaux déjà passés aujourd'hui ne sont plus réservables.
+- **Emails / SMS** aux clients envoyés en russe.
+- Traduction française d'une prestation : champ `fr` dans `data/store.json` (ex. `"fr": { "name": "Coupe homme", "description": "…" }`).
+
+## Acompte par virement SBP (mode par défaut)
+
+1. Le client réserve : le créneau passe **« en attente d'acompte »** et il voit le numéro SBP, la banque, le bénéficiaire et le montant.
+2. Il paie puis appuie sur **« Я перевёл(а) предоплату »**.
+3. Dans **Agenda**, la réservation affiche « Acompte signalé ✓ ». Après vérification de la réception, cliquez **« Confirmer l'acompte »** : le client reçoit la confirmation.
+4. Sans paiement signalé, le créneau se libère après le délai réglé (60 min par défaut). Une réservation signalée payée n'expire jamais : c'est vous qui confirmez ou annulez.
+
+Réglages : **Paramètres → Acompte par virement SBP** (numéro, banque, bénéficiaire, délai).
+Pour tester sans rien encaisser : `PAYMENT_SIMULATION=true` dans `.env`.
+
+## Offres clients (non cumulables)
+
+| Offre | Règle par défaut |
+|-------|------------------|
+| Première visite | −100 ₽ pour un numéro de téléphone jamais venu |
+| Fidélité | après 5 visites confirmées, la suivante −50 % |
+| Parrainage | l'ami (nouveau client) −15 % ; le parrain −15 % sur sa prochaine visite, une fois l'ami venu |
+
+Le prix final est toujours calculé par le serveur ; le client voit prix, réduction, total, acompte et reste à payer au salon.
+Réglages : **Paramètres → Offres clients**.
+
 ## Fonctionnalités
 
 - **Réservation client** — calendrier, créneaux horaires, dépôt
@@ -22,7 +52,8 @@ Ouvrez [http://localhost:3000](http://localhost:3000)
 
 ## Connexion admin
 
-Mot de passe par défaut : `admin123` (modifiable via `ADMIN_PASSWORD` dans `.env`)
+Aucun mot de passe par défaut : définissez `ADMIN_PASSWORD` (8 caractères minimum) dans `.env`, sinon l'espace admin reste fermé.
+Après 5 essais ratés, la connexion est bloquée 15 min. La session admin dure 12 h.
 
 ## Structure
 
