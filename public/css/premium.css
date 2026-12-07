@@ -597,3 +597,25 @@ button.step-item.step-service { background: none; border: 0; color: inherit; fon
 @media (max-width: 768px) {
   .service-lock .btn { width: 100%; min-height: 44px; }
 }
+
+/* ── UI 3 : carte « Моя запись » ── */
+.my-booking { border-color: rgba(212,175,55,.45); }
+.my-booking-list { display: flex; flex-direction: column; gap: 10px; }
+.mb-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 14px 16px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border);
+}
+.mb-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mb-when { font-size: 1rem; }
+.mb-when::first-letter { text-transform: uppercase; }
+.mb-service { color: var(--text-muted); font-size: .9rem; }
+.mb-status { font-size: .8rem; font-weight: 600; }
+.mb-status.ok { color: var(--success); }
+.mb-status.wait { color: var(--primary); }
+.mb-status.todo { color: var(--warning); }
+.mb-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.mb-actions .btn { min-height: 44px; padding: 0 16px; }
+@media (max-width: 480px) {
+  .mb-actions { width: 100%; }
+  .mb-actions .btn { flex: 1; }
+}
