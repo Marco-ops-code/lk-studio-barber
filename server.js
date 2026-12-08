@@ -160,6 +160,8 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
 const jsonSmall = express.json();
 const jsonPhoto = express.json({ limit: '4mb' });
 app.use((req, res, next) => (req.path === '/api/admin/gallery' ? jsonPhoto : jsonSmall)(req, res, next));
+// Polices : fichiers qui ne changent jamais -> gardés 1 an en cache par le navigateur
+app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '365d', immutable: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 /* Photos de la galerie : stockées dans storage/gallery (hors git), servies sans exposer le reste du dossier. */

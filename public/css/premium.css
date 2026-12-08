@@ -3,7 +3,7 @@
    ═══════════════════════════════════════════════════════════ */
 
 :root {
-  --font-display: "Cormorant Garamond", "Playfair Display", Georgia, serif;
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --gold-light: #e8c547;
   --gold-gradient: linear-gradient(135deg, #f0d875 0%, #d4af37 45%, #b8962e 100%);
   --glass: rgba(255, 255, 255, 0.04);
@@ -203,9 +203,9 @@ body::before {
   content: "|";
   display: inline;
   margin-left: 2px;
-  color: var(--primary);
+  color: var(--primary-text);
   animation: blink-cursor 0.75s step-end infinite;
-  -webkit-text-fill-color: var(--primary);
+  -webkit-text-fill-color: var(--primary-text);
 }
 
 @keyframes blink-cursor {
@@ -436,7 +436,7 @@ body::before {
 .sbp-number { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 .sbp-copy { padding: 4px 10px; font-size: 0.72rem; }
 .sbp-missing { text-align: left; margin-top: 8px; }
-.sbp-missing a { color: var(--primary); }
+.sbp-missing a { color: var(--primary-text); }
 
 .pending-notice {
   display: flex;
@@ -468,7 +468,7 @@ body::before {
   background: linear-gradient(135deg, rgba(212,175,55,0.10), rgba(212,175,55,0.02));
 }
 .offer-icon { font-size: 1.5rem; line-height: 1; }
-.offer-title { font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+.offer-title { font-weight: 700; color: var(--primary-text); margin-bottom: 4px; }
 .offer-text { line-height: 1.45; }
 .offers-note { margin-top: 12px; opacity: 0.8; }
 
@@ -476,7 +476,7 @@ body::before {
 .recap-discount strong { color: var(--success); }
 .recap-total { border-top: 1px dashed rgba(255,255,255,0.12); padding-top: 8px; }
 .recap-total strong { font-size: 1.05rem; }
-.loyalty-progress { margin: -6px 0 14px; color: var(--primary); text-align: center; }
+.loyalty-progress { margin: -6px 0 14px; color: var(--primary-text); text-align: center; }
 
 /* Admin : réglages des offres */
 .offer-settings { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -500,7 +500,7 @@ body::before {
   border: 1px solid rgba(255,255,255,0.08); font-size: 0.82rem; line-height: 1.45; cursor: pointer;
 }
 .consent-check input { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; accent-color: var(--primary); }
-.consent-check a { color: var(--primary); }
+.consent-check a { color: var(--primary-text); }
 .consent-check.is-error { border-color: var(--danger); background: rgba(231,76,60,0.08); }
 .legal-footer { text-align: center; padding: 8px 16px 90px; opacity: 0.7; }
 .legal-footer a { color: inherit; }
@@ -515,7 +515,7 @@ body::before {
 .lightbox { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.92); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; }
 .lightbox-close { position: absolute; top: 12px; right: 16px; font-size: 2rem; line-height: 1; color: #fff; background: none; border: 0; cursor: pointer; }
-.about-name { font-weight: 700; color: var(--primary); margin-bottom: 6px; }
+.about-name { font-weight: 700; color: var(--primary-text); margin-bottom: 6px; }
 .about-text { white-space: pre-line; line-height: 1.55; }
 .contact-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06); font-size: .9rem; }
 .contact-row strong { text-align: right; }
@@ -532,7 +532,7 @@ body::before {
 .hero-cta { min-height: 52px; padding: 0 32px; font-size: 1rem; border-radius: 14px; }
 .hero-from { color: rgba(255,255,255,0.85); font-weight: 600; }
 
-#servicesSection, #stepsBar { scroll-margin-top: 84px; }
+#servicesSection, #stepsBar, #bookingArea { scroll-margin-top: 84px; }
 @keyframes attention-glow {
   0%, 100% { box-shadow: 0 0 0 0 rgba(212,175,55,0); }
   30% { box-shadow: 0 0 0 3px rgba(212,175,55,0.55); }
@@ -565,4 +565,164 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .sticky-cta { transition: none; }
   .attention { animation: none; }
+}
+
+/* ── UI 2 : la prestation = étape 1 de la réservation ── */
+button.service-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  width: 100%; text-align: left; color: inherit; font: inherit; position: relative;
+}
+.service-card .service-name { font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; }
+.service-check {
+  position: absolute; top: 12px; right: 12px;
+  font-size: .72rem; font-weight: 700; letter-spacing: .02em;
+  color: #111; background: var(--primary); padding: 3px 9px; border-radius: 999px;
+}
+.service-card:focus-visible, .step-service:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+
+button.step-item.step-service { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+
+/* Calendrier verrouillé tant qu'aucune prestation n'est choisie */
+.service-lock { display: none; }
+.calendar-grid.needs-service .service-lock {
+  display: flex; grid-column: 1 / -1; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 10px 16px; padding: 14px 18px;
+  border: 1px dashed rgba(212,175,55,.45); border-radius: var(--radius);
+  background: rgba(212,175,55,.06); color: var(--text);
+}
+.service-lock p { margin: 0; font-weight: 600; }
+.calendar-grid.needs-service > :not(.service-lock) {
+  opacity: .35 !important; pointer-events: none; filter: grayscale(.5); user-select: none;
+}
+@media (max-width: 768px) {
+  .service-lock .btn { width: 100%; min-height: 44px; }
+}
+
+/* ── UI 3 : carte « Моя запись » ── */
+.my-booking { border-color: rgba(212,175,55,.45); }
+.my-booking-list { display: flex; flex-direction: column; gap: 10px; }
+.mb-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 14px 16px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border);
+}
+.mb-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mb-when { font-size: 1rem; }
+.mb-when::first-letter { text-transform: uppercase; }
+.mb-service { color: var(--text-muted); font-size: .9rem; }
+.mb-status { font-size: .8rem; font-weight: 600; }
+.mb-status.ok { color: var(--success); }
+.mb-status.wait { color: var(--primary-text); }
+.mb-status.todo { color: var(--warning); }
+.mb-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.mb-actions .btn { min-height: 44px; padding: 0 16px; }
+@media (max-width: 480px) {
+  .mb-actions { width: 100%; }
+  .mb-actions .btn { flex: 1; }
+}
+
+/* ── UI 4 : contraste en mode clair ── */
+/* L'accueil et le menu latéral restent sombres dans les deux modes : on y garde l'or lumineux. */
+.welcome-hero, .sidebar, .toast { --primary-text: #d4af37; --success: #2ecc71; --warning: #f0b429; }
+
+/* ═══════════════════════════════════════════════════════════
+   UI · Sections en verre dépoli (glassmorphism)
+   Principe : un fond d'ambiance fixe (photo du salon très floue + halos dorés)
+   et des blocs translucides qui le floutent. Lisibilité vérifiée (≥ 4,5:1).
+   ═══════════════════════════════════════════════════════════ */
+:root, [data-theme="light"] {
+  --glass-bg: rgba(255, 255, 255, 0.58);
+  --glass-bg-strong: rgba(255, 255, 255, 0.82);
+  --glass-item: rgba(255, 255, 255, 0.55);
+  --glass-line: rgba(255, 255, 255, 0.75);
+  --glass-edge: rgba(122, 92, 14, 0.14);
+  --glass-shadow: 0 10px 40px rgba(60, 45, 10, 0.10);
+  --glass-blur: 20px;
+  --ambient-photo: 0.10;
+  --ambient-base: #f3efe6;
+}
+[data-theme="dark"] {
+  --glass-bg: rgba(24, 24, 24, 0.55);
+  --glass-bg-strong: rgba(18, 18, 18, 0.80);
+  --glass-item: rgba(255, 255, 255, 0.045);
+  --glass-line: rgba(255, 255, 255, 0.09);
+  --glass-edge: rgba(212, 175, 55, 0.16);
+  --glass-shadow: 0 12px 44px rgba(0, 0, 0, 0.45);
+  --glass-blur: 22px;
+  --ambient-photo: 0.22;
+  --ambient-base: #070707;
+}
+
+/* Fond d'ambiance : photo floutée + halos dorés, fixe derrière tout le site */
+body { background: var(--ambient-base); }
+body::after {
+  content: "";
+  position: fixed;
+  inset: -40px;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 15% 10%, rgba(212, 175, 55, 0.22), transparent 70%),
+    radial-gradient(35% 30% at 90% 45%, rgba(212, 175, 55, 0.14), transparent 70%),
+    radial-gradient(45% 35% at 30% 95%, rgba(184, 150, 46, 0.14), transparent 70%);
+}
+.app::before {
+  content: "";
+  position: fixed;
+  inset: -60px;
+  z-index: -1;
+  pointer-events: none;
+  background: url("/assets/hero-barber.jpg") center / cover no-repeat;
+  filter: blur(48px) saturate(1.2);
+  opacity: var(--ambient-photo);
+}
+
+/* Les sections : verre dépoli */
+.card,
+.steps-bar,
+.stat-card {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-line), var(--glass-shadow);
+}
+.card:hover { box-shadow: inset 0 1px 0 var(--glass-line), var(--glass-shadow); }
+.welcome-hero { border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), var(--glass-shadow); }
+
+/* Fenêtres (acompte, connexion, confirmation) : verre plus opaque */
+.modal {
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(28px) saturate(1.4);
+  backdrop-filter: blur(28px) saturate(1.4);
+  border: 1px solid var(--glass-edge);
+}
+.modal-overlay { background: rgba(0, 0, 0, 0.45); }
+
+/* Barres fixes : même verre */
+.topbar, .sticky-cta, .bottom-nav {
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+}
+
+/* Éléments À L'INTÉRIEUR des sections : verre léger, sans second flou (plus fluide sur téléphone) */
+.service-card, .offer-card, .mb-item, .contact-row, .recap, .recap-full,
+.slot, .calendar td.open-day, .consent-check, .client-row, .history-item, .notif-item {
+  background: var(--glass-item);
+  border-color: var(--glass-line);
+}
+.service-card.selected { background: rgba(212, 175, 55, 0.12); }
+.contact-row { background: transparent; border-color: var(--glass-line); }
+.calendar th { background: var(--glass-item); color: var(--text-muted); }
+.calendar td { background: var(--glass-item); border-color: var(--glass-line); }
+.calendar td.disabled { background: transparent; }
+input, select, textarea { background: var(--glass-item); }
+
+/* Sans support du flou, ou si l'utilisateur demande moins de transparence : blocs pleins */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card, .steps-bar, .stat-card, .modal, .topbar, .sticky-cta, .bottom-nav { background: var(--surface); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .card, .steps-bar, .stat-card, .modal, .topbar, .sticky-cta, .bottom-nav { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .app::before { display: none; }
 }
