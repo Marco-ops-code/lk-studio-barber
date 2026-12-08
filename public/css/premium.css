@@ -913,3 +913,18 @@ body:not(.is-admin) .topbar-eyebrow { display: none; }
   .calendar td { height: 44px; }
   .calendar td .cal-day { min-height: 42px; font-size: .9rem; }
 }
+
+/* ── UI 12 : fin des MAJUSCULES forcées ──
+   Écriture normale partout ; la hiérarchie vient de la taille, de la graisse et de la couleur. */
+.calendar th, .step-label, .recap-title, .data-table th, .schedule-hint,
+.topbar-eyebrow, .welcome-tagline, .btn-primary {
+  text-transform: none;
+}
+.calendar th { letter-spacing: .01em; font-size: .8rem; font-weight: 600; }
+.step-label { letter-spacing: .01em; font-size: .78rem; }
+.recap-title { letter-spacing: .01em; font-size: .9rem; font-weight: 700; color: var(--text-muted); }
+.data-table th { letter-spacing: .01em; }
+.hero-kicker, .topbar-eyebrow { letter-spacing: .06em; }
+/* Étapes Données / Paiement : le calendrier est masqué, le formulaire est centré (plus de vide à droite). */
+.calendar-grid.single { grid-template-columns: minmax(0, 640px); justify-content: center; }
+.calendar-grid.single > .calendar-right { width: 100%; }

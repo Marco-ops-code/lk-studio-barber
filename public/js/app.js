@@ -437,6 +437,7 @@ function setBookingStep(step) {
   $('bookingArea')?.classList.toggle('needs-service', !selectedService);
 
   $('calendarCard').hidden = step > 2;
+  $('bookingArea')?.classList.toggle('single', step > 2); // formulaire seul : centré
   $('wizardBack').hidden = step <= 1;
   $('wizardNext').hidden = step >= 4;
 
