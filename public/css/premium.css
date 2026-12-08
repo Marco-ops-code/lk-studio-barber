@@ -797,6 +797,38 @@ body:not(.is-admin) .topbar-eyebrow { display: none; }
 .about-name, .contact-row > span { display: inline-flex; align-items: center; gap: 8px; }
 .contact-row > span { color: var(--text-muted, inherit); flex: none; }
 .contact-actions .btn { display: inline-flex; align-items: center; gap: 7px; }
-.contact-actions .btn .ico, .btn-primary .ico { color: currentColor; }
+.btn-primary .ico { color: currentColor; }
 .service-check { display: inline-flex; align-items: center; gap: 4px; }
 .service-check .ico { color: currentColor; }
+
+/* ── UI 9 : un seul système de boutons ──
+   Doré = l'action principale de l'étape. Verre = action secondaire. Contour = action discrète.
+   Même arrondi, même police, pas de majuscules forcées, 3 tailles : sm 40 px, normal 46 px, grand 52 px. */
+.btn {
+  min-height: 46px; padding: 0 20px; border-radius: 12px;
+  font-family: var(--font-body); font-size: .95rem; font-weight: 600;
+  letter-spacing: .01em; text-transform: none; line-height: 1.2; text-decoration: none;
+  transition: background .2s, border-color .2s, color .2s, box-shadow .2s, transform .12s;
+}
+.btn-sm { min-height: 40px; padding: 0 14px; font-size: .88rem; border-radius: 10px; }
+.btn-primary { text-transform: none; letter-spacing: .01em; font-size: inherit; font-weight: 700; color: #141414; border: 0; }
+.btn.btn-primary:not(.btn-sm) { font-size: .95rem; }
+.btn-primary.btn-sm { font-size: .88rem; }
+.hero-cta, .sticky-cta-btn { min-height: 52px; font-size: 1.02rem !important; border-radius: 14px; padding: 0 28px; }
+.btn-secondary {
+  background: var(--glass-item, var(--surface-2)); color: var(--text);
+  border: 1px solid var(--glass-line, var(--border));
+}
+.btn-secondary:hover:not(:disabled) { border-color: rgba(212,175,55,.6); color: var(--text); }
+.btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--glass-line, var(--border)); padding: 0 14px; }
+.btn-ghost:hover:not(:disabled) { border-color: rgba(212,175,55,.6); color: var(--primary-text); }
+.btn-danger { border: 0; }
+.btn:focus-visible, .icon-btn:focus-visible, .link-btn:focus-visible {
+  outline: 2px solid var(--primary); outline-offset: 2px;
+}
+.btn .ico { width: 18px; height: 18px; }
+.btn-secondary .ico, .btn-ghost .ico { color: var(--primary-text); }
+.icon-btn { border-radius: 12px; }
+.lang-toggle { min-height: 40px; }
+[data-theme="light"] .btn-secondary, [data-theme="light"] .btn-ghost { border-color: rgba(20,20,20,.16); }
+[data-theme="light"] .btn-secondary:hover:not(:disabled), [data-theme="light"] .btn-ghost:hover:not(:disabled) { border-color: rgba(122,92,14,.6); }

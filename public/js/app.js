@@ -612,7 +612,7 @@ function renderShowcase() {
 
   const buttons = [];
   const mapUrl = settings.mapUrl || (address ? 'https://yandex.ru/maps/?text=' + encodeURIComponent('LK Studio ' + address) : '');
-  if (mapUrl) buttons.push(`<a class="btn btn-primary btn-sm" href="${esc(mapUrl)}" target="_blank" rel="noopener">${icon('map')}${t('openMap')}</a>`);
+  if (mapUrl) buttons.push(`<a class="btn btn-secondary btn-sm" href="${esc(mapUrl)}" target="_blank" rel="noopener">${icon('map')}${t('openMap')}</a>`);
   if (tel) buttons.push(`<a class="btn btn-secondary btn-sm" href="tel:${tel}">${icon('phone')}${t('callUs')}</a>`);
   const so = settings.socials || {};
   if (so.telegram) buttons.push(`<a class="btn btn-ghost btn-sm" href="${esc(so.telegram)}" target="_blank" rel="noopener">Telegram</a>`);
