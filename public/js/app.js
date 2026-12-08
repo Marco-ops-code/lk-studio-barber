@@ -1721,6 +1721,10 @@ async function init() {
   $('payBtn')?.addEventListener('click', handlePay);
   $('confirmCloseBtn')?.addEventListener('click', closeConfirmationModal);
   $('adminLoginBtn')?.addEventListener('click', () => currentUser.isAdmin ? handleAdminLogout() : openLoginModal());
+  // Connexion du personnel : depuis le menu latéral ou le pied de page (plus dans la barre du haut des clients)
+  const openStaffLogin = () => { closeSidebar(); openLoginModal(); };
+  $('staffLoginBtn')?.addEventListener('click', openStaffLogin);
+  $('footerStaffLogin')?.addEventListener('click', openStaffLogin);
   $('loginSubmit')?.addEventListener('click', handleAdminLogin);
   $('loginCancel')?.addEventListener('click', closeLoginModal);
   $('saveSettings')?.addEventListener('click', saveSettings);
