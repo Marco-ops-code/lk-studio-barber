@@ -787,3 +787,16 @@ body:not(.is-admin) .topbar-eyebrow { display: none; }
   .welcome-content { padding: 26px 20px 24px; }
   .hero-facts li, .salon-info-item { font-size: .9rem; }
 }
+
+/* ── UI 8 : icônes dorées au trait (plus d'émojis) ── */
+.ico { flex: none; color: var(--primary-text); vertical-align: -0.2em; }
+.offer-icon {
+  width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid rgba(212,175,55,.45); background: rgba(212,175,55,.08); font-size: 0;
+}
+.about-name, .contact-row > span { display: inline-flex; align-items: center; gap: 8px; }
+.contact-row > span { color: var(--text-muted, inherit); flex: none; }
+.contact-actions .btn { display: inline-flex; align-items: center; gap: 7px; }
+.contact-actions .btn .ico, .btn-primary .ico { color: currentColor; }
+.service-check { display: inline-flex; align-items: center; gap: 4px; }
+.service-check .ico { color: currentColor; }

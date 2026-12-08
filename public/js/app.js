@@ -299,9 +299,15 @@ const ICONS = {
   calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
   pin: '<path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4zM9 4v14M15 6v14"/>',
+  scissors: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5 20 17M8 16.5 20 7"/>',
+  gift: '<rect x="3.5" y="8" width="17" height="5" rx="1"/><path d="M5 13v7h14v-7M12 8v12M12 8c-1.5-3-5-3.5-5-1.2C7 8 9.5 8 12 8zm0 0c1.5-3 5-3.5 5-1.2C17 8 14.5 8 12 8z"/>',
+  award: '<circle cx="12" cy="9" r="5.5"/><path d="m8.5 13.5-1.5 7 5-2.5 5 2.5-1.5-7"/>',
+  users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.5 2.2 4.5 5"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
 };
-function icon(name) {
-  return `<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+function icon(name, size = 18) {
+  return `<svg class="ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 }
 
 /* Valeurs d'exemple livrées avec le site : jamais montrées aux clients. */
@@ -394,7 +400,7 @@ function renderServices() {
     card.className = 'service-card' + (isSel ? ' selected' : '');
     card.setAttribute('aria-pressed', String(isSel));
     card.innerHTML = `
-      ${isSel ? `<span class="service-check">✓ ${t('selected')}</span>` : ''}
+      ${isSel ? `<span class="service-check">${icon('check', 14)}${t('selected')}</span>` : ''}
       <span class="service-name">${esc(serviceText(s, 'name'))}</span>
       <span class="service-price">${money(s.price)}</span>
       <span class="service-desc">${esc(serviceText(s, 'description'))}</span>
@@ -589,24 +595,25 @@ function renderShowcase() {
   const about = (lang === 'fr' && settings.aboutTextFr) ? settings.aboutTextFr : settings.aboutText;
   $('aboutSection').hidden = !(about || settings.barberName);
   $('aboutContent').innerHTML = `
-    ${settings.barberName ? `<div class="about-name">✂️ ${esc(settings.barberName)}</div>` : ''}
+    ${settings.barberName ? `<div class="about-name">${icon('scissors')}${esc(settings.barberName)}</div>` : ''}
     ${about ? `<p class="about-text">${esc(about)}</p>` : ''}`;
 
   // Contacts
   const rows = [];
-  const address = (settings.salonAddress || '').trim();
-  if (address) rows.push(`<div class="contact-row"><span>📍 ${t('addressLabel')}</span><strong>${esc(address)}</strong></div>`);
-  const tel = normalizePhone(settings.salonPhone);
-  if (settings.salonPhone) {
-    rows.push(`<div class="contact-row"><span>📞 ${t('phone')}</span><strong>${tel ? `<a href="tel:${tel}">${esc(settings.salonPhone)}</a>` : esc(settings.salonPhone)}</strong></div>`);
+  const address = realSetting(settings.salonAddress);
+  if (address) rows.push(`<div class="contact-row"><span>${icon('pin')}${t('addressLabel')}</span><strong>${esc(address)}</strong></div>`);
+  const phone = realSetting(settings.salonPhone);
+  const tel = normalizePhone(phone);
+  if (phone) {
+    rows.push(`<div class="contact-row"><span>${icon('phone')}${t('phone')}</span><strong>${tel ? `<a href="tel:${tel}">${esc(phone)}</a>` : esc(phone)}</strong></div>`);
   }
   const hours = `${String(settings.openingHour ?? 9).padStart(2, '0')}:00–${String(settings.closingHour ?? 19).padStart(2, '0')}:00`;
-  rows.push(`<div class="contact-row"><span>🕒 ${t('hoursLabel')}</span><strong>${hours} · ${esc(t('scheduleLabel', settings.workDays ?? 2, settings.offDays ?? 2))}</strong></div>`);
+  rows.push(`<div class="contact-row"><span>${icon('clock')}${t('hoursLabel')}</span><strong>${hours} · ${esc(t('scheduleLabel', settings.workDays ?? 2, settings.offDays ?? 2))}</strong></div>`);
 
   const buttons = [];
   const mapUrl = settings.mapUrl || (address ? 'https://yandex.ru/maps/?text=' + encodeURIComponent('LK Studio ' + address) : '');
-  if (mapUrl) buttons.push(`<a class="btn btn-primary btn-sm" href="${esc(mapUrl)}" target="_blank" rel="noopener">🗺 ${t('openMap')}</a>`);
-  if (tel) buttons.push(`<a class="btn btn-secondary btn-sm" href="tel:${tel}">📞 ${t('callUs')}</a>`);
+  if (mapUrl) buttons.push(`<a class="btn btn-primary btn-sm" href="${esc(mapUrl)}" target="_blank" rel="noopener">${icon('map')}${t('openMap')}</a>`);
+  if (tel) buttons.push(`<a class="btn btn-secondary btn-sm" href="tel:${tel}">${icon('phone')}${t('callUs')}</a>`);
   const so = settings.socials || {};
   if (so.telegram) buttons.push(`<a class="btn btn-ghost btn-sm" href="${esc(so.telegram)}" target="_blank" rel="noopener">Telegram</a>`);
   if (so.vk) buttons.push(`<a class="btn btn-ghost btn-sm" href="${esc(so.vk)}" target="_blank" rel="noopener">ВКонтакте</a>`);
@@ -694,19 +701,19 @@ function renderOffers() {
   const o = settings.offers || {};
   const cards = [];
   if (o.firstVisit?.enabled) {
-    cards.push({ icon: '✨', title: t('offerFirstTitle'), text: t('offerFirstText', money(o.firstVisit.amount)) });
+    cards.push({ icon: 'gift', title: t('offerFirstTitle'), text: t('offerFirstText', money(o.firstVisit.amount)) });
   }
   if (o.loyalty?.enabled) {
-    cards.push({ icon: '🏆', title: t('offerLoyaltyTitle', o.loyalty.every, o.loyalty.percent), text: t('offerLoyaltyText', o.loyalty.every) });
+    cards.push({ icon: 'award', title: t('offerLoyaltyTitle', o.loyalty.every, o.loyalty.percent), text: t('offerLoyaltyText', o.loyalty.every) });
   }
   if (o.referral?.enabled) {
-    cards.push({ icon: '🤝', title: t('offerReferralTitle', o.referral.percent), text: t('offerReferralText') });
+    cards.push({ icon: 'users', title: t('offerReferralTitle', o.referral.percent), text: t('offerReferralText') });
   }
   section.hidden = cards.length === 0;
   if ($('referrerGroup')) $('referrerGroup').hidden = !o.referral?.enabled;
   grid.innerHTML = cards.map((c) => `
     <div class="offer-card">
-      <div class="offer-icon" aria-hidden="true">${c.icon}</div>
+      <div class="offer-icon" aria-hidden="true">${icon(c.icon, 22)}</div>
       <div>
         <div class="offer-title">${esc(c.title)}</div>
         <div class="offer-text small">${esc(c.text)}</div>
