@@ -126,13 +126,13 @@ function updateThemeLabel(theme) {
 /* ── Navigation ── */
 function openSidebar() {
   $('sidebar').classList.add('open');
-  $('sidebarBackdrop').classList.remove('hidden');
+  $('sidebarBackdrop').hidden = false; // l'attribut hidden l'emportait : le voile ne s'affichait jamais
   $('sidebarBackdrop').classList.add('visible');
 }
 
 function closeSidebar() {
   $('sidebar').classList.remove('open');
-  $('sidebarBackdrop').classList.add('hidden');
+  $('sidebarBackdrop').hidden = true;
   $('sidebarBackdrop').classList.remove('visible');
 }
 
@@ -1810,7 +1810,11 @@ async function init() {
   $('galleryInput')?.addEventListener('change', (e) => uploadGallery([...e.target.files]));
   $('lightboxClose')?.addEventListener('click', closeLightbox);
   $('lightbox')?.addEventListener('click', (e) => { if (e.target.id === 'lightbox') closeLightbox(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('lightbox').hidden) closeLightbox(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!$('lightbox').hidden) closeLightbox();
+    else if ($('sidebar').classList.contains('open')) { closeSidebar(); $('menuToggle')?.focus(); }
+  });
   $('consentInput')?.addEventListener('change', (e) => e.target.closest('.consent-check')?.classList.remove('is-error'));
   $('exportAgenda')?.addEventListener('click', exportAgenda);
   $('testNotification')?.addEventListener('click', testNotification);
