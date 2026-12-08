@@ -109,12 +109,13 @@
             <div class="welcome-hero-overlay" aria-hidden="true"></div>
             <div class="welcome-grain" aria-hidden="true"></div>
             <div class="welcome-content">
-              <img src="/assets/logo.png" alt="LK Studio" class="welcome-logo" width="120" height="120" />
-              <div class="welcome-hero-text">
-                <p id="welcomeTyping" class="welcome-desc typing-line" aria-live="polite"></p>
-                <p id="taglineTyping" class="welcome-tagline typing-line gold-shimmer"></p>
-              </div>
-              <p id="scheduleHint" class="schedule-hint"></p>
+              <p class="hero-kicker" data-i18n="eyebrow">Точность · Стиль · Уверенность</p>
+              <h2 class="hero-title" id="heroTitle" data-i18n="heroTitle">Мужские стрижки и борода</h2>
+              <p id="heroSub" class="hero-sub"></p>
+              <ul class="hero-facts" id="heroFacts">
+                <li id="heroNextSlot" hidden></li>
+                <li id="scheduleHint"></li>
+              </ul>
               <div class="salon-info" id="salonInfo"></div>
               <!-- Action principale : réserver -->
               <div class="hero-actions">
@@ -660,7 +661,6 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <script src="/js/i18n.js"></script>
-  <script src="/js/typing.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>
