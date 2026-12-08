@@ -168,7 +168,8 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
                   </button>
                 </div>
-                <p class="small" id="calendarScheduleHint"></p>
+                <p class="small cal-rhythm" id="calendarScheduleHint"></p>
+                <button type="button" class="cal-next" id="calNextBtn" hidden></button>
               </div>
               <div class="calendar-scroll">
                 <table class="calendar" role="grid" aria-label="Календарь">
@@ -178,6 +179,12 @@
                   <tbody id="calendarBody"></tbody>
                 </table>
               </div>
+              <ul class="cal-legend" aria-hidden="true">
+                <li><span class="lg lg-free"></span><span data-i18n="calLegendFree">Есть время</span></li>
+                <li><span class="lg lg-full"></span><span data-i18n="calLegendFull">Мест нет</span></li>
+                <li><span class="lg lg-closed"></span><span data-i18n="calLegendClosed">Выходной</span></li>
+                <li><span class="lg lg-mine"></span><span data-i18n="calLegendMine">Ваша запись</span></li>
+              </ul>
             </div>
 
             <div class="calendar-right card animate-in" style="--delay:0.1s" id="bookingPanel">
