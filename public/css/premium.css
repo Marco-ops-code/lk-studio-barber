@@ -726,3 +726,28 @@ input, select, textarea { background: var(--glass-item); }
   .card, .steps-bar, .stat-card, .modal, .topbar, .sticky-cta, .bottom-nav { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .app::before { display: none; }
 }
+
+/* ── UI 6 : barre du haut ── */
+/* Le bouton du haut sert seulement à l'admin (« Déconnexion ») ; les clients ne le voient plus. */
+body:not(.is-admin) #adminLoginBtn { display: none; }
+
+.topbar-brand { display: none; align-items: center; gap: 10px; text-decoration: none; color: var(--text); min-width: 0; }
+.topbar-brand img { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+.topbar-brand span { font-family: var(--font-display); font-weight: 700; font-size: 1.25rem; letter-spacing: .02em; white-space: nowrap; }
+@media (max-width: 768px) {
+  /* Clients sur mobile : logo + « LK Studio » au lieu d'un titre tronqué */
+  body:not(.is-admin) .topbar-brand { display: flex; }
+  body:not(.is-admin) .topbar-titles { display: none; }
+  .lang-toggle { min-width: 44px; min-height: 40px; }
+}
+
+/* Accès du personnel : discret, dans le menu et le pied de page */
+.staff-login {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px; padding: 10px 14px;
+  border-radius: 10px; color: rgba(255,255,255,.55); font-size: .85rem; background: transparent; border: 1px solid transparent;
+}
+.staff-login:hover { color: #fff; border-color: rgba(255,255,255,.12); }
+.staff-login svg { width: 16px; height: 16px; }
+body.is-admin .staff-login, body.is-admin #footerStaffLogin { display: none; }
+.link-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+body.is-admin .staff-sep { display: none; }

@@ -56,6 +56,11 @@
           <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           <span class="theme-label">Mode clair</span>
         </button>
+        <!-- Accès du personnel : discret, hors de la vue des clients -->
+        <button id="staffLoginBtn" class="staff-login" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <span data-i18n="adminLogin">Вход для персонала</span>
+        </button>
       </div>
     </aside>
 
@@ -67,7 +72,12 @@
           <button id="menuToggle" class="icon-btn menu-btn" type="button" aria-label="Menu">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
-          <div>
+          <!-- Mobile (clients) : logo + nom du salon à la place d'un titre coupé -->
+          <a class="topbar-brand" href="/" aria-label="LK Studio BarberShop">
+            <img src="/assets/logo.png" alt="" width="34" height="34" />
+            <span>LK Studio</span>
+          </a>
+          <div class="topbar-titles">
             <p class="topbar-eyebrow" data-i18n="eyebrow">Точность · Стиль · Уверенность</p>
             <h1 id="pageTitle">Онлайн-запись</h1>
           </div>
@@ -556,7 +566,10 @@
           </div>
         </section>
         <!-- Liens légaux (152-ФЗ) -->
-        <p class="legal-footer small" data-i18n-html="legalFooter"><a href="/privacy" target="_blank" rel="noopener">Политика конфиденциальности</a> · <a href="/soglasie" target="_blank" rel="noopener">Согласие на обработку данных</a></p>
+        <p class="legal-footer small">
+          <span data-i18n-html="legalFooter"><a href="/privacy" target="_blank" rel="noopener">Политика конфиденциальности</a> · <a href="/soglasie" target="_blank" rel="noopener">Согласие на обработку данных</a></span>
+          <span class="staff-sep">·</span> <button type="button" class="link-btn" id="footerStaffLogin" data-i18n="adminLogin">Вход для персонала</button>
+        </p>
       </main>
     </div>
 
