@@ -367,7 +367,8 @@ function updateScheduleHints() {
     const today = startOfDayISO(new Date());
     hint.innerHTML = icon('clock') + `<span>${esc(isOpenDay(today) ? t('heroOpenToday', hours) : t('heroClosedToday', hours))}</span>`;
   }
-  if (calHint) calHint.textContent = t('openDays') + label;
+  if (calHint) calHint.textContent = label;
+  renderCalendarNext();
 }
 
 /* Espace admin : toujours en français. */
@@ -799,7 +800,11 @@ function renderCalendar() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const todayISO = startOfDayISO(today);
+  const taken = takenSlots();
+  const locale = window.LKi18n.locale();
   let date = 1;
+  // Pas de retour vers les mois passés
+  if ($('prevMonth')) $('prevMonth').disabled = year < today.getFullYear() || (year === today.getFullYear() && month <= today.getMonth());
 
   for (let r = 0; r < 6; r++) {
     const tr = document.createElement('tr');
@@ -810,15 +815,34 @@ function renderCalendar() {
       } else {
         const d = new Date(year, month, date);
         const iso = startOfDayISO(d);
-        td.textContent = date;
+        const fullLabel = d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
         if (iso === todayISO) td.classList.add('today');
-        if (isDayBlocked(iso)) td.classList.add('blocked', 'disabled');
-        else if (d < today || !isOpenDay(iso)) td.classList.add('disabled');
-        else {
+        // Seulement les rendez-vous du client lui-même (pas ceux des autres)
+        const mine = bookings.some((b) => b.date === iso && b.userId === currentUser.id && b.status !== 'cancelled');
+        if (mine) td.classList.add('has-booking');
+        let state;
+        if (d < today) state = 'past';
+        else if (!isOpenDay(iso)) state = 'closed';
+        else if (!firstFreeTimeOn(iso, taken)) state = 'full';
+        else state = 'open';
+        if (state === 'open') {
           td.classList.add('open-day');
-          if (bookings.some((b) => b.date === iso && b.status === 'confirmed')) td.classList.add('has-booking');
-          if (selectedDate && startOfDayISO(selectedDate) === iso) td.classList.add('selected');
+          const isSel = selectedDate && startOfDayISO(selectedDate) === iso;
+          if (isSel) td.classList.add('selected');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cal-day';
+          btn.textContent = date;
+          btn.setAttribute('aria-label', `${fullLabel} — ${t('calFree')}`);
+          if (isSel) btn.setAttribute('aria-pressed', 'true');
+          td.appendChild(btn);
           td.addEventListener('click', () => selectDate(d));
+        } else {
+          td.classList.add('disabled', 'day-' + state);
+          if (isDayBlocked(iso)) td.classList.add('blocked');
+          td.innerHTML = `<span class="cal-num">${date}</span>`;
+          if (state !== 'past') td.title = state === 'full' ? t('calFull') : t('calClosed');
+          td.setAttribute('aria-label', `${fullLabel} — ${state === 'full' ? t('calFull') : state === 'closed' ? t('calClosed') : t('calPast')}`);
         }
         date++;
       }
@@ -827,6 +851,23 @@ function renderCalendar() {
     body.appendChild(tr);
     if (date > last.getDate()) break;
   }
+}
+
+/* Raccourci : « Ближайшее: сегодня, 13:30 » sélectionne directement ce jour et cette heure. */
+function renderCalendarNext() {
+  const btn = $('calNextBtn');
+  if (!btn) return;
+  const next = settings.services ? findNextFreeSlot() : null;
+  if (!next) { btn.hidden = true; return; }
+  btn.hidden = false;
+  btn.innerHTML = icon('calendar', 16) + `<span>${esc(t('calNext'))} <strong>${esc(slotWhenLabel(next))}, ${esc(next.time)}</strong></span>`;
+  btn.onclick = () => {
+    const d = new Date(next.iso + 'T12:00:00'); d.setHours(0, 0, 0, 0);
+    currentDate = new Date(d.getFullYear(), d.getMonth(), 1);
+    selectDate(d);
+    const slot = [...$('slotsContainer').querySelectorAll('.slot')].find((el) => el.textContent === next.time);
+    slot?.click();
+  };
 }
 
 function selectDate(d) {
@@ -1723,28 +1764,46 @@ function refreshLanguage() {
 }
 
 /* Prochain créneau libre (mêmes règles que la grille des horaires), sur 60 jours au plus. */
-function findNextFreeSlot() {
+/* Premier créneau libre d'un jour (null si le jour est complet ou fermé). Mêmes règles que la grille des horaires. */
+function firstFreeTimeOn(iso, taken) {
+  if (!isOpenDay(iso)) return null;
   const open = settings.openingHour ?? 9;
   const close = settings.closingHour ?? 19;
   const step = settings.slotIntervalMin ?? 30;
   const now = new Date();
-  const todayISO = startOfDayISO(now);
+  const isToday = iso === startOfDayISO(now);
   const nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-  const taken = new Set(bookings.filter((b) => b.status !== 'cancelled').map((b) => b.date + ' ' + b.time));
-  const day = new Date(now); day.setHours(12, 0, 0, 0);
-  for (let i = 0; i < 60; i++, day.setDate(day.getDate() + 1)) {
-    const iso = startOfDayISO(day);
-    if (!isOpenDay(iso)) continue;
-    for (let h = open; h < close; h++) {
-      for (let m = 0; m < 60; m += step) {
-        const time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
-        if (iso === todayISO && time <= nowHM) continue;
-        if (isSlotBlocked(iso, time) || taken.has(iso + ' ' + time)) continue;
-        return { iso, time, offset: i };
-      }
+  taken = taken || takenSlots();
+  for (let h = open; h < close; h++) {
+    for (let m = 0; m < 60; m += step) {
+      const time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+      if (isToday && time <= nowHM) continue;
+      if (isSlotBlocked(iso, time) || taken.has(iso + ' ' + time)) continue;
+      return time;
     }
   }
   return null;
+}
+function takenSlots() {
+  return new Set(bookings.filter((b) => b.status !== 'cancelled').map((b) => b.date + ' ' + b.time));
+}
+
+function findNextFreeSlot() {
+  const taken = takenSlots();
+  const day = new Date(); day.setHours(12, 0, 0, 0);
+  for (let i = 0; i < 60; i++, day.setDate(day.getDate() + 1)) {
+    const iso = startOfDayISO(day);
+    const time = firstFreeTimeOn(iso, taken);
+    if (time) return { iso, time, offset: i };
+  }
+  return null;
+}
+
+/* « сегодня, 13:30 » / « завтра, 09:00 » / « пт, 11 дек., 09:00 » */
+function slotWhenLabel(next) {
+  if (next.offset === 0) return t('today');
+  if (next.offset === 1) return t('tomorrow');
+  return new Date(next.iso + 'T12:00:00').toLocaleDateString(window.LKi18n.locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 function renderHero() {
@@ -1753,10 +1812,7 @@ function renderHero() {
   if (!li) return;
   const next = settings.services ? findNextFreeSlot() : null;
   if (!next) { li.hidden = true; return; }
-  let when;
-  if (next.offset === 0) when = t('today');
-  else if (next.offset === 1) when = t('tomorrow');
-  else when = new Date(next.iso + 'T12:00:00').toLocaleDateString(window.LKi18n.locale(), { weekday: 'short', day: 'numeric', month: 'short' });
+  const when = slotWhenLabel(next);
   li.innerHTML = icon('calendar') + `<span>${esc(t('heroNextSlot'))} <strong>${esc(when)}, ${esc(next.time)}</strong></span>`;
   li.hidden = false;
 }

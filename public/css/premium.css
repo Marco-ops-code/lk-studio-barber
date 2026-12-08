@@ -858,3 +858,58 @@ body:not(.is-admin) .topbar-eyebrow { display: none; }
   body:not(.is-admin) .sidebar { visibility: hidden; transition: transform var(--transition), visibility 0s linear .3s; }
   body:not(.is-admin) .sidebar.open { visibility: visible; transition: transform var(--transition), visibility 0s; }
 }
+
+/* ── UI 11 : calendrier lisible (ouvert / complet / fermé) + légende ── */
+.calendar td { text-align: center; vertical-align: middle; padding: 0; height: 48px; cursor: default; }
+.calendar td .cal-day {
+  width: 100%; height: 100%; min-height: 46px; display: grid; place-items: center;
+  border: 0; background: none; color: inherit; font: inherit; font-weight: 700; font-size: .95rem;
+  border-radius: inherit; cursor: pointer;
+}
+.calendar td .cal-day:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+/* Ouvert : case pleine, bordure dorée légère, chiffre bien visible */
+.calendar td.open-day { border-color: rgba(212,175,55,.35); color: var(--text); cursor: pointer; }
+.calendar td.open-day:hover { border-color: var(--primary); }
+/* Choisi : doré plein, impossible à rater */
+.calendar td.open-day.selected { background: var(--gold-gradient); border-color: transparent; color: #141414; box-shadow: 0 4px 16px var(--primary-glow); }
+/* Fermé / passé / complet : pas de case, chiffre estompé */
+.calendar td.disabled { background: transparent !important; border-color: transparent; opacity: 1; cursor: default; color: var(--text-muted); }
+.calendar td.day-closed .cal-num, .calendar td.day-past .cal-num { opacity: .45; font-weight: 500; }
+.calendar td.day-full { border: 1px dashed var(--glass-line, var(--border)); }
+.calendar td.day-full .cal-num { text-decoration: line-through; text-decoration-color: rgba(192,57,43,.7); opacity: .7; }
+.calendar td.blocked { background: transparent; }
+/* Aujourd'hui : petit trait doré sous le chiffre */
+.calendar td.today::before {
+  content: ""; position: absolute; left: 50%; bottom: 6px; width: 14px; height: 2px; margin-left: -7px;
+  border-radius: 2px; background: var(--primary-text); opacity: .9;
+}
+.calendar td.today.selected::before { background: #141414; }
+.calendar td.today:not(.disabled) { border-width: 1px; }
+/* Mon rendez-vous : point doré en haut à droite */
+.calendar td.has-booking::after { top: 6px; right: 6px; left: auto; bottom: auto; transform: none; width: 7px; height: 7px; background: var(--success); }
+.calendar td.selected.has-booking::after { background: #141414; }
+/* Bandeau au-dessus */
+.cal-rhythm { margin: 8px 0 0; }
+.cal-next {
+  margin-top: 10px; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px;
+  border-radius: 10px; border: 1px solid rgba(212,175,55,.45); background: rgba(212,175,55,.08);
+  color: var(--text); font: inherit; font-size: .9rem; cursor: pointer; text-align: left;
+}
+.cal-next strong { color: var(--primary-text); }
+.cal-next:hover { border-color: var(--primary); }
+.cal-next:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* Légende */
+.cal-legend { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: .82rem; color: var(--text-muted); }
+.cal-legend li { display: inline-flex; align-items: center; gap: 7px; }
+.cal-legend .lg { width: 16px; height: 16px; border-radius: 5px; flex: none; position: relative; }
+.lg-free { background: var(--glass-item, var(--surface-2)); border: 1px solid rgba(212,175,55,.55); }
+.lg-full { border: 1px dashed var(--text-muted); }
+.lg-full::after { content: ""; position: absolute; left: 2px; right: 2px; top: 50%; height: 1px; background: rgba(192,57,43,.8); }
+.lg-closed { border: 1px solid transparent; background: none; }
+.lg-closed::after { content: "7"; position: absolute; inset: 0; display: grid; place-items: center; font-size: .7rem; opacity: .45; }
+.lg-mine { width: 8px !important; height: 8px !important; border-radius: 50% !important; background: var(--success); margin: 0 4px; }
+.icon-btn:disabled { opacity: .35; cursor: default; }
+@media (max-width: 768px) {
+  .calendar td { height: 44px; }
+  .calendar td .cal-day { min-height: 42px; font-size: .9rem; }
+}
