@@ -832,3 +832,29 @@ body:not(.is-admin) .topbar-eyebrow { display: none; }
 .lang-toggle { min-height: 40px; }
 [data-theme="light"] .btn-secondary, [data-theme="light"] .btn-ghost { border-color: rgba(20,20,20,.16); }
 [data-theme="light"] .btn-secondary:hover:not(:disabled), [data-theme="light"] .btn-ghost:hover:not(:disabled) { border-color: rgba(122,92,14,.6); }
+
+/* ── UI 10 : ordinateur — page client centrée, grand menu réservé à l'admin ── */
+@media (min-width: 769px) {
+  body:not(.is-admin) .app { grid-template-columns: 1fr; }
+  body:not(.is-admin) .sidebar {
+    position: fixed; left: 0; top: 0; width: var(--sidebar-w);
+    transform: translateX(-100%); transition: transform var(--transition);
+    box-shadow: var(--shadow-lg);
+  }
+  body:not(.is-admin) .sidebar.open { transform: translateX(0); }
+  body:not(.is-admin) .menu-btn { display: inline-flex; }
+  body:not(.is-admin) .topbar-brand { display: flex; }
+  body:not(.is-admin) .topbar-titles { display: none; }
+  /* La barre du haut s'aligne sur la colonne de contenu (1200 px max, centrée). */
+  body:not(.is-admin) .topbar { padding-inline: max(24px, calc((100% - 1200px) / 2 + 24px)); }
+}
+@media (prefers-reduced-motion: reduce) { .sidebar { transition: none !important; } }
+/* Menu fermé : hors de l'écran ET hors de la navigation clavier (Tab ne s'y perd plus). */
+@media (max-width: 768px) {
+  .sidebar { visibility: hidden; transition: transform var(--transition), visibility 0s linear .3s; }
+  .sidebar.open { visibility: visible; transition: transform var(--transition), visibility 0s; }
+}
+@media (min-width: 769px) {
+  body:not(.is-admin) .sidebar { visibility: hidden; transition: transform var(--transition), visibility 0s linear .3s; }
+  body:not(.is-admin) .sidebar.open { visibility: visible; transition: transform var(--transition), visibility 0s; }
+}
