@@ -928,3 +928,24 @@ body:not(.is-admin) .topbar-eyebrow { display: none; }
 /* Étapes Données / Paiement : le calendrier est masqué, le formulaire est centré (plus de vide à droite). */
 .calendar-grid.single { grid-template-columns: minmax(0, 640px); justify-content: center; }
 .calendar-grid.single > .calendar-right { width: 100%; }
+
+/* ── UI 13 : zones à toucher d'au moins 44 px sur écran tactile (recommandation Apple / WCAG) ── */
+@media (pointer: coarse), (max-width: 768px) {
+  .icon-btn { width: 44px; height: 44px; }
+  .btn, .btn-sm, .lang-toggle, .cal-next, .staff-login, .theme-toggle { min-height: 44px; }
+  .topbar-brand { min-height: 44px; }
+  /* Étape « Услуга » cliquable : zone de 44 px autour du rond */
+  button.step-item.step-service { min-width: 44px; min-height: 44px; justify-content: center; }
+  /* Liens isolés (téléphone, pied de page) : zone agrandie sans décaler la mise en page */
+  .salon-info a, .contact-row a, .legal-footer a, .link-btn {
+    display: inline-block; padding-block: 12px; margin-block: -12px;
+  }
+  /* Calendrier : un peu moins de marge dans la carte pour élargir les cases */
+  /* La grille déborde un peu sur la marge de la carte : cases plus larges, texte au-dessus bien aligné */
+  #calendarCard .calendar-scroll { margin-inline: -14px; }
+  .calendar { table-layout: fixed; } /* 7 colonnes égales */
+  .calendar td { height: 46px; }
+  .calendar td .cal-day { min-height: 44px; }
+}
+/* Très petits téléphones (320 px) : le calendrier tient dans l'écran, sans défilement horizontal */
+@media (max-width: 360px) { .calendar { min-width: 0; } }
