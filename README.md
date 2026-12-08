@@ -42,6 +42,11 @@ Pour tester sans rien encaisser : `PAYMENT_SIMULATION=true` dans `.env`.
 Le prix final est toujours calculé par le serveur ; le client voit prix, réduction, total, acompte et reste à payer au salon.
 Réglages : **Paramètres → Offres clients**.
 
+## Polices
+
+**Manrope** (texte) et **Cormorant Garamond** (titres), hébergées dans `public/fonts/` : latin, accents français, cyrillique et ₽ (158 Ko au total).
+Aucune requête vers Google Fonts : les adresses IP des visiteurs ne partent pas à l'étranger (152-ФЗ). Licence SIL Open Font License (`public/fonts/OFL-*.txt`).
+
 ## Mise en ligne
 
 Serveur Ubuntu **en Russie** (exigence 152-ФЗ) : voir **[deploy/DEPLOIEMENT.md](deploy/DEPLOIEMENT.md)** — une commande installe tout (Node.js, service, nginx, HTTPS, pare-feu, sauvegarde nocturne).

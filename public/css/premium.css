@@ -3,7 +3,7 @@
    ═══════════════════════════════════════════════════════════ */
 
 :root {
-  --font-display: "Cormorant Garamond", "Playfair Display", Georgia, serif;
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --gold-light: #e8c547;
   --gold-gradient: linear-gradient(135deg, #f0d875 0%, #d4af37 45%, #b8962e 100%);
   --glass: rgba(255, 255, 255, 0.04);
