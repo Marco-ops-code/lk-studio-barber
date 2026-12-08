@@ -751,3 +751,39 @@ body:not(.is-admin) #adminLoginBtn { display: none; }
 body.is-admin .staff-login, body.is-admin #footerStaffLogin { display: none; }
 .link-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 body.is-admin .staff-sep { display: none; }
+
+/* ── UI 7 : accueil clair (titre, prochain créneau, horaires) ── */
+.welcome-hero .welcome-content { display: flex; flex-direction: column; justify-content: center; }
+.hero-kicker {
+  margin: 0 0 10px; font-size: .85rem; font-weight: 600; letter-spacing: .12em;
+  color: var(--primary-text); text-shadow: 0 1px 8px rgba(0,0,0,.6);
+}
+.hero-title {
+  margin: 0; font-family: var(--font-display); font-weight: 700;
+  font-size: clamp(2rem, 5.2vw, 3.3rem); line-height: 1.05; letter-spacing: .005em;
+  color: #fff; text-shadow: 0 2px 24px rgba(0,0,0,.7); text-wrap: balance;
+}
+.hero-sub {
+  margin: 12px 0 0; max-width: 34ch; font-size: clamp(1rem, 2.2vw, 1.12rem); line-height: 1.5;
+  color: rgba(255,255,255,.88); text-shadow: 0 1px 10px rgba(0,0,0,.7);
+}
+.hero-facts { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 8px; }
+.hero-facts li, .salon-info-item {
+  display: flex; align-items: center; gap: 8px; font-size: .95rem; color: rgba(255,255,255,.9);
+  text-shadow: 0 1px 8px rgba(0,0,0,.7);
+}
+.hero-facts strong { color: #fff; font-weight: 700; }
+.welcome-hero .ico { flex: none; color: var(--primary-text); }
+.welcome-hero .schedule-hint { margin: 0; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.welcome-hero .salon-info { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.welcome-hero .salon-info span { background: none; padding: 0; backdrop-filter: none; }
+.welcome-hero .salon-info-item > span { display: inline; }
+.welcome-hero .salon-info a { text-decoration: underline; text-decoration-color: rgba(212,175,55,.5); text-underline-offset: 3px; }
+.hero-from { font-size: 1.05rem; }
+/* Le slogan est déjà dans l'accueil : la barre du haut ne le répète pas pour les clients. */
+body:not(.is-admin) .topbar-eyebrow { display: none; }
+@media (max-width: 768px) {
+  .welcome-hero { min-height: 0; }
+  .welcome-content { padding: 26px 20px 24px; }
+  .hero-facts li, .salon-info-item { font-size: .9rem; }
+}

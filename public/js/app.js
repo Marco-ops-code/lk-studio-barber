@@ -266,6 +266,7 @@ async function loadAll() {
     renderPolicy();
     renderShowcase();
     renderFromPrice();
+    renderHero();
     updateStatusBadges();
     if (activePanel === 'reserve') renderCalendar();
     checkCancelButton();
@@ -292,16 +293,37 @@ function updateDepositDisplay() {
   if ($('sumDeposit')) $('sumDeposit').textContent = money(dep);
 }
 
+/* Petites icônes au trait (pas d'émoji : rendu identique sur tous les téléphones). */
+const ICONS = {
+  clock: '<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  pin: '<path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+};
+function icon(name) {
+  return `<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+}
+
+/* Valeurs d'exemple livrées avec le site : jamais montrées aux clients. */
+function realSetting(value) {
+  const v = String(value || '').trim();
+  if (!v || /укажите в настройках|à renseigner/i.test(v) || /^\+7 900 000-00-00$/.test(v)) return '';
+  return v;
+}
+
 function updateSalonInfo() {
   const el = $('salonInfo');
   if (!el) return;
   const parts = [];
-  if (settings.salonPhone) {
-    const tel = normalizePhone(settings.salonPhone);
-    parts.push(tel ? `📞 <a href="tel:${tel}">${esc(settings.salonPhone)}</a>` : `📞 ${esc(settings.salonPhone)}`);
+  const phone = realSetting(settings.salonPhone);
+  const address = realSetting(settings.salonAddress);
+  if (phone) {
+    const tel = normalizePhone(phone);
+    parts.push(icon('phone') + (tel ? `<a href="tel:${tel}">${esc(phone)}</a>` : esc(phone)));
   }
-  if (settings.salonAddress) parts.push(`📍 ${esc(settings.salonAddress)}`);
-  el.innerHTML = parts.map((p) => `<span>${p}</span>`).join('');
+  if (address) parts.push(icon('pin') + `<span>${esc(address)}</span>`);
+  el.innerHTML = parts.map((p) => `<span class="salon-info-item">${p}</span>`).join('');
+  el.hidden = !parts.length;
 }
 
 /* Date LOCALE au format AAAA-MM-JJ.
@@ -333,7 +355,12 @@ function updateScheduleHints() {
   const label = t('scheduleLabel', settings.workDays ?? 2, settings.offDays ?? 2);
   const hint = $('scheduleHint');
   const calHint = $('calendarScheduleHint');
-  if (hint) hint.textContent = t('schedulePrefix') + label;
+  if (hint) {
+    const hm = (h) => String(h).padStart(2, '0') + ':00';
+    const hours = `${hm(settings.openingHour ?? 9)}–${hm(settings.closingHour ?? 19)}`;
+    const today = startOfDayISO(new Date());
+    hint.innerHTML = icon('clock') + `<span>${esc(isOpenDay(today) ? t('heroOpenToday', hours) : t('heroClosedToday', hours))}</span>`;
+  }
   if (calHint) calHint.textContent = t('openDays') + label;
 }
 
@@ -1576,10 +1603,7 @@ async function saveSettings() {
       }),
     });
     updateScheduleHints();
-    if (window.LKTyping) {
-      document.getElementById('welcomeTyping').dataset.typed = '';
-      window.LKTyping.restartWelcomeTyping(settings.adminComment);
-    }
+    renderHero();
     updateDepositDisplay();
     updateSalonInfo();
     renderOffers();
@@ -1688,16 +1712,54 @@ function refreshLanguage() {
   setBookingStep(bookingStep);
   checkCancelButton();
   if (!$('depositModal').hidden) renderDepositModal();
-  if ($('welcomeTyping')?.dataset.typed) $('welcomeTyping').textContent = welcomeMessage();
-  if ($('taglineTyping')) $('taglineTyping').textContent = t('tagline');
+  renderHero();
+}
+
+/* Prochain créneau libre (mêmes règles que la grille des horaires), sur 60 jours au plus. */
+function findNextFreeSlot() {
+  const open = settings.openingHour ?? 9;
+  const close = settings.closingHour ?? 19;
+  const step = settings.slotIntervalMin ?? 30;
+  const now = new Date();
+  const todayISO = startOfDayISO(now);
+  const nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const taken = new Set(bookings.filter((b) => b.status !== 'cancelled').map((b) => b.date + ' ' + b.time));
+  const day = new Date(now); day.setHours(12, 0, 0, 0);
+  for (let i = 0; i < 60; i++, day.setDate(day.getDate() + 1)) {
+    const iso = startOfDayISO(day);
+    if (!isOpenDay(iso)) continue;
+    for (let h = open; h < close; h++) {
+      for (let m = 0; m < 60; m += step) {
+        const time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+        if (iso === todayISO && time <= nowHM) continue;
+        if (isSlotBlocked(iso, time) || taken.has(iso + ' ' + time)) continue;
+        return { iso, time, offset: i };
+      }
+    }
+  }
+  return null;
+}
+
+function renderHero() {
+  if ($('heroSub')) $('heroSub').textContent = welcomeMessage();
+  const li = $('heroNextSlot');
+  if (!li) return;
+  const next = settings.services ? findNextFreeSlot() : null;
+  if (!next) { li.hidden = true; return; }
+  let when;
+  if (next.offset === 0) when = t('today');
+  else if (next.offset === 1) when = t('tomorrow');
+  else when = new Date(next.iso + 'T12:00:00').toLocaleDateString(window.LKi18n.locale(), { weekday: 'short', day: 'numeric', month: 'short' });
+  li.innerHTML = icon('calendar') + `<span>${esc(t('heroNextSlot'))} <strong>${esc(when)}, ${esc(next.time)}</strong></span>`;
+  li.hidden = false;
 }
 
 /* Message d'accueil : celui de l'admin, sinon le texte par défaut dans la langue choisie.
    L'ancien message par défaut (français) est remplacé par la traduction. */
 function welcomeMessage() {
   const custom = (settings.adminComment || '').trim();
-  const oldDefault = 'Bienvenue — réservez votre créneau en quelques clics.';
-  if (!custom || custom === oldDefault) return t('welcomeDefault');
+  const oldDefaults = ['Bienvenue — réservez votre créneau en quelques clics.', 'Добро пожаловать — запишитесь в пару кликов.'];
+  if (!custom || oldDefaults.includes(custom)) return t('welcomeDefault');
   return custom;
 }
 
@@ -1758,10 +1820,6 @@ async function init() {
   showPanel('reserve');
 
   await loadAll();
-  if (window.LKTyping && settings.adminComment !== undefined) {
-    window.LKTyping.runWelcomeTyping(welcomeMessage(), t('tagline'));
-    if ($('welcomeTyping')) $('welcomeTyping').dataset.typed = '1';
-  }
   await handlePaymentReturn();
   hideLoader();
 
