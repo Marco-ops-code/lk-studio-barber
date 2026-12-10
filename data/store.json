@@ -12,8 +12,8 @@
     "pendingTimeoutSec": 900,
     "depositAmount": 300,
     "adminComment": "",
-    "salonPhone": "+7 900 000-00-00",
-    "salonAddress": "Адрес салона (укажите в настройках)",
+    "salonPhone": "+7 996 509-44-86",
+    "salonAddress": "ул. Пушкина, 14",
     "notificationsEnabled": true,
     "services": [
       {
@@ -72,6 +72,7 @@
     "cancelCutoffMin": 60,
     "operatorName": "",
     "operatorStatus": "",
+    "operatorEmail": "",
     "operatorInn": "",
     "privacyContact": "",
     "barberName": "",

@@ -80,6 +80,10 @@ function readStore() {
   if (!data.blockedSlots) data.blockedSlots = [];
   if (!data.clientNotes) data.clientNotes = {};
   if (!data.settings.services) data.settings.services = [];
+  // Valeurs d'exemple livrées avec le site : jamais affichées (pages légales, contacts).
+  // Le téléphone d'exemple est remplacé par le numéro SBP, l'adresse d'exemple est vidée.
+  if (/^\+7 900 000-00-00$/.test(String(data.settings.salonPhone || '').trim())) data.settings.salonPhone = data.settings.sbpPhone || '';
+  if (/укажите в настройках/i.test(String(data.settings.salonAddress || ''))) data.settings.salonAddress = '';
   if (data.settings.workDays === undefined) {
     data.settings.workDays = data.settings.patternInterval === 1 ? 7 : 2;
     data.settings.offDays = data.settings.patternInterval === 1 ? 0 : 2;
@@ -703,8 +707,15 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     'pendingTimeoutSec', 'depositAmount', 'adminComment', 'salonPhone',
     'salonAddress', 'services', 'notificationsEnabled',
     'sbpPhone', 'sbpBank', 'sbpRecipient', 'depositHoldMin', 'cancelCutoffMin',
-    'operatorName', 'operatorStatus', 'operatorInn', 'privacyContact',
+    'operatorName', 'operatorStatus', 'operatorInn', 'privacyContact', 'operatorEmail',
   ];
+  if (req.body.operatorEmail !== undefined) {
+    const email = String(req.body.operatorEmail || '').trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) {
+      return res.status(400).json({ error: 'Adresse e-mail invalide (exemple : nom@gmail.com).' });
+    }
+    req.body.operatorEmail = email;
+  }
   const store = readStore();
   for (const key of allowed) {
     if (req.body[key] !== undefined) store.settings[key] = req.body[key];

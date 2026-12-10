@@ -320,6 +320,14 @@
             <div id="toConfirmList" class="upcoming-list"></div>
           </div>
 
+          <!-- Informations manquantes pour les pages légales / contacts -->
+          <div class="card setup-alert animate-in" id="setupAlert" hidden>
+            <div class="card-title">À compléter</div>
+            <p class="small">Ces informations apparaissent dans les pages légales et la section Contacts :</p>
+            <ul id="setupAlertList" class="setup-alert-list"></ul>
+            <button class="btn btn-secondary btn-sm" type="button" id="setupAlertBtn">Ouvrir les paramètres</button>
+          </div>
+
           <div class="dashboard-grid">
             <div class="card animate-in" style="--delay:0.2s">
               <div class="card-title">Prochains rendez-vous</div>
@@ -431,11 +439,11 @@
             <div class="settings-grid">
               <div class="form-group">
                 <label for="setSalonPhone">Téléphone salon</label>
-                <input id="setSalonPhone" type="tel" />
+                <input id="setSalonPhone" placeholder="+7 996 000-00-00" type="tel" />
               </div>
               <div class="form-group">
                 <label for="setSalonAddress">Adresse</label>
-                <input id="setSalonAddress" type="text" />
+                <input id="setSalonAddress" placeholder="Город, ул. …, дом" type="text" />
               </div>
             </div>
             <button id="saveSettings" class="btn btn-primary" type="button">Enregistrer les paramètres</button>
@@ -537,8 +545,12 @@
                 <input id="setOperatorInn" type="text" inputmode="numeric" maxlength="12" />
               </div>
               <div class="form-group">
-                <label for="setPrivacyContact">Contact pour les données</label>
-                <input id="setPrivacyContact" type="text" placeholder="email ou téléphone" maxlength="120" />
+                <label for="setOperatorEmail">E-mail de contact</label>
+                <input id="setOperatorEmail" type="email" placeholder="nom@gmail.com" maxlength="120" autocomplete="email" />
+              </div>
+              <div class="form-group">
+                <label for="setPrivacyContact">Autre contact <span class="optional">(vide = téléphone + e-mail)</span></label>
+                <input id="setPrivacyContact" type="text" maxlength="120" />
               </div>
             </div>
           </div>
