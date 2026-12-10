@@ -994,3 +994,28 @@ button.slot.mine.pending .slot-note { color: var(--warning); }
 #panel-reserve > .card, #panel-reserve > section, #bookingArea { margin-bottom: 20px; }
 #bookingArea > .card, #bookingArea > div > .card { margin-top: 0; margin-bottom: 0; }
 .calendar-grid { row-gap: 20px; }
+
+/* ── Logo selon le thème : doré en sombre, bleu-blanc-rouge en clair ── */
+[data-theme="light"] .logo-for-dark { display: none !important; }
+html:not([data-theme="light"]) .logo-for-light { display: none !important; }
+.topbar-brand img { width: auto; height: 34px; border-radius: 0; object-fit: contain; }
+.modal-logo { border-radius: 0; }
+.brand-logo { filter: none; }
+[data-theme="dark"] .brand-logo, html:not([data-theme]) .brand-logo { filter: drop-shadow(0 4px 14px rgba(212,175,55,.18)); }
+
+/* Thème clair : le menu latéral devient clair lui aussi, pour que le logo bleu-blanc-rouge reste lisible. */
+[data-theme="light"] .sidebar {
+  --primary-text: #7a5c0e;
+  background: linear-gradient(180deg, #fbf8f1 0%, #f3eee3 100%);
+  color: #1a1a1a;
+  border-right: 1px solid rgba(20, 20, 20, .08);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, .08);
+}
+[data-theme="light"] .brand-block, [data-theme="light"] .sidebar-footer { border-color: rgba(20, 20, 20, .1); }
+[data-theme="light"] .nav-btn { color: #4a4a4a; }
+[data-theme="light"] .nav-btn:hover { background: rgba(20, 20, 20, .05); color: #1a1a1a; }
+[data-theme="light"] .nav-btn.active { color: var(--primary-text); }
+[data-theme="light"] .theme-toggle { border-color: rgba(20, 20, 20, .14); background: #fff; color: #1a1a1a; }
+[data-theme="light"] .theme-toggle:hover { background: #f5f1e8; }
+[data-theme="light"] .staff-login { color: #5a5a5a; }
+[data-theme="light"] .staff-login:hover { color: #1a1a1a; border-color: rgba(20, 20, 20, .14); }
