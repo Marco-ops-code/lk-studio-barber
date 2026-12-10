@@ -7,8 +7,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>LK Studio BarberShop — мужские стрижки и борода в Волгограде, онлайн-запись</title>
   <meta name="description" content="LK Studio BarberShop, Волгоград, ул. Пушкина, 14: мужские стрижки и борода от 600 ₽. Онлайн-запись в пару кликов." />
-  <link rel="icon" href="/assets/logo.png" type="image/png" />
-  <link rel="apple-touch-icon" href="/assets/logo.png" />
+  <link rel="icon" href="/assets/favicon-48.png" type="image/png" sizes="48x48" />
+  <link rel="icon" href="/assets/icon-512.png" type="image/png" sizes="512x512" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <script src="/js/theme-boot.js"></script>
   <!-- Polices hébergées sur le site (avec cyrillique) : aucune requête vers Google -->
   <link rel="preload" href="/fonts/manrope.woff" as="font" type="font/woff" crossorigin />
   <link rel="stylesheet" href="/css/styles.css" />
@@ -16,7 +18,8 @@
 </head>
 <body>
   <div id="appLoader" class="app-loader" aria-hidden="true">
-    <img src="/assets/logo.png" alt="LK Studio" class="loader-logo" width="140" height="140" />
+    <img src="/assets/logo-gold.webp" alt="LK Studio" class="loader-logo logo-for-dark" width="140" height="132" />
+    <img src="/assets/logo-tricolor.png" alt="LK Studio" class="loader-logo logo-for-light" width="140" height="134" />
     <div class="loader-bar"><span></span></div>
   </div>
 
@@ -24,7 +27,8 @@
     <!-- Sidebar desktop -->
     <aside class="sidebar" id="sidebar">
       <div class="brand-block">
-        <img src="/assets/logo.png" alt="LK Studio — Précision. Style. Confiance." class="brand-logo" width="200" height="200" />
+        <img src="/assets/logo-gold.webp" alt="LK Studio BarberShop" class="brand-logo logo-for-dark" width="200" height="188" />
+        <img src="/assets/logo-tricolor.png" alt="LK Studio BarberShop" class="brand-logo logo-for-light" width="200" height="192" />
       </div>
 
       <nav class="sidebar-nav" aria-label="Navigation principale">
@@ -74,7 +78,8 @@
           </button>
           <!-- Mobile (clients) : logo + nom du salon à la place d'un titre coupé -->
           <a class="topbar-brand" href="/" aria-label="LK Studio BarberShop">
-            <img src="/assets/logo.png" alt="" width="34" height="34" />
+            <img src="/assets/mark-gold.png" alt="" class="logo-for-dark" width="38" height="34" />
+            <img src="/assets/mark-tricolor.png" alt="" class="logo-for-light" width="38" height="34" />
             <span>LK Studio</span>
           </a>
           <div class="topbar-titles">
@@ -662,7 +667,8 @@
   <div id="loginModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="loginTitle" hidden>
     <div class="modal animate-scale">
       <div class="modal-header">
-        <img src="/assets/logo.png" alt="" class="modal-logo" width="64" height="64" />
+        <img src="/assets/mark-gold.png" alt="" class="modal-logo logo-for-dark" width="64" height="58" />
+        <img src="/assets/mark-tricolor.png" alt="" class="modal-logo logo-for-light" width="64" height="58" />
         <h2 id="loginTitle">Connexion admin</h2>
       </div>
       <p class="small modal-desc">Accédez à l'espace de gestion du salon.</p>
