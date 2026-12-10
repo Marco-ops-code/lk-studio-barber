@@ -525,7 +525,7 @@ let lastPreview = null;
 
 function discountLabel(d) {
   if (!d) return '';
-  return t('discount_' + d.type) + (d.percent ? ` (−${d.percent} %)` : '');
+  return t('discount_' + d.type) + (d.percent ? ` (−${d.percent}\u00a0%)` : '');
 }
 
 /* Récapitulatif étape 4 : prix, réduction, total, acompte, reste à payer au salon. */
@@ -560,7 +560,7 @@ function renderPricing() {
     const pr = p.progress;
     const show = pr && settings.offers?.loyalty?.enabled && p.discount?.type !== 'loyalty';
     progress.hidden = !show;
-    if (show) progress.textContent = t('progressText', Math.min(pr.paidVisits, pr.every), pr.every);
+    if (show) progress.textContent = t('progressText', Math.min(pr.paidVisits, pr.every), pr.every, settings.offers?.loyalty?.percent ?? 50);
   }
 }
 
