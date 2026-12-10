@@ -974,3 +974,8 @@ button.slot.mine { cursor: default; }
 .to-confirm-item .status-pill { margin-left: 6px; vertical-align: middle; }
 .to-confirm-item a { color: inherit; }
 @media (max-width: 768px) { .to-confirm-item .btn { width: 100%; } }
+
+/* ── UI 17 : informations à compléter (admin) ── */
+.setup-alert { border-color: rgba(240,180,41,.55); margin-bottom: 16px; }
+.setup-alert-list { margin: 8px 0 14px; padding-left: 20px; }
+.setup-alert-list li { margin: 4px 0; }

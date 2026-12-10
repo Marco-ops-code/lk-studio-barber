@@ -1257,6 +1257,7 @@ async function renderDashboard() {
     }
 
     renderToConfirm();
+    renderSetupAlert();
     renderAdvancedStats(advanced);
   } catch {
     $('upcomingList').innerHTML = '<p class="small">Connectez-vous en admin.</p>';
@@ -1347,6 +1348,20 @@ function renderAgenda() {
     card.querySelector('.js-confirm')?.addEventListener('click', () => adminConfirmDeposit(b));
     cards.appendChild(card);
   });
+}
+
+/* Tableau de bord : ce qui manque pour des pages légales et des contacts complets. */
+function renderSetupAlert() {
+  const box = $('setupAlert');
+  if (!box) return;
+  const missing = [];
+  if (!realSetting(settings.salonAddress)) missing.push('Adresse du salon (avec la ville)');
+  if (!realSetting(settings.salonPhone) && !settings.sbpPhone) missing.push('Téléphone du salon');
+  if (!settings.operatorEmail) missing.push('E-mail de contact');
+  if (!settings.operatorName) missing.push('Nom complet de l\'opérateur (en russe)');
+  if (!settings.operatorStatus || !settings.operatorInn) missing.push('Statut (ИП / самозанятый) et ИНН');
+  box.hidden = !missing.length;
+  $('setupAlertList').innerHTML = missing.map((m) => `<li>${esc(m)}</li>`).join('');
 }
 
 /* Tableau de bord : réservations en attente d'acompte, les plus proches d'abord, avec le bouton de confirmation. */
@@ -1534,6 +1549,7 @@ function renderSettings() {
   $('setOperatorStatus').value = settings.operatorStatus || '';
   $('setOperatorInn').value = settings.operatorInn || '';
   $('setPrivacyContact').value = settings.privacyContact || '';
+  $('setOperatorEmail').value = settings.operatorEmail || '';
   const of = settings.offers || {};
   $('offFirstOn').checked = Boolean(of.firstVisit?.enabled);
   $('offFirstAmount').value = of.firstVisit?.amount ?? 100;
@@ -1678,6 +1694,7 @@ async function saveSettings() {
         operatorStatus: $('setOperatorStatus').value.trim(),
         operatorInn: $('setOperatorInn').value.trim(),
         privacyContact: $('setPrivacyContact').value.trim(),
+        operatorEmail: $('setOperatorEmail').value.trim(),
         offers: {
           firstVisit: { enabled: $('offFirstOn').checked, amount: Number($('offFirstAmount').value) },
           loyalty: { enabled: $('offLoyaltyOn').checked, every: Number($('offLoyaltyEvery').value), percent: Number($('offLoyaltyPercent').value) },
@@ -1912,6 +1929,7 @@ async function init() {
   });
   $('consentInput')?.addEventListener('change', (e) => e.target.closest('.consent-check')?.classList.remove('is-error'));
   $('exportAgenda')?.addEventListener('click', exportAgenda);
+  $('setupAlertBtn')?.addEventListener('click', () => { showPanel('settings'); setTimeout(() => $('setOperatorName')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); });
   $('testNotification')?.addEventListener('click', testNotification);
   $('refreshNotifications')?.addEventListener('click', renderNotificationsLog);
   $('retryConnection')?.addEventListener('click', () => loadAll());
