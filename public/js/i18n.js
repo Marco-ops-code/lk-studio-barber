@@ -340,6 +340,173 @@ const LK_DICT = {
     legalFooter: '<a href="/privacy?lang=fr" target="_blank" rel="noopener">Politique de confidentialité</a> · <a href="/soglasie?lang=fr" target="_blank" rel="noopener">Consentement</a>',
     sbpMissing: 'Demandez les coordonnées de virement au salon :',
   },
+  en: {
+    tagline: 'Precision. Style. Confidence.',
+    eyebrow: 'Precision · Style · Confidence',
+    welcomeDefault: 'Haircut, beard or both — book online in one minute.',
+    heroTitle: 'Men’s haircuts and beard trims in Volgograd',
+    heroNextSlot: 'Next free slot:',
+    heroOpenToday: (h) => `Open today · ${h}`,
+    heroClosedToday: (h) => `Closed today · opening hours ${h}`,
+    today: 'today',
+    tomorrow: 'tomorrow',
+    navReserve: 'Book',
+    pageReserve: 'Book an appointment',
+    online: 'Online',
+    adminLogin: 'Staff login',
+    adminLogout: 'Log out',
+    themeLight: 'Light theme',
+    themeDark: 'Dark theme',
+    services: 'Our services',
+    servicesSoon: 'Services coming soon.',
+    stepDate: 'Date',
+    stepSlot: 'Time',
+    stepInfo: 'Details',
+    stepPay: 'Payment',
+    weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    prevMonth: 'Previous month',
+    nextMonth: 'Next month',
+    chooseSlot: 'Choose a time',
+    chooseDateFirst: 'Choose a date to see the available times.',
+    yourInfo: 'Your details',
+    name: 'Name',
+    optional: '(optional)',
+    phone: 'Phone',
+    email: 'Email',
+    emailHint: '(for confirmation)',
+    namePh: 'Your name',
+    phonePh: '+7 900 123-45-67',
+    emailPh: 'you@email.com',
+    confirmPay: 'Confirmation & payment',
+    service: 'Service',
+    date: 'Date',
+    time: 'Time',
+    depositToPay: 'Deposit to pay',
+    depositPaid: 'Deposit paid',
+    pickDateHint: 'Pick a <strong>date</strong> in the calendar to start.',
+    back: 'Back',
+    next: 'Continue',
+    cancelMine: 'Cancel my booking',
+    confirmedTitle: 'Booking confirmed!',
+    confirmedSub: 'See you soon at LK Studio',
+    newBooking: 'New booking',
+    scheduleLabel: (w, o) => (o === 0 ? 'Open every day' : `Open ${w} day${w > 1 ? 's' : ''}, then closed ${o} day${o > 1 ? 's' : ''}`),
+    calNext: 'Next available:',
+    slotMine: 'your booking',
+    slotMinePending: 'awaiting payment',
+    noSlotsLeft: 'No free times left on this day — please choose another day.',
+    calFree: 'times available',
+    calFull: 'fully booked',
+    calClosed: 'closed',
+    calPast: 'past day',
+    calLegendFree: 'Available',
+    calLegendFull: 'Fully booked',
+    calLegendClosed: 'Closed',
+    calLegendMine: 'Your booking',
+    openDays: 'Open days: ',
+    unavailable: 'Unavailable',
+    booked: 'Booked',
+    paymentInProgress: 'Payment in progress',
+    payOnline: 'Secure card payment.',
+    payOnlineBtn: 'Pay by card',
+    paySimulated: 'The salon will confirm the deposit.',
+    paySimulatedBtn: 'Confirm & pay the deposit',
+    pickSlotToast: 'Choose a time.',
+    phoneToast: 'Please enter your phone number.',
+    phoneInvalid: 'Check the number, for example +7 900 123-45-67.',
+    pickDateSlotToast: 'Choose a date and a time.',
+    confirmDeposit: (amount) => `Confirm payment of the ${amount} deposit?`,
+    bookingError: 'Booking failed. Please try again.',
+    slotTaken: 'This time has just been taken — please choose another one.',
+    invalidForm: 'Please check the details you entered.',
+    pastDate: 'This date has already passed.',
+    noBookingToCancel: 'No booking to cancel.',
+    confirmCancel: (date, time) => `Cancel your booking on ${date} at ${time}?`,
+    cancelled: 'Booking cancelled.',
+    cancelError: 'Could not cancel the booking.',
+    paymentReceived: 'Payment received — refresh if your booking does not appear.',
+    paymentCancelled: 'Payment cancelled.',
+    serverDown: 'The server cannot be reached. Please try again later.',
+    serverError: 'Cannot connect to the server.',
+    retry: 'Try again',
+    sessionExpired: 'Admin session expired — please log in again.',
+    minutes: 'min',
+    payManual: 'After booking, send the deposit by SBP transfer — the salon will confirm.',
+    payManualBtn: 'Book',
+    awaitTitle: 'Almost done!',
+    awaitSub: 'Your time is reserved. Send the deposit by SBP to confirm the booking.',
+    amount: 'Deposit to send',
+    sbpPhone: 'SBP number',
+    bank: 'Bank',
+    recipient: 'Recipient',
+    payBefore: (time) => `Pay before ${time}, otherwise the time will be released.`,
+    iPaid: 'I have sent the deposit',
+    close: 'Close',
+    copy: 'Copy',
+    copied: 'Number copied',
+    paidThanks: 'Thank you! The salon will confirm once the transfer is checked.',
+    paidWaiting: 'Transfer reported — waiting for the salon to confirm.',
+    pendingNotice: 'Your booking is awaiting the deposit.',
+    showDetails: 'Payment details',
+    offersTitle: 'Our offers',
+    offerFirstTitle: 'First visit',
+    offerFirstText: (amount) => `−${amount} off your first booking.`,
+    offerLoyaltyTitle: (every, percent) => `Every ${every + 1}th haircut −${percent} %`,
+    offerLoyaltyText: (every) => `After ${every} visits, the next one is discounted. Counted by phone number.`,
+    offerReferralTitle: (percent) => `Bring a friend — ${percent} % off for both`,
+    offerReferralText: 'Your friend enters your number when booking. Your discount applies to your next visit, once your friend has come.',
+    offersNote: 'Discounts cannot be combined — the best one is applied automatically.',
+    referrer: 'Number of the friend who invited you',
+    referrerPh: '+7 900 000-00-00',
+    pickService: 'Choose a service.',
+    price: 'Price',
+    total: 'Total',
+    depositIncluded: 'Deposit (included in the price)',
+    payAtSalon: 'To pay at the salon',
+    discount_first_visit: 'First visit discount',
+    discount_loyalty: 'Loyalty discount',
+    discount_referral: 'Referral discount',
+    discount_referrer_reward: 'Referral bonus',
+    progressText: (n, every, percent = 50) => `Your visits: ${n} of ${every} before −${percent} %`,
+    referralUnknown: 'Your friend’s number is not among our clients — referral discount not applied.',
+    referralNotNew: 'The referral discount only applies to a first visit.',
+    referralSelf: 'Enter your friend’s number, not your own.',
+    referrerInvalid: 'Check your friend’s number, for example +7 900 123-45-67.',
+    creditRow: 'Deposit from a cancelled booking',
+    cutoffLabel: (m) => (m % 60 === 0 ? `${m / 60} h` : `${m} min`),
+    policyText: (cut, amount) => `Cancel at least ${cut} before your appointment: your ${amount} deposit is not lost, it is credited to your next haircut. Later: the deposit is not refunded.`,
+    cancelInTime: (amount) => `Cancel this booking?\n\nNo refund, but ${amount} will be credited to your next booking (the new deposit still has to be paid).`,
+    cancelLate: (cut, amount) => `Less than ${cut} before the appointment: the ${amount} deposit will not be returned.\n\nCancel anyway?`,
+    cancelledCredit: (amount) => `Booking cancelled. ${amount} kept for your next booking.`,
+    cancelledLost: 'Booking cancelled. The deposit is not refunded.',
+    consentLabel: 'I agree to the <a href="/soglasie?lang=en" target="_blank" rel="noopener">processing of my personal data</a> and have read the <a href="/privacy?lang=en" target="_blank" rel="noopener">privacy policy</a>',
+    consentRequired: 'Please tick the consent box — without it, booking is not possible.',
+    bookNow: 'Book now',
+    myBooking: 'My booking',
+    myBookings: 'My bookings',
+    statusConfirmed: 'Confirmed',
+    statusPending: 'Awaiting deposit',
+    statusPaidReported: 'Transfer reported — awaiting confirmation',
+    payUntil: (time) => `Pay before ${time}`,
+    atSalonShort: (amount) => `At the salon: ${amount}`,
+    cancelShort: 'Cancel',
+    stepService: 'Service',
+    servicesStep: 'Step 1 · Choose a service',
+    chooseServiceFirst: 'Choose a service first, then the date and time.',
+    chooseServiceBtn: 'Choose a service',
+    selected: 'Selected',
+    fromPrice: (price) => `from ${price}`,
+    galleryTitle: 'Our work',
+    aboutTitle: 'Your barber',
+    contactTitle: 'Contacts',
+    addressLabel: 'Address',
+    hoursLabel: 'Opening hours',
+    openMap: 'Open in Yandex Maps',
+    callUs: 'Call',
+    photoAlt: 'LK Studio haircut',
+    legalFooter: '<a href="/privacy?lang=en" target="_blank" rel="noopener">Privacy policy</a> · <a href="/soglasie?lang=en" target="_blank" rel="noopener">Consent to data processing</a>',
+    sbpMissing: 'Ask the salon for the transfer details:',
+  },
 };
 
 /* Accord russe : 1 день, 2-4 дня, 5+ дней */
@@ -351,12 +518,15 @@ function plural(n, one, few, many) {
   return many;
 }
 
+const LK_LANGS = ['ru', 'en', 'fr'];
+const LK_LANG_NAMES = { ru: 'Русский', en: 'English', fr: 'Français' };
+
 let LK_LANG = (() => {
   try {
     const saved = localStorage.getItem('lk_lang');
-    if (saved === 'ru' || saved === 'fr') return saved;
+    if (LK_LANGS.includes(saved)) return saved;
   } catch { /* stockage indisponible */ }
-  return 'ru';
+  return 'ru'; // le salon est en Russie : russe par défaut, EN et FR au choix
 })();
 
 function t(key, ...args) {
@@ -365,7 +535,7 @@ function t(key, ...args) {
 }
 
 function lkLocale() {
-  return LK_LANG === 'fr' ? 'fr-FR' : 'ru-RU';
+  return { ru: 'ru-RU', en: 'en-GB', fr: 'fr-FR' }[LK_LANG] || 'ru-RU';
 }
 
 /* 900 -> "900 ₽" ; 1300 -> "1 300 ₽" */
@@ -386,8 +556,18 @@ function normalizePhone(raw) {
 }
 
 /* Texte d'un service selon la langue : champs principaux en russe, traduction optionnelle dans s.fr */
+/* Traduction anglaise des 3 prestations d'origine, si le salon n'en a pas saisi (« en » dans la prestation). */
+const LK_SERVICE_EN = {
+  'Мужская стрижка': { name: 'Men\u2019s haircut', description: 'Classic, fade or taper' },
+  'Борода': { name: 'Beard', description: 'Shaping, lines and finish' },
+  'Стрижка + борода': { name: 'Haircut + beard', description: 'Haircut and beard in one visit' },
+};
 function serviceText(s, field) {
   if (LK_LANG === 'fr' && s.fr && s.fr[field]) return s.fr[field];
+  if (LK_LANG === 'en') {
+    const en = (s.en && s.en[field]) || (LK_SERVICE_EN[s.name] && LK_SERVICE_EN[s.name][field]);
+    if (en) return en;
+  }
   return s[field] || '';
 }
 
@@ -398,15 +578,19 @@ function applyI18n(root = document) {
   root.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
   root.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
   root.querySelectorAll('[data-i18n-weekday]').forEach((el) => { el.textContent = t('weekdays')[Number(el.dataset.i18nWeekday)]; });
+  // Sélecteur de langue : le bouton montre la langue actuelle, le menu propose les 3
   const btn = document.getElementById('langToggle');
   if (btn) {
-    btn.textContent = LK_LANG === 'ru' ? 'FR' : 'RU';
-    btn.setAttribute('aria-label', LK_LANG === 'ru' ? 'Version française' : 'Русская версия');
+    btn.querySelector('.lang-current').textContent = LK_LANG.toUpperCase();
+    btn.setAttribute('aria-label', 'Язык · Language · Langue : ' + LK_LANG_NAMES[LK_LANG]);
   }
+  document.querySelectorAll('#langMenu [data-lang]').forEach((o) => {
+    o.setAttribute('aria-checked', String(o.dataset.lang === LK_LANG));
+  });
 }
 
 function setLang(lang) {
-  if (lang !== 'ru' && lang !== 'fr') return;
+  if (!LK_LANGS.includes(lang)) return;
   LK_LANG = lang;
   try { localStorage.setItem('lk_lang', lang); } catch { /* ignore */ }
   applyI18n();
@@ -420,5 +604,5 @@ function esc(v) {
   }[c]));
 }
 
-window.LKi18n = { t, money, normalizePhone, serviceText, applyI18n, setLang, esc, getLang: () => LK_LANG, locale: lkLocale };
+window.LKi18n = { t, money, normalizePhone, serviceText, applyI18n, setLang, esc, getLang: () => LK_LANG, locale: lkLocale, langs: LK_LANGS };
 })();
