@@ -114,9 +114,9 @@ const LK_DICT = {
     offersTitle: 'Наши предложения',
     offerFirstTitle: 'Первый визит',
     offerFirstText: (amount) => `−${amount} на первую запись.`,
-    offerLoyaltyTitle: (every, percent) => `Каждая ${every + 1}-я стрижка −${percent} %`,
+    offerLoyaltyTitle: (every, percent) => `Каждая ${every + 1}-я стрижка −${percent}\u00a0%`,
     offerLoyaltyText: (every) => `После ${every} визитов следующая — со скидкой. Считается по номеру телефона.`,
-    offerReferralTitle: (percent) => `Приведи друга — −${percent} % обоим`,
+    offerReferralTitle: (percent) => `Приведи друга — скидка ${percent}\u00a0% обоим`,
     offerReferralText: 'Друг указывает ваш номер при записи. Ваша скидка — на следующий визит, когда друг придёт.',
     offersNote: 'Скидки не суммируются — автоматически применяется самая выгодная.',
     referrer: 'Номер друга, который вас пригласил',
@@ -130,7 +130,7 @@ const LK_DICT = {
     discount_loyalty: 'Скидка за лояльность',
     discount_referral: 'Скидка по приглашению',
     discount_referrer_reward: 'Бонус за приглашённого друга',
-    progressText: (n, every) => `Ваши визиты: ${n} из ${every} до скидки −50 %`,
+    progressText: (n, every, percent = 50) => `Ваши визиты: ${n} из ${every} до скидки −${percent}\u00a0%`,
     referralUnknown: 'Номер друга не найден среди наших клиентов — скидка по приглашению не применена.',
     referralNotNew: 'Скидка по приглашению действует только на первый визит.',
     referralSelf: 'Укажите номер друга, а не свой.',
@@ -278,9 +278,9 @@ const LK_DICT = {
     offersTitle: 'Nos offres',
     offerFirstTitle: 'Première visite',
     offerFirstText: (amount) => `−${amount} sur votre première réservation.`,
-    offerLoyaltyTitle: (every, percent) => `Chaque ${every + 1}e coupe −${percent} %`,
+    offerLoyaltyTitle: (every, percent) => `Chaque ${every + 1}e coupe −${percent}\u00a0%`,
     offerLoyaltyText: (every) => `Après ${every} visites, la suivante est à prix réduit. Comptée par numéro de téléphone.`,
-    offerReferralTitle: (percent) => `Parrainez un ami — −${percent} % chacun`,
+    offerReferralTitle: (percent) => `Parrainez un ami — ${percent}\u00a0% de remise chacun`,
     offerReferralText: 'Votre ami indique votre numéro en réservant. Votre réduction s\'applique à votre prochaine visite, une fois qu\'il est venu.',
     offersNote: 'Réductions non cumulables — la plus avantageuse s\'applique automatiquement.',
     referrer: 'Numéro de l\'ami qui vous a recommandé',
@@ -294,7 +294,7 @@ const LK_DICT = {
     discount_loyalty: 'Réduction fidélité',
     discount_referral: 'Réduction parrainage',
     discount_referrer_reward: 'Bonus parrainage',
-    progressText: (n, every) => `Vos visites : ${n} sur ${every} avant la réduction −50 %`,
+    progressText: (n, every, percent = 50) => `Vos visites : ${n} sur ${every} avant la réduction −${percent}\u00a0%`,
     referralUnknown: 'Numéro de l\'ami introuvable parmi nos clients — réduction parrainage non appliquée.',
     referralNotNew: 'La réduction parrainage ne vaut que pour une première visite.',
     referralSelf: 'Indiquez le numéro de votre ami, pas le vôtre.',
@@ -365,7 +365,7 @@ function lkLocale() {
 /* 900 -> "900 ₽" ; 1300 -> "1 300 ₽" */
 function money(n) {
   const num = Number(n) || 0;
-  return num.toLocaleString(lkLocale(), { maximumFractionDigits: 0 }) + ' ₽';
+  return num.toLocaleString(lkLocale(), { maximumFractionDigits: 0 }) + '\u00a0₽'; // espace insécable : « 1 500 ₽ » jamais coupé
 }
 
 /* Téléphone russe : 8 900 123 45 67 / 9001234567 / +7(900)… -> +79001234567.
