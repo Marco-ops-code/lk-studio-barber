@@ -965,3 +965,12 @@ button.slot { font: inherit; font-weight: 600; color: var(--text); cursor: point
 button.slot:disabled { cursor: not-allowed; }
 button.slot:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 button.slot.mine { cursor: default; }
+
+/* ── UI 16 : tableau de bord admin — acomptes à confirmer en premier ── */
+.to-confirm { border-color: rgba(240,180,41,.55); margin-bottom: 16px; }
+.to-confirm .card-title { display: flex; align-items: center; gap: 8px; }
+.count-pill { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--warning); color: #141414; font-family: var(--font-body); font-size: .8rem; font-weight: 700; }
+.to-confirm-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.to-confirm-item .status-pill { margin-left: 6px; vertical-align: middle; }
+.to-confirm-item a { color: inherit; }
+@media (max-width: 768px) { .to-confirm-item .btn { width: 100%; } }

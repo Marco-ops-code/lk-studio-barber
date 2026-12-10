@@ -215,8 +215,11 @@ function watchCtaVisibility() {
   ['heroBookBtn', 'bookingArea'].forEach((id) => $(id) && io.observe($(id)));
 }
 
+/* Page demandée avant la connexion admin (ex. clic sur « Agenda » verrouillé) : on y va après. */
+let panelAfterLogin = null;
+
 function handleNavClick(btn) {
-  if (btn.classList.contains('locked')) { openLoginModal(); return; }
+  if (btn.classList.contains('locked')) { panelAfterLogin = btn.dataset.panel; openLoginModal(); return; }
   showPanel(btn.dataset.panel);
 }
 
@@ -1253,6 +1256,7 @@ async function renderDashboard() {
       });
     }
 
+    renderToConfirm();
     renderAdvancedStats(advanced);
   } catch {
     $('upcomingList').innerHTML = '<p class="small">Connectez-vous en admin.</p>';
@@ -1345,6 +1349,32 @@ function renderAgenda() {
   });
 }
 
+/* Tableau de bord : réservations en attente d'acompte, les plus proches d'abord, avec le bouton de confirmation. */
+function renderToConfirm() {
+  const card = $('toConfirmCard');
+  if (!card) return;
+  const pending = bookings
+    .filter((b) => b.status === 'pending')
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  card.hidden = !pending.length;
+  $('toConfirmCount').textContent = pending.length;
+  const list = $('toConfirmList');
+  list.innerHTML = '';
+  pending.forEach((b) => {
+    const div = document.createElement('div');
+    div.className = 'upcoming-item to-confirm-item';
+    const signaled = b.clientPaidAt ? '<span class="status-pill pending">Virement signalé</span>' : '';
+    div.innerHTML = `
+      <div>
+        <strong>${formatDateAdmin(b.date)} · ${esc(b.time)}</strong> ${signaled}
+        <div class="small">${esc(b.name || 'Client')} · <a href="tel:${esc(normalizePhone(b.phone) || '')}">${esc(b.phone)}</a>${b.serviceName ? ' · ' + esc(b.serviceName) : ''}</div>
+      </div>
+      <button class="btn btn-primary btn-sm js-confirm" type="button">Acompte reçu</button>`;
+    div.querySelector('.js-confirm').addEventListener('click', () => adminConfirmDeposit(b));
+    list.appendChild(div);
+  });
+}
+
 async function adminConfirmDeposit(b) {
   const amount = money(settings.depositAmount || 0);
   if (!confirmAction(`Acompte de ${amount} bien reçu de ${b.name || 'ce client'} (${b.phone}) ?\nLa réservation du ${b.date} à ${b.time} sera confirmée et le client prévenu.`)) return;
@@ -1352,7 +1382,7 @@ async function adminConfirmDeposit(b) {
     await api('/api/admin/bookings/' + encodeURIComponent(b.id) + '/confirm', { method: 'POST' });
     toast('Réservation confirmée.', 'success');
     await loadAll();
-    renderAgenda();
+    if (activePanel === 'dashboard') renderDashboard(); else renderAgenda();
   } catch (e) {
     toast(e.data?.error || 'Erreur de confirmation.', 'error');
   }
@@ -1699,6 +1729,9 @@ async function handleAdminLogin() {
     updateNavLock();
     updateStatusBadges();
     await loadAll(); // recharge la liste complète (réservée à l'admin)
+    // L'admin arrive sur son tableau de bord (ou la page qu'il avait demandée), pas sur la page client.
+    showPanel(panelAfterLogin || 'dashboard');
+    panelAfterLogin = null;
     toast('Bienvenue dans l\'espace admin.', 'success');
   } catch (e) {
     toast(e.data?.error || 'Mot de passe incorrect.', 'error');
@@ -1893,6 +1926,8 @@ async function init() {
   showPanel('reserve');
 
   await loadAll();
+  // Session admin encore valide au rechargement : tableau de bord directement.
+  if (currentUser.isAdmin && activePanel === 'reserve') showPanel('dashboard');
   await handlePaymentReturn();
   hideLoader();
 
