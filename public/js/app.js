@@ -870,7 +870,7 @@ function renderCalendarNext() {
     const d = new Date(next.iso + 'T12:00:00'); d.setHours(0, 0, 0, 0);
     currentDate = new Date(d.getFullYear(), d.getMonth(), 1);
     selectDate(d);
-    const slot = [...$('slotsContainer').querySelectorAll('.slot')].find((el) => el.textContent === next.time);
+    const slot = $('slotsContainer').querySelector(`.slot[data-time="${next.time}"]`);
     slot?.click();
   };
 }
@@ -905,14 +905,17 @@ function renderSlotsForDate(d) {
   for (let h = open; h < close; h++) {
     for (let m = 0; m < 60; m += step) {
       const time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+      // Aujourd'hui : les heures déjà passées ne sont pas affichées (rien à barrer, liste plus courte)
+      if (isToday && time <= nowHM) continue;
       // Vrai bouton : choix de l'heure possible au clavier et annoncé par les lecteurs d'écran
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'slot';
+      el.dataset.time = time;
       el.textContent = time;
       hasSlots = true;
 
-      if (isSlotBlocked(iso, time) || (isToday && time <= nowHM)) {
+      if (isSlotBlocked(iso, time)) {
         el.classList.add('blocked-slot');
         el.title = t('unavailable');
         el.disabled = true;
@@ -920,10 +923,10 @@ function renderSlotsForDate(d) {
         const b = bookings.find((x) => x.date === iso && x.time === time && x.status !== 'cancelled');
         if (b) {
           if (b.status === 'confirmed') {
-            if (b.userId === currentUser.id) el.classList.add('mine');
+            if (b.userId === currentUser.id) markMine(el, time, t('slotMine'));
             else { el.classList.add('booked'); el.title = t('booked'); el.disabled = true; }
           } else if (b.status === 'pending') {
-            if (b.userId === currentUser.id) el.classList.add('mine', 'pending');
+            if (b.userId === currentUser.id) { markMine(el, time, t('slotMinePending')); el.classList.add('pending'); }
             else { el.classList.add('pending', 'pending-other'); el.title = t('paymentInProgress'); el.disabled = true; }
           }
         } else {
@@ -940,7 +943,19 @@ function renderSlotsForDate(d) {
     }
   }
   container.style.display = hasSlots ? 'grid' : 'none';
-  if (empty) empty.hidden = hasSlots;
+  if (empty) {
+    empty.hidden = hasSlots;
+    // Journée entamée sans heure restante : message clair au lieu de « choisissez une date »
+    if (!hasSlots) empty.textContent = t('noSlotsLeft');
+  }
+}
+
+/* Ma propre réservation dans la grille : verte, avec son statut écrit, non cliquable. */
+function markMine(el, time, label) {
+  el.classList.add('mine');
+  el.disabled = true;
+  el.innerHTML = `${esc(time)}<span class="slot-note">${esc(label)}</span>`;
+  el.setAttribute('aria-label', `${time} — ${label}`);
 }
 
 /* ── Booking & confirmation ── */
@@ -1809,7 +1824,7 @@ function refreshLanguage() {
     renderSlotsForDate(selectedDate);
     if (selectedTime) {
       $('slotsContainer').querySelectorAll('.slot').forEach((el) => {
-        if (el.textContent === selectedTime) el.classList.add('selected');
+        if (el.dataset.time === selectedTime) el.classList.add('selected');
       });
     }
   }

@@ -979,3 +979,18 @@ button.slot.mine { cursor: default; }
 .setup-alert { border-color: rgba(240,180,41,.55); margin-bottom: 16px; }
 .setup-alert-list { margin: 8px 0 14px; padding-left: 20px; }
 .setup-alert-list li { margin: 4px 0; }
+
+/* ── UI 17b : créneaux — ma réservation lisible, heures passées masquées ── */
+button.slot.mine, button.slot.mine.pending {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: var(--slot-mine); border: 1px solid var(--slot-mine-border); color: var(--text);
+  opacity: 1; cursor: default; line-height: 1.15;
+}
+button.slot.mine .slot-note { font-size: .68rem; font-weight: 600; color: var(--slot-mine-border); }
+button.slot.mine.pending { border-color: var(--warning); background: rgba(240,180,41,.08); }
+button.slot.mine.pending .slot-note { color: var(--warning); }
+
+/* ── Espacement régulier entre les blocs de la page client : 20 px partout ── */
+#panel-reserve > .card, #panel-reserve > section, #bookingArea { margin-bottom: 20px; }
+#bookingArea > .card, #bookingArea > div > .card { margin-top: 0; margin-bottom: 0; }
+.calendar-grid { row-gap: 20px; }
