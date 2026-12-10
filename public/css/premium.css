@@ -989,3 +989,8 @@ button.slot.mine, button.slot.mine.pending {
 button.slot.mine .slot-note { font-size: .68rem; font-weight: 600; color: var(--slot-mine-border); }
 button.slot.mine.pending { border-color: var(--warning); background: rgba(240,180,41,.08); }
 button.slot.mine.pending .slot-note { color: var(--warning); }
+
+/* ── Espacement régulier entre les blocs de la page client : 20 px partout ── */
+#panel-reserve > .card, #panel-reserve > section, #bookingArea { margin-bottom: 20px; }
+#bookingArea > .card, #bookingArea > div > .card { margin-top: 0; margin-bottom: 0; }
+.calendar-grid { row-gap: 20px; }
