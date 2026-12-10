@@ -307,10 +307,17 @@
               <div class="stat-label">Confirmées</div>
             </div>
             <div class="stat-card animate-in" style="--delay:0.15s">
-              <svg class="stat-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              <svg class="stat-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 20V4h6a4 4 0 0 1 0 8H6M6 16h9"/></svg>
               <div id="statRevenue" class="stat-value">0 ₽</div>
               <div class="stat-label">Revenus du mois</div>
             </div>
+          </div>
+
+          <!-- Acomptes à confirmer : la tâche n°1 de l'admin, en tête du tableau de bord -->
+          <div class="card to-confirm animate-in" id="toConfirmCard" hidden>
+            <div class="card-title">À confirmer <span class="count-pill" id="toConfirmCount">0</span></div>
+            <p class="small">Vérifiez le virement SBP sur votre compte, puis confirmez.</p>
+            <div id="toConfirmList" class="upcoming-list"></div>
           </div>
 
           <div class="dashboard-grid">
