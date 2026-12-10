@@ -949,3 +949,19 @@ body:not(.is-admin) .topbar-eyebrow { display: none; }
 }
 /* Très petits téléphones (320 px) : le calendrier tient dans l'écran, sans défilement horizontal */
 @media (max-width: 360px) { .calendar { min-width: 0; } }
+
+/* ── UI 15 : étape « Выберите дату » compacte sur téléphone ── */
+.calendar-grid.at-step1 .wizard-nav { display: none; }
+@media (max-width: 768px) {
+  .calendar-grid.at-step1 #bookingPanel { padding: 12px 16px; }
+  .calendar-grid.at-step1 .step-hint {
+    display: flex; align-items: center; gap: 10px; padding: 0; text-align: left; font-size: .92rem;
+  }
+  .calendar-grid.at-step1 .step-hint svg { width: 22px; height: 22px; margin: 0; opacity: .9; flex: none; }
+  .calendar-grid.at-step1 .step-hint p { margin: 0; }
+}
+/* Créneaux = vrais boutons (clavier, lecteur d'écran) */
+button.slot { font: inherit; font-weight: 600; color: var(--text); cursor: pointer; }
+button.slot:disabled { cursor: not-allowed; }
+button.slot:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+button.slot.mine { cursor: default; }

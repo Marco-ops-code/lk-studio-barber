@@ -439,7 +439,8 @@ function setBookingStep(step) {
   $('calendarCard').hidden = step > 2;
   $('bookingArea')?.classList.toggle('single', step > 2); // formulaire seul : centré
   $('wizardBack').hidden = step <= 1;
-  $('wizardNext').hidden = step >= 4;
+  $('wizardNext').hidden = step >= 4 || step === 1; // pas de « Продолжить » grisé tant qu'aucune date n'est choisie
+  $('bookingArea')?.classList.toggle('at-step1', step === 1);
 
   if (step === 2) {
     $('wizardNext').disabled = !selectedTime;
@@ -901,7 +902,9 @@ function renderSlotsForDate(d) {
   for (let h = open; h < close; h++) {
     for (let m = 0; m < 60; m += step) {
       const time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
-      const el = document.createElement('div');
+      // Vrai bouton : choix de l'heure possible au clavier et annoncé par les lecteurs d'écran
+      const el = document.createElement('button');
+      el.type = 'button';
       el.className = 'slot';
       el.textContent = time;
       hasSlots = true;
@@ -909,21 +912,23 @@ function renderSlotsForDate(d) {
       if (isSlotBlocked(iso, time) || (isToday && time <= nowHM)) {
         el.classList.add('blocked-slot');
         el.title = t('unavailable');
+        el.disabled = true;
       } else {
         const b = bookings.find((x) => x.date === iso && x.time === time && x.status !== 'cancelled');
         if (b) {
           if (b.status === 'confirmed') {
             if (b.userId === currentUser.id) el.classList.add('mine');
-            else { el.classList.add('booked'); el.title = t('booked'); }
+            else { el.classList.add('booked'); el.title = t('booked'); el.disabled = true; }
           } else if (b.status === 'pending') {
             if (b.userId === currentUser.id) el.classList.add('mine', 'pending');
-            else { el.classList.add('pending', 'pending-other'); el.title = t('paymentInProgress'); }
+            else { el.classList.add('pending', 'pending-other'); el.title = t('paymentInProgress'); el.disabled = true; }
           }
         } else {
           el.addEventListener('click', () => {
             selectedTime = time;
-            container.querySelectorAll('.slot').forEach((s) => s.classList.remove('selected'));
+            container.querySelectorAll('.slot').forEach((s) => { s.classList.remove('selected'); s.removeAttribute('aria-pressed'); });
             el.classList.add('selected');
+            el.setAttribute('aria-pressed', 'true');
             $('wizardNext').disabled = false;
           });
         }
