@@ -270,6 +270,7 @@ async function loadAll() {
     renderShowcase();
     renderFromPrice();
     renderHero();
+    renderSellerLine();
     updateStatusBadges();
     if (activePanel === 'reserve') renderCalendar();
     checkCancelButton();
@@ -1365,6 +1366,29 @@ function renderAgenda() {
   });
 }
 
+/* ОГРНИП : seulement utile pour un ИП */
+function toggleOgrnip() {
+  const g = $('ogrnipGroup');
+  if (g) g.hidden = $('setOperatorStatus')?.value !== 'ИП';
+}
+
+/* Pied de page : qui rend le service (ЗоЗПП ст. 9) — n'affiche que ce qui est renseigné. */
+function renderSellerLine() {
+  const el = $('sellerLine');
+  if (!el) return;
+  const name = String(settings.operatorName || '').trim();
+  if (!name) { el.hidden = true; return; }
+  const status = settings.operatorStatus === 'ИП' ? 'ИП ' : '';
+  const parts = [
+    `${t('sellerLabel')} ${status}${name}${settings.operatorStatus === 'самозанятый' ? ' (' + t('selfEmployed') + ')' : ''}`,
+    settings.operatorInn ? `${t('innLabel')} ${settings.operatorInn}` : '',
+    settings.operatorStatus === 'ИП' && settings.operatorOgrnip ? `ОГРНИП ${settings.operatorOgrnip}` : '',
+    realSetting(settings.salonAddress),
+  ].filter(Boolean);
+  el.textContent = parts.join(' · ');
+  el.hidden = false;
+}
+
 /* Tableau de bord : ce qui manque pour des pages légales et des contacts complets. */
 function renderSetupAlert() {
   const box = $('setupAlert');
@@ -1375,6 +1399,7 @@ function renderSetupAlert() {
   if (!settings.operatorEmail) missing.push('E-mail de contact');
   if (!settings.operatorName) missing.push('Nom complet de l\'opérateur (en russe)');
   if (!settings.operatorStatus || !settings.operatorInn) missing.push('Statut (ИП / самозанятый) et ИНН');
+  if (settings.operatorStatus === 'ИП' && !settings.operatorOgrnip) missing.push('ОГРНИП (obligatoire pour un ИП)');
   box.hidden = !missing.length;
   $('setupAlertList').innerHTML = missing.map((m) => `<li>${esc(m)}</li>`).join('');
 }
@@ -1562,7 +1587,9 @@ function renderSettings() {
   $('setSocialWhatsapp').value = settings.socials?.whatsapp || '';
   renderGalleryAdmin();
   $('setOperatorName').value = settings.operatorName || '';
-  $('setOperatorStatus').value = settings.operatorStatus || '';
+  $('setOperatorStatus').value = ['самозанятый', 'ИП'].includes(settings.operatorStatus) ? settings.operatorStatus : '';
+  $('setOperatorOgrnip').value = settings.operatorOgrnip || '';
+  toggleOgrnip();
   $('setOperatorInn').value = settings.operatorInn || '';
   $('setPrivacyContact').value = settings.privacyContact || '';
   $('setOperatorEmail').value = settings.operatorEmail || '';
@@ -1709,6 +1736,7 @@ async function saveSettings() {
         },
         operatorName: $('setOperatorName').value.trim(),
         operatorStatus: $('setOperatorStatus').value.trim(),
+        operatorOgrnip: $('setOperatorStatus').value === 'ИП' ? $('setOperatorOgrnip').value.trim() : '',
         operatorInn: $('setOperatorInn').value.trim(),
         privacyContact: $('setPrivacyContact').value.trim(),
         operatorEmail: $('setOperatorEmail').value.trim(),
@@ -1848,6 +1876,7 @@ function refreshLanguage() {
   renderOffers();
   renderPolicy();
   renderShowcase();
+  renderSellerLine();
   renderFromPrice();
   updateSumService();
   renderPricing();
@@ -1986,6 +2015,7 @@ async function init() {
   $('depositPaidBtn')?.addEventListener('click', handleMarkPaid);
   $('depositCloseBtn')?.addEventListener('click', closeDepositModal);
   initLangMenu();
+  $('setOperatorStatus')?.addEventListener('change', toggleOgrnip);
   document.addEventListener('lk:lang', refreshLanguage);
 
   updateNavLock();

@@ -1039,3 +1039,7 @@ html:not([data-theme="light"]) .logo-for-light { display: none !important; }
 .lang-menu button[aria-checked="true"]::after {
   content: ""; width: 14px; height: 8px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(-45deg) translateY(-2px);
 }
+
+/* Pied de page : ligne du prestataire (ЗоЗПП) au-dessus des liens légaux */
+.legal-footer .seller-line { display: block; margin-bottom: 6px; }
+.legal-footer .seller-line[hidden] { display: none; }
