@@ -708,8 +708,23 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     'pendingTimeoutSec', 'depositAmount', 'adminComment', 'salonPhone',
     'salonAddress', 'services', 'notificationsEnabled',
     'sbpPhone', 'sbpBank', 'sbpRecipient', 'depositHoldMin', 'cancelCutoffMin',
-    'operatorName', 'operatorStatus', 'operatorInn', 'privacyContact', 'operatorEmail',
+    'operatorName', 'operatorStatus', 'operatorInn', 'privacyContact', 'operatorEmail', 'operatorOgrnip',
   ];
+  // Vendeur (pied de page, ЗоЗПП ст. 9) : ИНН 12 chiffres pour un particulier, ОГРНИП 15 chiffres
+  if (req.body.operatorInn !== undefined) {
+    const inn = String(req.body.operatorInn || '').replace(/\s/g, '');
+    if (inn && !/^(\d{10}|\d{12})$/.test(inn)) return res.status(400).json({ error: 'ИНН invalide : 12 chiffres pour un particulier (самозанятый ou ИП).' });
+    req.body.operatorInn = inn;
+  }
+  if (req.body.operatorOgrnip !== undefined) {
+    const og = String(req.body.operatorOgrnip || '').replace(/\s/g, '');
+    if (og && !/^\d{15}$/.test(og)) return res.status(400).json({ error: 'ОГРНИП invalide : 15 chiffres.' });
+    req.body.operatorOgrnip = og;
+  }
+  if (req.body.operatorStatus !== undefined) {
+    req.body.operatorStatus = ['', 'самозанятый', 'ИП'].includes(req.body.operatorStatus) ? req.body.operatorStatus : '';
+  }
+  if (req.body.operatorName !== undefined) req.body.operatorName = String(req.body.operatorName || '').trim().slice(0, 120);
   if (req.body.operatorEmail !== undefined) {
     const email = String(req.body.operatorEmail || '').trim();
     if (email && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) {

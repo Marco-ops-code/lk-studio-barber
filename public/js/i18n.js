@@ -171,6 +171,9 @@ const LK_DICT = {
     callUs: 'Позвонить',
     photoAlt: 'Работа LK Studio',
     legalFooter: '<a href="/privacy" target="_blank" rel="noopener">Политика конфиденциальности</a> · <a href="/soglasie" target="_blank" rel="noopener">Согласие на обработку данных</a>',
+    sellerLabel: 'Исполнитель:',
+    selfEmployed: 'самозанятый',
+    innLabel: 'ИНН',
     sbpMissing: 'Реквизиты для перевода уточните по телефону салона:',
   },
   fr: {
@@ -338,6 +341,9 @@ const LK_DICT = {
     callUs: 'Appeler',
     photoAlt: 'Réalisation LK Studio',
     legalFooter: '<a href="/privacy?lang=fr" target="_blank" rel="noopener">Politique de confidentialité</a> · <a href="/soglasie?lang=fr" target="_blank" rel="noopener">Consentement</a>',
+    sellerLabel: 'Prestataire :',
+    selfEmployed: 'auto-entrepreneur',
+    innLabel: 'INN',
     sbpMissing: 'Demandez les coordonnées de virement au salon :',
   },
   en: {
@@ -505,6 +511,9 @@ const LK_DICT = {
     callUs: 'Call',
     photoAlt: 'LK Studio haircut',
     legalFooter: '<a href="/privacy?lang=en" target="_blank" rel="noopener">Privacy policy</a> · <a href="/soglasie?lang=en" target="_blank" rel="noopener">Consent to data processing</a>',
+    sellerLabel: 'Service provider:',
+    selfEmployed: 'self-employed',
+    innLabel: 'INN',
     sbpMissing: 'Ask the salon for the transfer details:',
   },
 };
