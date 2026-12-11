@@ -725,6 +725,7 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   if (req.body.barberName !== undefined) store.settings.barberName = clean(req.body.barberName, 80);
   if (req.body.aboutText !== undefined) store.settings.aboutText = clean(req.body.aboutText, 800);
   if (req.body.aboutTextFr !== undefined) store.settings.aboutTextFr = clean(req.body.aboutTextFr, 800);
+  if (req.body.aboutTextEn !== undefined) store.settings.aboutTextEn = clean(req.body.aboutTextEn, 800);
   if (req.body.mapUrl !== undefined) store.settings.mapUrl = httpsOnly(req.body.mapUrl);
   if (req.body.socials && typeof req.body.socials === 'object') {
     const so = req.body.socials;
@@ -848,14 +849,14 @@ app.delete('/api/admin/gallery/:id', requireAdmin, (req, res) => {
   res.json({ ok: true, gallery: store.settings.gallery });
 });
 
-/* Documents 152-ФЗ (russe ; ?lang=fr pour la traduction) */
+/* Documents 152-ФЗ (russe ; ?lang=en ou ?lang=fr pour les traductions informatives) */
 app.get('/soglasie', (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(legal.consentPage(readStore().settings, req.query.lang === 'fr' ? 'fr' : 'ru'));
+  res.send(legal.consentPage(readStore().settings, ['en', 'fr'].includes(req.query.lang) ? req.query.lang : 'ru'));
 });
 app.get('/privacy', (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(legal.privacyPage(readStore().settings, req.query.lang === 'fr' ? 'fr' : 'ru'));
+  res.send(legal.privacyPage(readStore().settings, ['en', 'fr'].includes(req.query.lang) ? req.query.lang : 'ru'));
 });
 
 /* Admin : retrait du consentement -> données du client effacées (anonymisées) dans toutes ses réservations. */

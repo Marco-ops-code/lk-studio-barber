@@ -88,7 +88,16 @@
           </div>
         </div>
         <div class="topbar-actions">
-          <button id="langToggle" class="btn btn-ghost btn-sm lang-toggle" type="button" aria-label="Version française">FR</button>
+          <div class="lang-switch">
+            <button id="langToggle" class="btn btn-ghost btn-sm lang-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu" aria-label="Язык · Language · Langue">
+              <svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9S14.5 18.3 12 21c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span class="lang-current">RU</span>
+            </button>
+            <div id="langMenu" class="lang-menu" role="menu" hidden>
+              <button type="button" role="menuitemradio" data-lang="ru" aria-checked="true"><span lang="ru">Русский</span></button>
+              <button type="button" role="menuitemradio" data-lang="en" aria-checked="false"><span lang="en">English</span></button>
+              <button type="button" role="menuitemradio" data-lang="fr" aria-checked="false"><span lang="fr">Français</span></button>
+            </div>
+          </div>
           <span id="statusBadge" class="badge live">Онлайн</span>
           <span id="adminBadge" class="badge admin" hidden>Admin</span>
           <button id="adminLoginBtn" class="btn btn-ghost btn-sm" type="button">Вход для персонала</button>
@@ -526,6 +535,10 @@
             <div class="form-group">
               <label for="setAboutTextFr">Présentation (français, facultatif)</label>
               <textarea id="setAboutTextFr" rows="3" maxlength="800"></textarea>
+            </div>
+            <div class="form-group">
+              <label for="setAboutTextEn">Présentation (anglais, facultatif)</label>
+              <textarea id="setAboutTextEn" rows="3" maxlength="800"></textarea>
             </div>
             <div class="settings-grid">
               <div class="form-group"><label for="setSocialTelegram">Telegram (https://t.me/…)</label><input id="setSocialTelegram" type="url" maxlength="300" /></div>

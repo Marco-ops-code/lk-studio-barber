@@ -1019,3 +1019,23 @@ html:not([data-theme="light"]) .logo-for-light { display: none !important; }
 [data-theme="light"] .theme-toggle:hover { background: #f5f1e8; }
 [data-theme="light"] .staff-login { color: #5a5a5a; }
 [data-theme="light"] .staff-login:hover { color: #1a1a1a; border-color: rgba(20, 20, 20, .14); }
+
+/* ── Sélecteur de langue RU / EN / FR ── */
+.lang-switch { position: relative; }
+.lang-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
+.lang-toggle .ico { color: var(--primary-text); }
+.lang-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 400; min-width: 150px; padding: 6px;
+  display: flex; flex-direction: column; gap: 2px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--glass-line, var(--border)); box-shadow: 0 12px 32px rgba(0,0,0,.35);
+}
+.lang-menu[hidden] { display: none; }
+.lang-menu button {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 12px;
+  border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: .92rem; text-align: left; cursor: pointer;
+}
+.lang-menu button:hover, .lang-menu button:focus-visible { background: rgba(212,175,55,.12); outline: none; }
+.lang-menu button[aria-checked="true"] { color: var(--primary-text); font-weight: 700; }
+.lang-menu button[aria-checked="true"]::after {
+  content: ""; width: 14px; height: 8px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(-45deg) translateY(-2px);
+}

@@ -25,6 +25,10 @@
         "fr": {
           "name": "Coupe homme",
           "description": "Classique, fade ou dégradé"
+        },
+        "en": {
+          "name": "Men’s haircut",
+          "description": "Classic, fade or taper"
         }
       },
       {
@@ -36,6 +40,10 @@
         "fr": {
           "name": "Barbe",
           "description": "Taille, contours et finitions"
+        },
+        "en": {
+          "name": "Beard",
+          "description": "Shaping, lines and finish"
         }
       },
       {
@@ -47,6 +55,10 @@
         "fr": {
           "name": "Coupe + barbe",
           "description": "Coupe et barbe en une seule visite"
+        },
+        "en": {
+          "name": "Haircut + beard",
+          "description": "Haircut and beard in one visit"
         }
       }
     ],

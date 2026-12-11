@@ -598,7 +598,7 @@ function renderShowcase() {
   });
 
   // Barbier
-  const about = (lang === 'fr' && settings.aboutTextFr) ? settings.aboutTextFr : settings.aboutText;
+  const about = (lang === 'fr' && settings.aboutTextFr) || (lang === 'en' && settings.aboutTextEn) || settings.aboutText;
   $('aboutSection').hidden = !(about || settings.barberName);
   $('aboutContent').innerHTML = `
     ${settings.barberName ? `<div class="about-name">${icon('scissors')}${esc(settings.barberName)}</div>` : ''}
@@ -1556,6 +1556,7 @@ function renderSettings() {
   $('setMapUrl').value = settings.mapUrl || '';
   $('setAboutText').value = settings.aboutText || '';
   $('setAboutTextFr').value = settings.aboutTextFr || '';
+  $('setAboutTextEn').value = settings.aboutTextEn || '';
   $('setSocialTelegram').value = settings.socials?.telegram || '';
   $('setSocialVk').value = settings.socials?.vk || '';
   $('setSocialWhatsapp').value = settings.socials?.whatsapp || '';
@@ -1700,6 +1701,7 @@ async function saveSettings() {
         mapUrl: $('setMapUrl').value.trim(),
         aboutText: $('setAboutText').value.trim(),
         aboutTextFr: $('setAboutTextFr').value.trim(),
+        aboutTextEn: $('setAboutTextEn').value.trim(),
         socials: {
           telegram: $('setSocialTelegram').value.trim(),
           vk: $('setSocialVk').value.trim(),
@@ -1799,6 +1801,38 @@ function hideLoader() {
     loader.classList.add('hidden');
     setTimeout(() => loader.remove(), 500);
   }
+}
+
+/* Sélecteur de langue RU / EN / FR : menu déroulant accessible (clic, clavier, Échap, clic à côté). */
+function initLangMenu() {
+  const btn = $('langToggle');
+  const menu = $('langMenu');
+  if (!btn || !menu) return;
+  const items = () => [...menu.querySelectorAll('[data-lang]')];
+  const close = (focusBtn) => {
+    menu.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (focusBtn) btn.focus();
+  };
+  const open = () => {
+    menu.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    (items().find((i) => i.dataset.lang === window.LKi18n.getLang()) || items()[0]).focus();
+  };
+  btn.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden ? open() : close(); });
+  items().forEach((item) => item.addEventListener('click', () => {
+    window.LKi18n.setLang(item.dataset.lang);
+    close(true);
+  }));
+  menu.addEventListener('keydown', (e) => {
+    const list = items();
+    const i = list.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); close(true); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); list[(i + 1) % list.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); list[(i - 1 + list.length) % list.length].focus(); }
+    else if (e.key === 'Tab') close(false);
+  });
+  document.addEventListener('click', (e) => { if (!menu.hidden && !e.target.closest('.lang-switch')) close(false); });
 }
 
 /* ── Init ── */
@@ -1951,7 +1985,7 @@ async function init() {
   $('adminPassword')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleAdminLogin(); });
   $('depositPaidBtn')?.addEventListener('click', handleMarkPaid);
   $('depositCloseBtn')?.addEventListener('click', closeDepositModal);
-  $('langToggle')?.addEventListener('click', () => window.LKi18n.setLang(window.LKi18n.getLang() === 'ru' ? 'fr' : 'ru'));
+  initLangMenu();
   document.addEventListener('lk:lang', refreshLanguage);
 
   updateNavLock();
