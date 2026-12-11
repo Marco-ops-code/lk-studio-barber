@@ -457,6 +457,47 @@ function setBookingStep(step) {
   }
 }
 
+/* ── Erreurs de formulaire : sous le champ, bordure rouge, lues par les lecteurs d'écran ── */
+function fieldBox(id) {
+  const input = $(id);
+  return id === 'consentInput' ? input?.closest('.consent-check') : input?.closest('.form-group');
+}
+function showFieldError(id, message, kind = 'error') {
+  const input = $(id);
+  const box = fieldBox(id);
+  if (!input || !box) return;
+  let msg = box.querySelector('.field-error');
+  if (!msg) {
+    msg = document.createElement('p');
+    msg.className = 'field-error';
+    msg.id = id + 'Error';
+    box.appendChild(msg);
+  }
+  msg.textContent = message;
+  msg.classList.toggle('is-info', kind === 'info');
+  msg.setAttribute('role', kind === 'info' ? 'status' : 'alert');
+  box.classList.toggle('is-error', kind !== 'info');
+  if (kind !== 'info') input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-describedby', msg.id);
+}
+function clearFieldError(id) {
+  const input = $(id);
+  const box = fieldBox(id);
+  if (!input || !box) return;
+  box.querySelector('.field-error')?.remove();
+  box.classList.remove('is-error');
+  input.removeAttribute('aria-invalid');
+  input.removeAttribute('aria-describedby');
+}
+function clearFieldErrors() {
+  ['phoneInput', 'emailInput', 'referrerInput', 'consentInput'].forEach(clearFieldError);
+}
+function focusField(id) {
+  const box = fieldBox(id);
+  box?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => $(id)?.focus({ preventScroll: true }), 250);
+}
+
 async function wizardNext() {
   if (bookingStep === 2) {
     if (!selectedTime) return toast(t('pickSlotToast'), 'error');
@@ -468,13 +509,20 @@ async function wizardNext() {
       return;
     }
     const raw = $('phoneInput').value.trim();
-    if (!raw) return toast(t('phoneToast'), 'error');
-    if (!normalizePhone(raw)) return toast(t('phoneInvalid'), 'error');
     const refRaw = $('referrerInput')?.value.trim() || '';
-    if (refRaw && !normalizePhone(refRaw)) return toast(t('referrerInvalid'), 'error');
-    if (!$('consentInput')?.checked) {
-      $('consentInput')?.closest('.consent-check')?.classList.add('is-error');
-      return toast(t('consentRequired'), 'error');
+    const emailRaw = $('emailInput')?.value.trim() || '';
+    // Toutes les erreurs d'un coup, chacune sous son champ ; le curseur va sur la première.
+    clearFieldErrors();
+    const errors = [];
+    if (!raw) errors.push(['phoneInput', 'phoneToast']);
+    else if (!normalizePhone(raw)) errors.push(['phoneInput', 'phoneInvalid']);
+    if (emailRaw && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailRaw)) errors.push(['emailInput', 'emailInvalid']);
+    if (refRaw && !normalizePhone(refRaw)) errors.push(['referrerInput', 'referrerInvalid']);
+    if (!$('consentInput')?.checked) errors.push(['consentInput', 'consentRequired']);
+    if (errors.length) {
+      errors.forEach(([id, key]) => showFieldError(id, t(key)));
+      focusField(errors[0][0]);
+      return;
     }
 
     $('wizardNext').disabled = true;
@@ -494,8 +542,9 @@ async function wizardNext() {
       $('wizardNext').disabled = false;
     }
     if (lastPreview?.referral && lastPreview.referral !== 'applied') {
+      // Information (pas bloquante) : affichée sous le champ du parrain, visible au retour sur l'étape
       const msg = { unknown: 'referralUnknown', not_new: 'referralNotNew', self: 'referralSelf' }[lastPreview.referral];
-      if (msg) toast(t(msg), 'info');
+      if (msg) { showFieldError('referrerInput', t(msg), 'info'); toast(t(msg), 'info'); }
     }
 
     updateSumService();
@@ -965,8 +1014,14 @@ async function handlePay() {
   const phone = normalizePhone($('phoneInput').value);
   const name = $('nameInput').value.trim();
   const email = $('emailInput')?.value.trim() || '';
-  if (!phone) return toast(t('phoneInvalid'), 'error');
-  if (!$('consentInput')?.checked) return toast(t('consentRequired'), 'error');
+  if (!phone || !$('consentInput')?.checked) {
+    // Garde-fou (déjà vérifié à l'étape « Данные ») : on y retourne, erreur sous le champ
+    setBookingStep(3);
+    if (!phone) showFieldError('phoneInput', t('phoneInvalid'));
+    if (!$('consentInput')?.checked) showFieldError('consentInput', t('consentRequired'));
+    focusField(!phone ? 'phoneInput' : 'consentInput');
+    return;
+  }
 
   $('payBtn').disabled = true;
 
@@ -2015,6 +2070,9 @@ async function init() {
   $('depositPaidBtn')?.addEventListener('click', handleMarkPaid);
   $('depositCloseBtn')?.addEventListener('click', closeDepositModal);
   initLangMenu();
+  // Une erreur disparaît dès que le client corrige le champ
+  ['phoneInput', 'emailInput', 'referrerInput'].forEach((id) => $(id)?.addEventListener('input', () => clearFieldError(id)));
+  $('consentInput')?.addEventListener('change', () => clearFieldError('consentInput'));
   $('setOperatorStatus')?.addEventListener('change', toggleOgrnip);
   document.addEventListener('lk:lang', refreshLanguage);
 
