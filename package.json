@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "telegram": "node scripts/telegram-setup.js"
+    "telegram": "node scripts/telegram-setup.js",
+    "email": "node scripts/email-test.js"
   },
   "engines": {
     "node": ">=18"
