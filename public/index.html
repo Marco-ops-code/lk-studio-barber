@@ -232,7 +232,7 @@
                   </div>
                   <div class="form-group" id="referrerGroup">
                     <label for="referrerInput"><span data-i18n="referrer">Номер друга, который вас пригласил</span> <span class="optional" data-i18n="optional">(необязательно)</span></label>
-                    <input id="referrerInput" type="tel" placeholder="+7 900 000-00-00" data-i18n-placeholder="referrerPh" inputmode="tel" maxlength="30" />
+                    <input id="referrerInput" type="tel" autocomplete="off" placeholder="+7 900 000-00-00" data-i18n-placeholder="referrerPh" inputmode="tel" maxlength="30" />
                   </div>
                   <!-- Consentement 152-ФЗ : case non cochée par défaut, document séparé -->
                   <label class="consent-check" for="consentInput">
@@ -556,11 +556,19 @@
               </div>
               <div class="form-group">
                 <label for="setOperatorStatus">Statut</label>
-                <input id="setOperatorStatus" type="text" placeholder="самозанятый / ИП" maxlength="60" />
+                <select id="setOperatorStatus">
+                  <option value="">— à choisir —</option>
+                  <option value="самозанятый">Самозанятый (НПД)</option>
+                  <option value="ИП">ИП (индивидуальный предприниматель)</option>
+                </select>
               </div>
               <div class="form-group">
                 <label for="setOperatorInn">INN (ИНН)</label>
-                <input id="setOperatorInn" type="text" inputmode="numeric" maxlength="12" />
+                <input id="setOperatorInn" type="text" inputmode="numeric" maxlength="12" placeholder="12 chiffres" />
+              </div>
+              <div class="form-group" id="ogrnipGroup">
+                <label for="setOperatorOgrnip">ОГРНИП <span class="optional">(seulement pour un ИП)</span></label>
+                <input id="setOperatorOgrnip" type="text" inputmode="numeric" maxlength="15" placeholder="15 chiffres" />
               </div>
               <div class="form-group">
                 <label for="setOperatorEmail">E-mail de contact</label>
@@ -612,6 +620,7 @@
         </section>
         <!-- Liens légaux (152-ФЗ) -->
         <p class="legal-footer small">
+          <span class="seller-line" id="sellerLine" hidden></span>
           <span data-i18n-html="legalFooter"><a href="/privacy" target="_blank" rel="noopener">Политика конфиденциальности</a> · <a href="/soglasie" target="_blank" rel="noopener">Согласие на обработку данных</a></span>
           <span class="staff-sep">·</span> <button type="button" class="link-btn" id="footerStaffLogin" data-i18n="adminLogin">Вход для персонала</button>
         </p>

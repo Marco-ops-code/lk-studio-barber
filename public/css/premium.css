@@ -1039,3 +1039,21 @@ html:not([data-theme="light"]) .logo-for-light { display: none !important; }
 .lang-menu button[aria-checked="true"]::after {
   content: ""; width: 14px; height: 8px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(-45deg) translateY(-2px);
 }
+
+/* Pied de page : ligne du prestataire (ЗоЗПП) au-dessus des liens légaux */
+.legal-footer .seller-line { display: block; margin-bottom: 6px; }
+.legal-footer .seller-line[hidden] { display: none; }
+
+/* ── Point 19 : erreurs du formulaire sous le champ concerné ── */
+.form-group.is-error input { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(231, 76, 60, .15); }
+.field-error {
+  display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0;
+  font-size: .85rem; line-height: 1.35; color: var(--danger); font-weight: 600;
+}
+.field-error::before { content: "!"; flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-top: 1px;
+  border-radius: 50%; background: var(--danger); color: #fff; font-size: .7rem; font-weight: 800; }
+.field-error.is-info { color: var(--warning); font-weight: 500; }
+.field-error.is-info::before { content: "i"; background: var(--warning); color: #141414; }
+.consent-check .field-error { flex-basis: 100%; margin-top: 8px; }
+.consent-check:has(.field-error) { flex-wrap: wrap; }
+.consent-check > span:not(.field-error) { flex: 1 1 0; min-width: 0; } /* case et texte restent côte à côte */
