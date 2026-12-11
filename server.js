@@ -11,6 +11,7 @@ const schedule = require('./lib/schedule');
 const { salonDateISO, salonTimeHM, minutesUntil, normalizePhone } = require('./lib/locale');
 const offersLib = require('./lib/offers');
 const telegram = require('./lib/telegram');
+const alerts = require('./lib/alerts');
 const legal = require('./lib/legal');
 const { seedDataFile, dataFile } = require('./lib/paths');
 
@@ -107,7 +108,7 @@ function purgeExpiredPending(store) {
     return keep;
   });
   if (store.bookings.length !== before) writeStore(store);
-  expired.forEach((b) => telegram.notifyExpired(b)); // alerte « créneau libéré »
+  expired.forEach((b) => alerts.expired(b, store.settings)); // alerte « créneau libéré »
   return store;
 }
 
@@ -529,7 +530,7 @@ app.post('/api/create-booking-intent', async (req, res) => {
     if (store.settings.notificationsEnabled !== false) {
       notifications.notifyBooking('awaiting', booking, store.settings);
     }
-    telegram.notifyNewBooking(booking, store.settings);
+    alerts.newBooking(booking, store.settings);
     return res.json({
       bookingId,
       depositAmount,
@@ -571,7 +572,7 @@ app.post('/api/booking/mark-paid', (req, res) => {
       body: `${booking.name || 'Client'} (${booking.phone}) dit avoir envoyé l'acompte pour le ${booking.date} à ${booking.time}. À vérifier puis confirmer dans l'agenda.`,
       status: 'info',
     });
-    telegram.notifyClientPaid(booking, store.settings);
+    alerts.clientPaid(booking, store.settings);
   }
   res.json({ ok: true, status: booking.status, clientPaidAt: booking.clientPaidAt });
 });
@@ -653,7 +654,7 @@ app.post('/api/cancel-booking', async (req, res) => {
   if (store.settings.notificationsEnabled !== false) {
     notifications.notifyBooking('cancellation', booking, store.settings);
   }
-  telegram.notifyCancelled(booking);
+  alerts.cancelled(booking, store.settings);
 
   res.json({
     ok: true,
@@ -890,6 +891,7 @@ app.listen(PORT, () => {
   console.log(`LK Studio Barber — http://localhost:${PORT}`);
   console.log(`  Stripe: ${payments.isStripeEnabled() ? 'activé' : 'simulation'}`);
   console.log(`  Notifications: ${process.env.SMTP_HOST ? 'SMTP' : 'simulation (journal local)'}`);
+  console.log(`  Alertes e-mail : ${alerts.describe(readStore().settings)}`);
   if (!ADMIN_ENABLED) {
     console.warn('  ⚠ Espace admin désactivé : définissez un ADMIN_PASSWORD solide (8+ caractères) dans .env');
   }
