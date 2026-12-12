@@ -1057,3 +1057,14 @@ html:not([data-theme="light"]) .logo-for-light { display: none !important; }
 .consent-check .field-error { flex-basis: 100%; margin-top: 8px; }
 .consent-check:has(.field-error) { flex-wrap: wrap; }
 .consent-check > span:not(.field-error) { flex: 1 1 0; min-width: 0; } /* case et texte restent côte à côte */
+
+/* ── Point 20 : bandeau de coupure ── */
+.connection-banner[data-kind="offline"] { border-color: rgba(240,180,41,.55); }
+#retryConnection.is-loading { opacity: .7; cursor: progress; }
+#retryConnection.is-loading::before {
+  content: ""; width: 14px; height: 14px; margin-right: 8px; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent; animation: lkspin .8s linear infinite;
+}
+@keyframes lkspin { to { transform: rotate(360deg); } }
+/* Point 23 : le badge « Онлайн » (état technique) est réservé à l'admin */
+body:not(.is-admin) #statusBadge { display: none; }

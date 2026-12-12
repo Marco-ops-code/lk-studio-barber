@@ -224,25 +224,38 @@ function handleNavClick(btn) {
 }
 
 /* ── Data ── */
-function showConnectionError(msg) {
-  toast(msg, 'error');
+/* Bandeau de coupure : un seul message (plus de bulle en double), adapté à la cause,
+   avec nouvel essai automatique et rechargement dès que la connexion revient. */
+let reconnectTimer = null;
+function isLocalDev() {
+  return window.location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
+}
+function showConnectionError(msg, kind = 'server') {
   const banner = $('connectionBanner');
-  if (banner) {
-    banner.hidden = false;
-    banner.querySelector('.banner-text').textContent = msg;
-    const hint = banner.querySelector('.banner-hint');
-    if (hint) {
-      const via = window.location.protocol === 'file:'
-        ? 'Fichier HTML ouvert directement.'
-        : `Page ouverte sur le port ${window.location.port || '?'}.`;
-      hint.textContent = `${via} Utilisez ${APP_URL} après npm start.`;
-    }
+  if (!banner) { toast(msg, 'error'); return; }
+  banner.hidden = false;
+  banner.dataset.kind = kind;
+  banner.querySelector('.banner-text').textContent = msg;
+  const hint = banner.querySelector('.banner-hint');
+  if (hint) {
+    // Aide technique seulement sur l'ordinateur du salon (site lancé en local), jamais pour un client
+    hint.textContent = isLocalDev() && kind === 'server'
+      ? (window.location.protocol === 'file:' ? 'Fichier HTML ouvert directement. ' : '')
+        + `Serveur arrêté ? Lancez npm start, puis ouvrez ${APP_URL}.`
+      : t('autoRetry');
   }
+  // Nouvel essai automatique toutes les 20 s tant que la page est ouverte
+  clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(() => loadAll(), 20000);
 }
 
 function hideConnectionBanner() {
   const banner = $('connectionBanner');
-  if (banner) banner.hidden = true;
+  clearTimeout(reconnectTimer);
+  if (banner && !banner.hidden) {
+    banner.hidden = true;
+    toast(t('backOnline'), 'success'); // la connexion vient de revenir
+  }
 }
 
 async function loadAll() {
@@ -275,11 +288,9 @@ async function loadAll() {
     if (activePanel === 'reserve') renderCalendar();
     checkCancelButton();
   } catch (err) {
-    const local = window.location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
-    const msg = err?.network && local
-      ? 'Serveur arrêté — lancez npm start, puis ouvrez http://localhost:3000'
-      : t('serverDown');
-    showConnectionError(msg);
+    // Téléphone sans internet (cas le plus fréquent) ≠ serveur du salon indisponible
+    if (navigator.onLine === false) showConnectionError(t('noInternet'), 'offline');
+    else showConnectionError(t('serverDown'), 'server');
   }
 }
 
@@ -2065,7 +2076,17 @@ async function init() {
   $('setupAlertBtn')?.addEventListener('click', () => { showPanel('settings'); setTimeout(() => $('setOperatorName')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); });
   $('testNotification')?.addEventListener('click', testNotification);
   $('refreshNotifications')?.addEventListener('click', renderNotificationsLog);
-  $('retryConnection')?.addEventListener('click', () => loadAll());
+  $('retryConnection')?.addEventListener('click', async () => {
+    const b = $('retryConnection');
+    b.disabled = true;
+    b.classList.add('is-loading');
+    await loadAll();
+    b.disabled = false;
+    b.classList.remove('is-loading');
+  });
+  // Connexion perdue / retrouvée sur le téléphone
+  window.addEventListener('offline', () => showConnectionError(t('noInternet'), 'offline'));
+  window.addEventListener('online', () => loadAll());
   $('adminPassword')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleAdminLogin(); });
   $('depositPaidBtn')?.addEventListener('click', handleMarkPaid);
   $('depositCloseBtn')?.addEventListener('click', closeDepositModal);
