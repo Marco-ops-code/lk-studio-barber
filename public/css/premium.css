@@ -1125,3 +1125,19 @@ body.is-admin .label-client { display: none; }
   .agenda-filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .agenda-filter { justify-content: center; padding: 0 6px; font-size: .84rem; min-height: 44px; gap: 4px; white-space: nowrap; }
 }
+
+/* ── Fermetures exceptionnelles ── */
+.closure-notice { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 0; padding: 12px 14px; border-radius: 14px;
+  background: color-mix(in srgb, #e0a243 16%, transparent); border: 1px solid color-mix(in srgb, #e0a243 45%, transparent);
+  color: var(--text); font-weight: 600; line-height: 1.45; }
+.closure-notice svg { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 2px; color: #e0a243; }
+.closure-notice[hidden] { display: none; }
+.closures-card #closeTodayBtn { width: 100%; }
+.closures-card #addClosureBtn { width: 100%; margin-top: 4px; }
+.closure-affected { margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+  background: color-mix(in srgb, #d9534f 12%, transparent); border: 1px solid color-mix(in srgb, #d9534f 40%, transparent); }
+.closure-affected ul { margin: 8px 0 0; padding-left: 18px; }
+.closure-affected li { margin: 4px 0; }
+.closure-affected a { color: var(--primary-text); font-weight: 600; white-space: nowrap; }
+.closure-affected[hidden] { display: none; }
+.calendar td.day-closure .cal-num { text-decoration: line-through; opacity: .5; }

@@ -145,6 +145,7 @@
               <p class="hero-kicker" data-i18n="eyebrow">Точность · Стиль · Уверенность</p>
               <h2 class="hero-title" id="heroTitle" data-i18n="heroTitle">Мужские стрижки и борода в Волгограде</h2>
               <p id="heroSub" class="hero-sub"></p>
+              <p class="closure-notice" id="closureNotice" role="status" hidden></p>
               <ul class="hero-facts" id="heroFacts">
                 <li id="heroNextSlot" hidden></li>
                 <li id="scheduleHint"></li>
@@ -435,11 +436,55 @@
               </div>
               <div class="form-group">
                 <label for="setOpen">Ouverture</label>
-                <input id="setOpen" type="number" min="6" max="12" />
+                <select id="setOpen">
+                  <option value="06:00">06:00</option>
+                  <option value="06:30">06:30</option>
+                  <option value="07:00">07:00</option>
+                  <option value="07:30">07:30</option>
+                  <option value="08:00">08:00</option>
+                  <option value="08:30">08:30</option>
+                  <option value="09:00">09:00</option>
+                  <option value="09:30">09:30</option>
+                  <option value="10:00">10:00</option>
+                  <option value="10:30">10:30</option>
+                  <option value="11:00">11:00</option>
+                  <option value="11:30">11:30</option>
+                  <option value="12:00">12:00</option>
+                  <option value="12:30">12:30</option>
+                  <option value="13:00">13:00</option>
+                  <option value="13:30">13:30</option>
+                  <option value="14:00">14:00</option>
+                  <option value="14:30">14:30</option>
+                </select>
               </div>
               <div class="form-group">
-                <label for="setClose">Fermeture</label>
-                <input id="setClose" type="number" min="14" max="23" />
+                <label for="setClose">Fermeture <span class="optional">(fin du dernier RDV)</span></label>
+                <select id="setClose">
+                  <option value="12:00">12:00</option>
+                  <option value="12:30">12:30</option>
+                  <option value="13:00">13:00</option>
+                  <option value="13:30">13:30</option>
+                  <option value="14:00">14:00</option>
+                  <option value="14:30">14:30</option>
+                  <option value="15:00">15:00</option>
+                  <option value="15:30">15:30</option>
+                  <option value="16:00">16:00</option>
+                  <option value="16:30">16:30</option>
+                  <option value="17:00">17:00</option>
+                  <option value="17:30">17:30</option>
+                  <option value="18:00">18:00</option>
+                  <option value="18:30">18:30</option>
+                  <option value="19:00">19:00</option>
+                  <option value="19:30">19:30</option>
+                  <option value="20:00">20:00</option>
+                  <option value="20:30">20:30</option>
+                  <option value="21:00">21:00</option>
+                  <option value="21:30">21:30</option>
+                  <option value="22:00">22:00</option>
+                  <option value="22:30">22:30</option>
+                  <option value="23:00">23:00</option>
+                  <option value="23:30">23:30</option>
+                </select>
               </div>
               <div class="form-group">
                 <label for="setSlot">Créneaux (min)</label>
@@ -592,6 +637,38 @@
               </div>
             </div>
           </div>
+          <div class="card closures-card animate-in" id="closuresCard" style="--delay:0.08s">
+            <div class="card-title">Fermetures exceptionnelles</div>
+            <p class="small" style="margin-bottom:14px">Maladie, travaux, congés… Les clients ne peuvent plus réserver ces jours-là. Le motif reste privé : ils voient seulement « Салон закрыт » et votre message.</p>
+            <button id="closeTodayBtn" class="btn btn-secondary" type="button">Fermer aujourd'hui</button>
+            <div class="settings-grid" style="margin-top:14px">
+              <div class="form-group">
+                <label for="closureFrom">Du</label>
+                <input id="closureFrom" type="date" />
+              </div>
+              <div class="form-group">
+                <label for="closureTo">Au <span class="optional">(inclus)</span></label>
+                <input id="closureTo" type="date" />
+              </div>
+              <div class="form-group">
+                <label for="closureReason">Motif <span class="optional">(privé)</span></label>
+                <select id="closureReason">
+                  <option value="maladie">Maladie</option>
+                  <option value="travaux">Travaux / rénovation</option>
+                  <option value="conges">Congés</option>
+                  <option value="autre">Autre</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="closureMessage">Message aux clients <span class="optional">(facultatif, en russe)</span></label>
+                <input id="closureMessage" type="text" maxlength="200" placeholder="Например: откроемся после ремонта" />
+              </div>
+            </div>
+            <button id="addClosureBtn" class="btn btn-primary" type="button">Fermer le salon sur cette période</button>
+            <div id="closureAffected" class="closure-affected" hidden></div>
+            <div id="closuresList" class="blocked-list" style="margin-top:16px"></div>
+          </div>
+
           <div class="card animate-in" style="--delay:0.1s">
             <div class="card-title">Bloquer des créneaux</div>
             <p class="small" style="margin-bottom:14px">Fermez une journée entière ou un créneau précis (congés, pause…).</p>

@@ -354,8 +354,28 @@ function startOfDayISO(d) {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 }
 
+/* ── Horaires à la demi-heure (« 09:30 »–« 21:30 ») ── */
+const hmToMin = (hm) => { const m = /^(\d{2}):(\d{2})$/.exec(hm || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const minToHm = (min) => String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+function openMin() { return hmToMin(settings.openingTime) ?? (Number(settings.openingHour ?? 9) * 60); }
+function closeMin() { return hmToMin(settings.closingTime) ?? (Number(settings.closingHour ?? 19) * 60); }
+/* Heures de début possibles d'une journée : de l'ouverture jusqu'avant la fermeture, au pas des créneaux */
+function slotTimes() {
+  const step = Math.max(10, Number(settings.slotIntervalMin) || 30);
+  const out = [];
+  for (let t = openMin(); t < closeMin(); t += step) out.push(minToHm(t));
+  return out;
+}
+function hoursLabel() { return `${minToHm(openMin())}–${minToHm(closeMin())}`; }
+
+/* Fermeture exceptionnelle (maladie, travaux, congés…) couvrant ce jour ? */
+function closureOn(isoDate) {
+  return (settings.closures || []).find((c) => c.from <= isoDate && isoDate <= c.to) || null;
+}
+
 function isOpenDay(isoDate) {
   if (isDayBlocked(isoDate)) return false;
+  if (closureOn(isoDate)) return false;
   const work = settings.workDays ?? 2;
   const off = settings.offDays ?? 2;
   const cycle = work + off;
@@ -377,8 +397,7 @@ function updateScheduleHints() {
   const hint = $('scheduleHint');
   const calHint = $('calendarScheduleHint');
   if (hint) {
-    const hm = (h) => String(h).padStart(2, '0') + ':00';
-    const hours = `${hm(settings.openingHour ?? 9)}–${hm(settings.closingHour ?? 19)}`;
+    const hours = hoursLabel();
     const today = startOfDayISO(new Date());
     hint.innerHTML = icon('clock') + `<span>${esc(isOpenDay(today) ? t('heroOpenToday', hours) : t('heroClosedToday', hours))}</span>`;
   }
@@ -674,7 +693,7 @@ function renderShowcase() {
   if (phone) {
     rows.push(`<div class="contact-row"><span>${icon('phone')}${t('phone')}</span><strong>${tel ? `<a href="tel:${tel}">${esc(phone)}</a>` : esc(phone)}</strong></div>`);
   }
-  const hours = `${String(settings.openingHour ?? 9).padStart(2, '0')}:00–${String(settings.closingHour ?? 19).padStart(2, '0')}:00`;
+  const hours = hoursLabel();
   rows.push(`<div class="contact-row"><span>${icon('clock')}${t('hoursLabel')}</span><strong>${hours} · ${esc(t('scheduleLabel', settings.workDays ?? 2, settings.offDays ?? 2))}</strong></div>`);
 
   const buttons = [];
@@ -888,6 +907,7 @@ function renderCalendar() {
         if (mine) td.classList.add('has-booking');
         let state;
         if (d < today) state = 'past';
+        else if (closureOn(iso)) state = 'closure';
         else if (!isOpenDay(iso)) state = 'closed';
         else if (!firstFreeTimeOn(iso, taken)) state = 'full';
         else state = 'open';
@@ -907,8 +927,10 @@ function renderCalendar() {
           td.classList.add('disabled', 'day-' + state);
           if (isDayBlocked(iso)) td.classList.add('blocked');
           td.innerHTML = `<span class="cal-num">${date}</span>`;
-          if (state !== 'past') td.title = state === 'full' ? t('calFull') : t('calClosed');
-          td.setAttribute('aria-label', `${fullLabel} — ${state === 'full' ? t('calFull') : state === 'closed' ? t('calClosed') : t('calPast')}`);
+          const why = { full: t('calFull'), closed: t('calClosed'), closure: t('calClosure'), past: t('calPast') }[state];
+          if (state !== 'past') td.title = why;
+          td.setAttribute('aria-label', `${fullLabel} — ${why}`);
+          if (state === 'closure') td.classList.add('day-closed');
         }
         date++;
       }
@@ -955,17 +977,12 @@ function renderSlotsForDate(d) {
   const empty = $('slotsEmpty');
   container.innerHTML = '';
   const iso = startOfDayISO(d);
-  const open = settings.openingHour ?? 9;
-  const close = settings.closingHour ?? 19;
-  const step = settings.slotIntervalMin ?? 30;
   const now = new Date();
   const isToday = iso === startOfDayISO(now);
   const nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   let hasSlots = false;
 
-  for (let h = open; h < close; h++) {
-    for (let m = 0; m < 60; m += step) {
-      const time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  for (const time of slotTimes()) {
       // Aujourd'hui : les heures déjà passées ne sont pas affichées (rien à barrer, liste plus courte)
       if (isToday && time <= nowHM) continue;
       // Vrai bouton : choix de l'heure possible au clavier et annoncé par les lecteurs d'écran
@@ -1001,7 +1018,6 @@ function renderSlotsForDate(d) {
         }
       }
       container.appendChild(el);
-    }
   }
   container.style.display = hasSlots ? 'grid' : 'none';
   if (empty) {
@@ -1096,7 +1112,8 @@ async function handlePay() {
 
     await loadAll();
   } catch (e) {
-    const msg = e?.status === 409 ? t('slotTaken')
+    const msg = e?.data?.code === 'closed' ? t('salonClosedDay')
+      : e?.status === 409 ? t('slotTaken')
       : e?.data?.error === 'Date passée' ? t('pastDate')
         : e?.status === 400 ? t('invalidForm')
           : e?.network ? t('serverDown') : t('bookingError');
@@ -1661,8 +1678,9 @@ async function exportAgenda() {
 function renderSettings() {
   if (!currentUser.isAdmin) return;
   $('setWorkCycle').value = `${settings.workDays ?? 2}-${settings.offDays ?? 2}`;
-  $('setOpen').value = settings.openingHour ?? 9;
-  $('setClose').value = settings.closingHour ?? 19;
+  $('setOpen').value = minToHm(openMin());
+  $('setClose').value = minToHm(closeMin());
+  loadClosures();
   $('setSlot').value = settings.slotIntervalMin ?? 30;
   $('setDeposit').value = settings.depositAmount ?? 0;
   $('adminComment').value = settings.adminComment || '';
@@ -1743,6 +1761,72 @@ async function testNotification() {
   }
 }
 
+/* ── Fermetures exceptionnelles (admin) ── */
+const CLOSURE_LABELS = { maladie: 'Maladie', travaux: 'Travaux / rénovation', conges: 'Congés', autre: 'Autre' };
+let adminClosures = [];
+async function loadClosures() {
+  if (!currentUser.isAdmin) return;
+  try { adminClosures = await api('/api/admin/closures'); } catch { adminClosures = []; }
+  renderClosuresList();
+}
+function renderClosuresList() {
+  const list = $('closuresList');
+  if (!list) return;
+  if (!adminClosures.length) { list.innerHTML = '<p class="small">Aucune fermeture prévue : le salon suit ses horaires habituels.</p>'; return; }
+  const fmt = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' });
+  list.innerHTML = '';
+  adminClosures.forEach((c) => {
+    const div = document.createElement('div');
+    div.className = 'blocked-item';
+    const today = startOfDayISO(new Date());
+    const now = c.from <= today ? '<span class="status-pill pending">En cours</span> ' : '';
+    div.innerHTML = `
+      <div class="blocked-item-info">
+        <strong>${now}${c.from === c.to ? esc(fmt(c.from)) : `Du ${esc(fmt(c.from))} au ${esc(fmt(c.to))}`}</strong>
+        <div class="small">${esc(CLOSURE_LABELS[c.reason] || 'Autre')}${c.message ? ' · « ' + esc(c.message) + ' »' : ''}</div>
+      </div>
+      <button class="btn btn-secondary btn-sm" type="button">Rouvrir</button>`;
+    div.querySelector('button').addEventListener('click', () => removeClosure(c.id));
+    list.appendChild(div);
+  });
+}
+async function addClosure(from, to, reason, message) {
+  if (!from) { toast('Choisissez la date de début.', 'error'); return; }
+  try {
+    const res = await api('/api/admin/closures', { method: 'POST', body: JSON.stringify({ from, to: to || from, reason, message }) });
+    toast('Salon fermé sur cette période.', 'success');
+    ['closureFrom', 'closureTo', 'closureMessage'].forEach((id) => { $(id).value = ''; });
+    showClosureAffected(res.affected || []);
+    await loadAll();
+    await loadClosures();
+  } catch (e) {
+    toast(e.data?.error || 'Erreur.', 'error');
+  }
+}
+/* Rendez-vous déjà pris pendant la fermeture : liste à prévenir (rien n'est annulé automatiquement). */
+function showClosureAffected(list) {
+  const box = $('closureAffected');
+  if (!box) return;
+  if (!list.length) { box.hidden = true; return; }
+  const fmt = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  box.innerHTML = `<strong>${list.length} rendez-vous ${list.length > 1 ? 'sont prévus' : 'est prévu'} pendant cette fermeture.</strong>
+    <p class="small">Prévenez ${list.length > 1 ? 'ces clients' : 'ce client'}, puis annulez depuis l'Agenda (l'acompte est alors gardé en avoir).</p>
+    <ul>${list.map((b) => `<li>${esc(fmt(b.date))} · ${esc(b.time)} — ${esc(b.name || 'Client')} <a href="tel:${esc(normalizePhone(b.phone) || '')}">${esc(b.phone)}</a></li>`).join('')}</ul>`;
+  box.hidden = false;
+}
+async function removeClosure(id) {
+  if (!confirm('Rouvrir le salon sur cette période ? Les clients pourront de nouveau réserver.')) return;
+  try {
+    await api('/api/admin/closures/' + id, { method: 'DELETE' });
+    toast('Salon rouvert.', 'success');
+    $('closureAffected').hidden = true;
+    await loadAll();
+    await loadClosures();
+  } catch (e) {
+    toast(e.data?.error || 'Erreur.', 'error');
+  }
+}
+
 function renderBlockedList() {
   const list = $('blockedList');
   if (!list) return;
@@ -1780,7 +1864,7 @@ async function addBlock() {
     $('blockDate').value = '';
     $('blockTime').value = '';
     $('blockReason').value = '';
-    blockedSlots = await api('/api/blocked-slots');
+    blockedSlots = await api(currentUser.isAdmin ? '/api/admin/blocked-slots' : '/api/blocked-slots');
     renderBlockedList();
     renderCalendar();
   } catch (e) {
@@ -1791,7 +1875,7 @@ async function addBlock() {
 async function removeBlock(id) {
   try {
     await api('/api/admin/blocked-slots/' + id, { method: 'DELETE' });
-    blockedSlots = await api('/api/blocked-slots');
+    blockedSlots = await api(currentUser.isAdmin ? '/api/admin/blocked-slots' : '/api/blocked-slots');
     renderBlockedList();
     renderCalendar();
     toast('Blocage supprimé.', 'info');
@@ -1808,8 +1892,8 @@ async function saveSettings() {
       body: JSON.stringify({
         workDays,
         offDays,
-        openingHour: parseInt($('setOpen').value, 10),
-        closingHour: parseInt($('setClose').value, 10),
+        openingTime: $('setOpen').value,
+        closingTime: $('setClose').value,
         slotIntervalMin: parseInt($('setSlot').value, 10),
         depositAmount: parseFloat($('setDeposit').value),
         adminComment: $('adminComment').value,
@@ -1997,20 +2081,14 @@ function refreshLanguage() {
 /* Premier créneau libre d'un jour (null si le jour est complet ou fermé). Mêmes règles que la grille des horaires. */
 function firstFreeTimeOn(iso, taken) {
   if (!isOpenDay(iso)) return null;
-  const open = settings.openingHour ?? 9;
-  const close = settings.closingHour ?? 19;
-  const step = settings.slotIntervalMin ?? 30;
   const now = new Date();
   const isToday = iso === startOfDayISO(now);
   const nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   taken = taken || takenSlots();
-  for (let h = open; h < close; h++) {
-    for (let m = 0; m < 60; m += step) {
-      const time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
-      if (isToday && time <= nowHM) continue;
-      if (isSlotBlocked(iso, time) || taken.has(iso + ' ' + time)) continue;
-      return time;
-    }
+  for (const time of slotTimes()) {
+    if (isToday && time <= nowHM) continue;
+    if (isSlotBlocked(iso, time) || taken.has(iso + ' ' + time)) continue;
+    return time;
   }
   return null;
 }
@@ -2036,7 +2114,26 @@ function slotWhenLabel(next) {
   return new Date(next.iso + 'T12:00:00').toLocaleDateString(window.LKi18n.locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
+/* Accueil : fermeture en cours ou dans les 14 prochains jours (motif jamais affiché, seulement le message). */
+function renderClosureNotice() {
+  const el = $('closureNotice');
+  if (!el) return;
+  const today = startOfDayISO(new Date());
+  const soon = new Date(); soon.setDate(soon.getDate() + 14);
+  const c = (settings.closures || [])
+    .filter((x) => x.to >= today && x.from <= startOfDayISO(soon))
+    .sort((a, b) => a.from.localeCompare(b.from))[0];
+  if (!c) { el.hidden = true; return; }
+  const fmt = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString(window.LKi18n.locale(), { day: 'numeric', month: 'long' });
+  const text = c.from <= today
+    ? (c.to === today ? t('closureToday') : t('closureNow', fmt(c.to)))
+    : (c.from === c.to ? t('closureOneDay', fmt(c.from)) : t('closureSoon', fmt(c.from), fmt(c.to)));
+  el.innerHTML = icon('calendar') + `<span>${esc(text)}${c.message ? ' ' + esc(c.message) : ''}</span>`;
+  el.hidden = false;
+}
+
 function renderHero() {
+  renderClosureNotice();
   if ($('heroSub')) $('heroSub').textContent = welcomeMessage();
   const li = $('heroNextSlot');
   if (!li) return;
@@ -2125,6 +2222,14 @@ async function init() {
   $('depositPaidBtn')?.addEventListener('click', handleMarkPaid);
   $('depositCloseBtn')?.addEventListener('click', closeDepositModal);
   initLangMenu();
+  $('addClosureBtn')?.addEventListener('click', () => addClosure($('closureFrom').value, $('closureTo').value, $('closureReason').value, $('closureMessage').value.trim()));
+  $('closeTodayBtn')?.addEventListener('click', () => {
+    if (confirm('Fermer le salon aujourd\'hui ? Les clients ne pourront plus réserver pour aujourd\'hui.')) {
+      const today = startOfDayISO(new Date());
+      addClosure(today, today, $('closureReason').value, $('closureMessage').value.trim());
+    }
+  });
+  $('closureFrom')?.addEventListener('change', () => { if (!$('closureTo').value || $('closureTo').value < $('closureFrom').value) $('closureTo').value = $('closureFrom').value; });
   // Une erreur disparaît dès que le client corrige le champ
   ['phoneInput', 'emailInput', 'referrerInput'].forEach((id) => $(id)?.addEventListener('input', () => clearFieldError(id)));
   $('consentInput')?.addEventListener('change', () => clearFieldError('consentInput'));

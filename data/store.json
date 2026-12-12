@@ -7,7 +7,7 @@
     "offDays": 2,
     "cycleAnchor": null,
     "openingHour": 9,
-    "closingHour": 19,
+    "closingHour": 22,
     "slotIntervalMin": 30,
     "pendingTimeoutSec": 900,
     "depositAmount": 300,
@@ -96,6 +96,9 @@
       "vk": "",
       "whatsapp": ""
     },
-    "gallery": []
-  }
+    "gallery": [],
+    "openingTime": "09:30",
+    "closingTime": "21:30"
+  },
+  "closures": []
 }

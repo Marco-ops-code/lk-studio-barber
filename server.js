@@ -79,6 +79,10 @@ function readStore() {
   const raw = fs.readFileSync(DATA_FILE, 'utf8');
   const data = JSON.parse(raw);
   if (!data.blockedSlots) data.blockedSlots = [];
+  if (!data.closures) data.closures = [];
+  // Horaires : format « HH:MM » (demi-heures possibles), repris des anciennes heures entières si besoin
+  if (!data.settings.openingTime) data.settings.openingTime = schedule.toHM((Number(data.settings.openingHour ?? 9)) * 60);
+  if (!data.settings.closingTime) data.settings.closingTime = schedule.toHM((Number(data.settings.closingHour ?? 19)) * 60);
   if (!data.clientNotes) data.clientNotes = {};
   if (!data.settings.services) data.settings.services = [];
   // Valeurs d'exemple livrées avec le site : jamais affichées (pages légales, contacts).
@@ -110,6 +114,11 @@ function purgeExpiredPending(store) {
   if (store.bookings.length !== before) writeStore(store);
   expired.forEach((b) => alerts.expired(b, store.settings)); // alerte « créneau libéré »
   return store;
+}
+
+/* Fermetures en cours ou à venir, pour le site public : jamais le motif (peut être médical), seulement le message choisi. */
+function publicClosures(store) {
+  return (store.closures || []).filter((c) => c.to >= salonDateISO()).map((c) => ({ from: c.from, to: c.to, message: c.message || '' }));
 }
 
 function isDayBlocked(store, date) {
@@ -223,6 +232,7 @@ app.get('/api/settings', (_req, res) => {
     paymentMode: paymentMode(),
     offers: offersLib.getOffers(store.settings),
     scheduleLabel: schedule.cycleLabel(store.settings),
+    closures: publicClosures(store),
   });
 });
 
@@ -257,6 +267,11 @@ app.post('/api/offers/preview', (req, res) => {
 });
 
 app.get('/api/blocked-slots', (_req, res) => {
+  // La raison d'un blocage reste privée (admin seulement)
+  res.json(readStore().blockedSlots.map(({ id, date, time }) => ({ id, date, time })));
+});
+
+app.get('/api/admin/blocked-slots', requireAdmin, (_req, res) => {
   res.json(readStore().blockedSlots);
 });
 
@@ -481,6 +496,13 @@ app.post('/api/create-booking-intent', async (req, res) => {
 
   if (isSlotBlocked(store, date, time)) {
     return res.status(409).json({ error: 'Créneau indisponible' });
+  }
+  // Le serveur applique lui-même les règles du salon (pas seulement le navigateur)
+  if (schedule.closureOn(date, store.closures)) {
+    return res.status(409).json({ error: 'Salon fermé ce jour-là', code: 'closed' });
+  }
+  if (!schedule.isOpenDay(date, store.settings) || !schedule.isValidSlotTime(time, store.settings)) {
+    return res.status(409).json({ error: 'Hors des horaires du salon', code: 'closed' });
   }
 
   // Prix et réduction toujours calculés par le serveur (jamais repris du navigateur).
@@ -725,7 +747,7 @@ app.post('/api/admin/logout', (req, res) => {
 app.put('/api/admin/settings', requireAdmin, (req, res) => {
   const allowed = [
     'workDays', 'offDays', 'cycleAnchor', 'patternInterval',
-    'openingHour', 'closingHour', 'slotIntervalMin',
+    'openingHour', 'closingHour', 'openingTime', 'closingTime', 'slotIntervalMin',
     'pendingTimeoutSec', 'depositAmount', 'adminComment', 'salonPhone',
     'salonAddress', 'services', 'notificationsEnabled',
     'sbpPhone', 'sbpBank', 'sbpRecipient', 'depositHoldMin', 'cancelCutoffMin',
@@ -752,6 +774,16 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
       return res.status(400).json({ error: 'Adresse e-mail invalide (exemple : nom@gmail.com).' });
     }
     req.body.operatorEmail = email;
+  }
+  // Horaires : « HH:MM », ouverture avant fermeture
+  if (req.body.openingTime !== undefined || req.body.closingTime !== undefined) {
+    const o = schedule.toMin(req.body.openingTime);
+    const c = schedule.toMin(req.body.closingTime);
+    if (o === null || c === null || c - o < 60) {
+      return res.status(400).json({ error: 'Horaires invalides : la fermeture doit être au moins 1 h après l\'ouverture.' });
+    }
+    req.body.openingHour = Math.floor(o / 60); // compatibilité
+    req.body.closingHour = Math.ceil(c / 60);
   }
   const store = readStore();
   for (const key of allowed) {
@@ -788,6 +820,7 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     paymentMode: paymentMode(),
     offers: offersLib.getOffers(store.settings),
     scheduleLabel: schedule.cycleLabel(store.settings),
+    closures: publicClosures(store),
   });
 });
 
@@ -802,6 +835,44 @@ app.post('/api/admin/bookings/:id/confirm', requireAdmin, (req, res) => {
     paidAmount: store.settings.depositAmount || 0,
   });
   res.json({ ok: true, booking });
+});
+
+/* ── Fermetures exceptionnelles (maladie, travaux, congés…) ── */
+const CLOSURE_REASONS = ['maladie', 'travaux', 'conges', 'autre'];
+app.get('/api/admin/closures', requireAdmin, (_req, res) => {
+  const store = readStore();
+  res.json(store.closures.filter((c) => c.to >= salonDateISO()).sort((a, b) => a.from.localeCompare(b.from)));
+});
+app.post('/api/admin/closures', requireAdmin, (req, res) => {
+  const b = req.body || {};
+  const from = clean(b.from, 10);
+  const to = clean(b.to, 10) || from;
+  if (!DATE_RE.test(from) || !DATE_RE.test(to)) return res.status(400).json({ error: 'Dates invalides.' });
+  if (to < from) return res.status(400).json({ error: 'La date de fin est avant la date de début.' });
+  if (to < salonDateISO()) return res.status(400).json({ error: 'Cette période est déjà passée.' });
+  const store = readStore();
+  const entry = {
+    id: uuidv4(), from, to,
+    reason: CLOSURE_REASONS.includes(b.reason) ? b.reason : 'autre',
+    message: clean(b.message, 200),
+    createdAt: new Date().toISOString(),
+  };
+  store.closures.push(entry);
+  writeStore(store);
+  // Rendez-vous déjà pris pendant la fermeture : à prévenir (rien n'est annulé automatiquement)
+  const affected = store.bookings
+    .filter((x) => x.status !== 'cancelled' && x.date >= from && x.date <= to)
+    .sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time))
+    .map(({ id, date, time, name, phone, status }) => ({ id, date, time, name, phone, status }));
+  res.json({ closure: entry, affected });
+});
+app.delete('/api/admin/closures/:id', requireAdmin, (req, res) => {
+  const store = readStore();
+  const before = store.closures.length;
+  store.closures = store.closures.filter((c) => c.id !== req.params.id);
+  if (store.closures.length === before) return res.status(404).json({ error: 'Fermeture introuvable.' });
+  writeStore(store);
+  res.json({ ok: true });
 });
 
 app.post('/api/admin/blocked-slots', requireAdmin, (req, res) => {
