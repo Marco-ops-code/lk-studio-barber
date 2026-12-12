@@ -151,7 +151,7 @@ function showPanel(name) {
   closeSidebar();
 
   const titles = {
-    reserve: t('pageReserve'),
+    reserve: currentUser.isAdmin ? 'Site client' : t('pageReserve'),
     dashboard: 'Tableau de bord',
     agenda: 'Agenda',
     clients: 'Clients',
@@ -224,25 +224,38 @@ function handleNavClick(btn) {
 }
 
 /* ── Data ── */
-function showConnectionError(msg) {
-  toast(msg, 'error');
+/* Bandeau de coupure : un seul message (plus de bulle en double), adapté à la cause,
+   avec nouvel essai automatique et rechargement dès que la connexion revient. */
+let reconnectTimer = null;
+function isLocalDev() {
+  return window.location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
+}
+function showConnectionError(msg, kind = 'server') {
   const banner = $('connectionBanner');
-  if (banner) {
-    banner.hidden = false;
-    banner.querySelector('.banner-text').textContent = msg;
-    const hint = banner.querySelector('.banner-hint');
-    if (hint) {
-      const via = window.location.protocol === 'file:'
-        ? 'Fichier HTML ouvert directement.'
-        : `Page ouverte sur le port ${window.location.port || '?'}.`;
-      hint.textContent = `${via} Utilisez ${APP_URL} après npm start.`;
-    }
+  if (!banner) { toast(msg, 'error'); return; }
+  banner.hidden = false;
+  banner.dataset.kind = kind;
+  banner.querySelector('.banner-text').textContent = msg;
+  const hint = banner.querySelector('.banner-hint');
+  if (hint) {
+    // Aide technique seulement sur l'ordinateur du salon (site lancé en local), jamais pour un client
+    hint.textContent = isLocalDev() && kind === 'server'
+      ? (window.location.protocol === 'file:' ? 'Fichier HTML ouvert directement. ' : '')
+        + `Serveur arrêté ? Lancez npm start, puis ouvrez ${APP_URL}.`
+      : t('autoRetry');
   }
+  // Nouvel essai automatique toutes les 20 s tant que la page est ouverte
+  clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(() => loadAll(), 20000);
 }
 
 function hideConnectionBanner() {
   const banner = $('connectionBanner');
-  if (banner) banner.hidden = true;
+  clearTimeout(reconnectTimer);
+  if (banner && !banner.hidden) {
+    banner.hidden = true;
+    toast(t('backOnline'), 'success'); // la connexion vient de revenir
+  }
 }
 
 async function loadAll() {
@@ -270,15 +283,14 @@ async function loadAll() {
     renderShowcase();
     renderFromPrice();
     renderHero();
+    renderSellerLine();
     updateStatusBadges();
     if (activePanel === 'reserve') renderCalendar();
     checkCancelButton();
   } catch (err) {
-    const local = window.location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
-    const msg = err?.network && local
-      ? 'Serveur arrêté — lancez npm start, puis ouvrez http://localhost:3000'
-      : t('serverDown');
-    showConnectionError(msg);
+    // Téléphone sans internet (cas le plus fréquent) ≠ serveur du salon indisponible
+    if (navigator.onLine === false) showConnectionError(t('noInternet'), 'offline');
+    else showConnectionError(t('serverDown'), 'server');
   }
 }
 
@@ -456,6 +468,47 @@ function setBookingStep(step) {
   }
 }
 
+/* ── Erreurs de formulaire : sous le champ, bordure rouge, lues par les lecteurs d'écran ── */
+function fieldBox(id) {
+  const input = $(id);
+  return id === 'consentInput' ? input?.closest('.consent-check') : input?.closest('.form-group');
+}
+function showFieldError(id, message, kind = 'error') {
+  const input = $(id);
+  const box = fieldBox(id);
+  if (!input || !box) return;
+  let msg = box.querySelector('.field-error');
+  if (!msg) {
+    msg = document.createElement('p');
+    msg.className = 'field-error';
+    msg.id = id + 'Error';
+    box.appendChild(msg);
+  }
+  msg.textContent = message;
+  msg.classList.toggle('is-info', kind === 'info');
+  msg.setAttribute('role', kind === 'info' ? 'status' : 'alert');
+  box.classList.toggle('is-error', kind !== 'info');
+  if (kind !== 'info') input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-describedby', msg.id);
+}
+function clearFieldError(id) {
+  const input = $(id);
+  const box = fieldBox(id);
+  if (!input || !box) return;
+  box.querySelector('.field-error')?.remove();
+  box.classList.remove('is-error');
+  input.removeAttribute('aria-invalid');
+  input.removeAttribute('aria-describedby');
+}
+function clearFieldErrors() {
+  ['phoneInput', 'emailInput', 'referrerInput', 'consentInput'].forEach(clearFieldError);
+}
+function focusField(id) {
+  const box = fieldBox(id);
+  box?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => $(id)?.focus({ preventScroll: true }), 250);
+}
+
 async function wizardNext() {
   if (bookingStep === 2) {
     if (!selectedTime) return toast(t('pickSlotToast'), 'error');
@@ -467,13 +520,20 @@ async function wizardNext() {
       return;
     }
     const raw = $('phoneInput').value.trim();
-    if (!raw) return toast(t('phoneToast'), 'error');
-    if (!normalizePhone(raw)) return toast(t('phoneInvalid'), 'error');
     const refRaw = $('referrerInput')?.value.trim() || '';
-    if (refRaw && !normalizePhone(refRaw)) return toast(t('referrerInvalid'), 'error');
-    if (!$('consentInput')?.checked) {
-      $('consentInput')?.closest('.consent-check')?.classList.add('is-error');
-      return toast(t('consentRequired'), 'error');
+    const emailRaw = $('emailInput')?.value.trim() || '';
+    // Toutes les erreurs d'un coup, chacune sous son champ ; le curseur va sur la première.
+    clearFieldErrors();
+    const errors = [];
+    if (!raw) errors.push(['phoneInput', 'phoneToast']);
+    else if (!normalizePhone(raw)) errors.push(['phoneInput', 'phoneInvalid']);
+    if (emailRaw && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailRaw)) errors.push(['emailInput', 'emailInvalid']);
+    if (refRaw && !normalizePhone(refRaw)) errors.push(['referrerInput', 'referrerInvalid']);
+    if (!$('consentInput')?.checked) errors.push(['consentInput', 'consentRequired']);
+    if (errors.length) {
+      errors.forEach(([id, key]) => showFieldError(id, t(key)));
+      focusField(errors[0][0]);
+      return;
     }
 
     $('wizardNext').disabled = true;
@@ -493,8 +553,9 @@ async function wizardNext() {
       $('wizardNext').disabled = false;
     }
     if (lastPreview?.referral && lastPreview.referral !== 'applied') {
+      // Information (pas bloquante) : affichée sous le champ du parrain, visible au retour sur l'étape
       const msg = { unknown: 'referralUnknown', not_new: 'referralNotNew', self: 'referralSelf' }[lastPreview.referral];
-      if (msg) toast(t(msg), 'info');
+      if (msg) { showFieldError('referrerInput', t(msg), 'info'); toast(t(msg), 'info'); }
     }
 
     updateSumService();
@@ -964,8 +1025,14 @@ async function handlePay() {
   const phone = normalizePhone($('phoneInput').value);
   const name = $('nameInput').value.trim();
   const email = $('emailInput')?.value.trim() || '';
-  if (!phone) return toast(t('phoneInvalid'), 'error');
-  if (!$('consentInput')?.checked) return toast(t('consentRequired'), 'error');
+  if (!phone || !$('consentInput')?.checked) {
+    // Garde-fou (déjà vérifié à l'étape « Данные ») : on y retourne, erreur sous le champ
+    setBookingStep(3);
+    if (!phone) showFieldError('phoneInput', t('phoneInvalid'));
+    if (!$('consentInput')?.checked) showFieldError('consentInput', t('consentRequired'));
+    focusField(!phone ? 'phoneInput' : 'consentInput');
+    return;
+  }
 
   $('payBtn').disabled = true;
 
@@ -1304,65 +1371,118 @@ function renderAdvancedStats(data) {
 }
 
 /* ── Agenda ── */
+/* Agenda : filtres (à venir / à confirmer / passées), regroupé par jour, dates lisibles. */
+let agendaFilter = 'upcoming';
+
+function agendaDayLabel(iso) {
+  const today = startOfDayISO(new Date());
+  const t1 = new Date(); t1.setDate(t1.getDate() + 1);
+  const y1 = new Date(); y1.setDate(y1.getDate() - 1);
+  const d = new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (iso === today) return `Aujourd'hui · ${d}`;
+  if (iso === startOfDayISO(t1)) return `Demain · ${d}`;
+  if (iso === startOfDayISO(y1)) return `Hier · ${d}`;
+  return d.charAt(0).toUpperCase() + d.slice(1);
+}
+
+function isPastBooking(b) {
+  const now = new Date();
+  const today = startOfDayISO(now);
+  const hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  return b.date < today || (b.date === today && b.time < hm);
+}
+
 function renderAgenda() {
   if (!currentUser.isAdmin) return;
+  const active = bookings.filter((b) => b.status !== 'cancelled');
+  const groups = {
+    upcoming: active.filter((b) => !isPastBooking(b)),
+    pending: active.filter((b) => b.status === 'pending'),
+    past: active.filter((b) => isPastBooking(b)),
+  };
+  document.querySelectorAll('.agenda-filter').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.filter === agendaFilter));
+    btn.querySelector('.n').textContent = groups[btn.dataset.filter].length;
+    btn.classList.toggle('has-alert', btn.dataset.filter === 'pending' && groups.pending.length > 0);
+  });
+  // À venir et à confirmer : le plus proche d'abord ; passées : la plus récente d'abord
+  const list = [...groups[agendaFilter]].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  if (agendaFilter === 'past') list.reverse();
+  $('agendaCount').textContent = active.length;
 
-  const sorted = [...bookings]
-    .filter((b) => b.status !== 'cancelled')
-    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-
-  $('agendaCount').textContent = sorted.length;
-  const tbody = $('agendaBody');
-  tbody.innerHTML = '';
-  const cards = $('agendaCards');
-  cards.innerHTML = '';
-
-  if (!sorted.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="small" style="text-align:center;padding:24px">Aucune réservation.</td></tr>';
-    cards.innerHTML = '<p class="small" style="text-align:center;padding:16px">Aucune réservation.</p>';
+  const box = $('agendaList');
+  box.innerHTML = '';
+  if (!list.length) {
+    const empty = { upcoming: 'Aucun rendez-vous à venir.', pending: 'Aucun acompte à confirmer.', past: 'Aucun rendez-vous passé.' };
+    box.innerHTML = `<p class="agenda-empty">${empty[agendaFilter]}</p>`;
     return;
   }
-
-  sorted.forEach((b, i) => {
-    const statusLabel = b.status === 'confirmed'
-      ? 'Confirmé'
-      : (b.clientPaidAt ? 'Acompte signalé ✓' : 'Attente acompte');
+  const adminDiscount = { first_visit: '1re visite', loyalty: 'fidélité', referral: 'parrainé', referrer_reward: 'bonus parrain' };
+  let currentDay = null;
+  let dayBox = null;
+  list.forEach((b) => {
+    if (b.date !== currentDay) {
+      currentDay = b.date;
+      const count = list.filter((x) => x.date === b.date).length;
+      const h = document.createElement('h3');
+      h.className = 'agenda-day';
+      h.innerHTML = `<span>${esc(agendaDayLabel(b.date))}</span><span class="agenda-day-n">${count} RDV</span>`;
+      box.appendChild(h);
+      dayBox = document.createElement('div');
+      dayBox.className = 'agenda-day-list';
+      box.appendChild(dayBox);
+    }
+    const past = isPastBooking(b);
+    const statusLabel = b.status === 'confirmed' ? 'Confirmé' : (b.clientPaidAt ? 'Virement signalé' : 'Attente acompte');
     const pillClass = b.status === 'pending' && b.clientPaidAt ? 'pending paid-reported' : b.status;
-    const adminDiscount = {
-      first_visit: '1re visite', loyalty: 'fidélité', referral: 'parrainé', referrer_reward: 'bonus parrain',
-    }[b.discount?.type];
-    const priceInfo = (b.total != null
-      ? ` · ${money(b.total)}${adminDiscount ? ` (${adminDiscount} −${money(b.discount.amount)})` : ''}`
-      : '') + (b.creditUsed ? ` · avoir −${money(b.creditUsed)}` : '');
-    const service = (b.serviceName ? ` · ${esc(b.serviceName)}` : '') + priceInfo;
-    const confirmBtn = b.status === 'pending'
-      ? '<button class="btn btn-primary btn-sm js-confirm" type="button">Confirmer l\'acompte</button> '
-      : '';
-
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${esc(b.date)}</td><td>${esc(b.time)}</td>
-      <td>${esc(b.name || '—')}${service}</td><td>${esc(b.phone)}</td>
-      <td><span class="status-pill ${pillClass}">${statusLabel}</span></td>
-      <td class="agenda-actions">${confirmBtn}<button class="btn btn-danger btn-sm js-cancel" type="button">Annuler</button></td>`;
-    tr.querySelector('.js-cancel').addEventListener('click', () => adminCancelBooking(b.id));
-    tr.querySelector('.js-confirm')?.addEventListener('click', () => adminConfirmDeposit(b));
-    tbody.appendChild(tr);
-
-    const card = document.createElement('div');
-    card.className = 'agenda-card';
-    card.style.animationDelay = i * 0.04 + 's';
-    card.innerHTML = `
-      <div class="agenda-card-top">
-        <span class="agenda-card-date">${esc(b.date)} · ${esc(b.time)}</span>
-        <span class="status-pill ${pillClass}">${statusLabel}</span>
+    const disc = adminDiscount[b.discount?.type];
+    const price = b.total != null ? `${money(b.total)}${disc ? ` · ${disc} −${money(b.discount.amount)}` : ''}` : '';
+    const details = [b.serviceName ? esc(b.serviceName) : '', price ? esc(price) : '', b.creditUsed ? `avoir −${esc(money(b.creditUsed))}` : '']
+      .filter(Boolean).join(' · ');
+    const tel = normalizePhone(b.phone) || '';
+    const actions = past ? '' : `
+      <div class="agenda-actions">
+        ${b.status === 'pending' ? '<button class="btn btn-primary btn-sm js-confirm" type="button">Acompte reçu</button>' : ''}
+        <button class="btn btn-ghost btn-sm js-cancel" type="button">Annuler</button>
+      </div>`;
+    const item = document.createElement('article');
+    item.className = 'agenda-item' + (past ? ' is-past' : '');
+    item.innerHTML = `
+      <div class="agenda-time">${esc(b.time)}</div>
+      <div class="agenda-main">
+        <div class="agenda-who"><strong>${esc(b.name || 'Client')}</strong>
+          <a href="tel:${esc(tel)}" class="agenda-tel">${esc(b.phone)}</a></div>
+        ${details ? `<div class="agenda-details">${details}</div>` : ''}
       </div>
-      <div class="agenda-card-meta">${esc(b.name || 'Client')} — ${esc(b.phone)}${service}</div>
-      <div class="agenda-actions" style="margin-top:10px">${confirmBtn}<button class="btn btn-danger btn-sm js-cancel" type="button">Annuler</button></div>`;
-    card.querySelector('.js-cancel').addEventListener('click', () => adminCancelBooking(b.id));
-    card.querySelector('.js-confirm')?.addEventListener('click', () => adminConfirmDeposit(b));
-    cards.appendChild(card);
+      <span class="status-pill ${pillClass}">${statusLabel}</span>
+      ${actions}`;
+    item.querySelector('.js-cancel')?.addEventListener('click', () => adminCancelBooking(b.id));
+    item.querySelector('.js-confirm')?.addEventListener('click', () => adminConfirmDeposit(b));
+    dayBox.appendChild(item);
   });
+}
+
+/* ОГРНИП : seulement utile pour un ИП */
+function toggleOgrnip() {
+  const g = $('ogrnipGroup');
+  if (g) g.hidden = $('setOperatorStatus')?.value !== 'ИП';
+}
+
+/* Pied de page : qui rend le service (ЗоЗПП ст. 9) — n'affiche que ce qui est renseigné. */
+function renderSellerLine() {
+  const el = $('sellerLine');
+  if (!el) return;
+  const name = String(settings.operatorName || '').trim();
+  if (!name) { el.hidden = true; return; }
+  const status = settings.operatorStatus === 'ИП' ? 'ИП ' : '';
+  const parts = [
+    `${t('sellerLabel')} ${status}${name}${settings.operatorStatus === 'самозанятый' ? ' (' + t('selfEmployed') + ')' : ''}`,
+    settings.operatorInn ? `${t('innLabel')} ${settings.operatorInn}` : '',
+    settings.operatorStatus === 'ИП' && settings.operatorOgrnip ? `ОГРНИП ${settings.operatorOgrnip}` : '',
+    realSetting(settings.salonAddress),
+  ].filter(Boolean);
+  el.textContent = parts.join(' · ');
+  el.hidden = false;
 }
 
 /* Tableau de bord : ce qui manque pour des pages légales et des contacts complets. */
@@ -1375,6 +1495,7 @@ function renderSetupAlert() {
   if (!settings.operatorEmail) missing.push('E-mail de contact');
   if (!settings.operatorName) missing.push('Nom complet de l\'opérateur (en russe)');
   if (!settings.operatorStatus || !settings.operatorInn) missing.push('Statut (ИП / самозанятый) et ИНН');
+  if (settings.operatorStatus === 'ИП' && !settings.operatorOgrnip) missing.push('ОГРНИП (obligatoire pour un ИП)');
   box.hidden = !missing.length;
   $('setupAlertList').innerHTML = missing.map((m) => `<li>${esc(m)}</li>`).join('');
 }
@@ -1562,7 +1683,9 @@ function renderSettings() {
   $('setSocialWhatsapp').value = settings.socials?.whatsapp || '';
   renderGalleryAdmin();
   $('setOperatorName').value = settings.operatorName || '';
-  $('setOperatorStatus').value = settings.operatorStatus || '';
+  $('setOperatorStatus').value = ['самозанятый', 'ИП'].includes(settings.operatorStatus) ? settings.operatorStatus : '';
+  $('setOperatorOgrnip').value = settings.operatorOgrnip || '';
+  toggleOgrnip();
   $('setOperatorInn').value = settings.operatorInn || '';
   $('setPrivacyContact').value = settings.privacyContact || '';
   $('setOperatorEmail').value = settings.operatorEmail || '';
@@ -1709,6 +1832,7 @@ async function saveSettings() {
         },
         operatorName: $('setOperatorName').value.trim(),
         operatorStatus: $('setOperatorStatus').value.trim(),
+        operatorOgrnip: $('setOperatorStatus').value === 'ИП' ? $('setOperatorOgrnip').value.trim() : '',
         operatorInn: $('setOperatorInn').value.trim(),
         privacyContact: $('setPrivacyContact').value.trim(),
         operatorEmail: $('setOperatorEmail').value.trim(),
@@ -1840,7 +1964,7 @@ function initLangMenu() {
 function refreshLanguage() {
   updateThemeLabel(document.documentElement.getAttribute('data-theme') || 'dark');
   updateStatusBadges();
-  if (activePanel === 'reserve') $('pageTitle').textContent = t('pageReserve');
+  if (activePanel === 'reserve') $('pageTitle').textContent = currentUser.isAdmin ? 'Site client' : t('pageReserve');
   updateDepositDisplay();
   updateScheduleHints();
   updatePaymentModeHint();
@@ -1848,6 +1972,7 @@ function refreshLanguage() {
   renderOffers();
   renderPolicy();
   renderShowcase();
+  renderSellerLine();
   renderFromPrice();
   updateSumService();
   renderPricing();
@@ -1978,14 +2103,32 @@ async function init() {
   });
   $('consentInput')?.addEventListener('change', (e) => e.target.closest('.consent-check')?.classList.remove('is-error'));
   $('exportAgenda')?.addEventListener('click', exportAgenda);
+  document.querySelectorAll('.agenda-filter').forEach((btn) => btn.addEventListener('click', () => {
+    agendaFilter = btn.dataset.filter;
+    renderAgenda();
+  }));
   $('setupAlertBtn')?.addEventListener('click', () => { showPanel('settings'); setTimeout(() => $('setOperatorName')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); });
   $('testNotification')?.addEventListener('click', testNotification);
   $('refreshNotifications')?.addEventListener('click', renderNotificationsLog);
-  $('retryConnection')?.addEventListener('click', () => loadAll());
+  $('retryConnection')?.addEventListener('click', async () => {
+    const b = $('retryConnection');
+    b.disabled = true;
+    b.classList.add('is-loading');
+    await loadAll();
+    b.disabled = false;
+    b.classList.remove('is-loading');
+  });
+  // Connexion perdue / retrouvée sur le téléphone
+  window.addEventListener('offline', () => showConnectionError(t('noInternet'), 'offline'));
+  window.addEventListener('online', () => loadAll());
   $('adminPassword')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleAdminLogin(); });
   $('depositPaidBtn')?.addEventListener('click', handleMarkPaid);
   $('depositCloseBtn')?.addEventListener('click', closeDepositModal);
   initLangMenu();
+  // Une erreur disparaît dès que le client corrige le champ
+  ['phoneInput', 'emailInput', 'referrerInput'].forEach((id) => $(id)?.addEventListener('input', () => clearFieldError(id)));
+  $('consentInput')?.addEventListener('change', () => clearFieldError('consentInput'));
+  $('setOperatorStatus')?.addEventListener('change', toggleOgrnip);
   document.addEventListener('lk:lang', refreshLanguage);
 
   updateNavLock();
