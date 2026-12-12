@@ -1371,64 +1371,94 @@ function renderAdvancedStats(data) {
 }
 
 /* ── Agenda ── */
+/* Agenda : filtres (à venir / à confirmer / passées), regroupé par jour, dates lisibles. */
+let agendaFilter = 'upcoming';
+
+function agendaDayLabel(iso) {
+  const today = startOfDayISO(new Date());
+  const t1 = new Date(); t1.setDate(t1.getDate() + 1);
+  const y1 = new Date(); y1.setDate(y1.getDate() - 1);
+  const d = new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (iso === today) return `Aujourd'hui · ${d}`;
+  if (iso === startOfDayISO(t1)) return `Demain · ${d}`;
+  if (iso === startOfDayISO(y1)) return `Hier · ${d}`;
+  return d.charAt(0).toUpperCase() + d.slice(1);
+}
+
+function isPastBooking(b) {
+  const now = new Date();
+  const today = startOfDayISO(now);
+  const hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  return b.date < today || (b.date === today && b.time < hm);
+}
+
 function renderAgenda() {
   if (!currentUser.isAdmin) return;
+  const active = bookings.filter((b) => b.status !== 'cancelled');
+  const groups = {
+    upcoming: active.filter((b) => !isPastBooking(b)),
+    pending: active.filter((b) => b.status === 'pending'),
+    past: active.filter((b) => isPastBooking(b)),
+  };
+  document.querySelectorAll('.agenda-filter').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.filter === agendaFilter));
+    btn.querySelector('.n').textContent = groups[btn.dataset.filter].length;
+    btn.classList.toggle('has-alert', btn.dataset.filter === 'pending' && groups.pending.length > 0);
+  });
+  // À venir et à confirmer : le plus proche d'abord ; passées : la plus récente d'abord
+  const list = [...groups[agendaFilter]].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  if (agendaFilter === 'past') list.reverse();
+  $('agendaCount').textContent = active.length;
 
-  const sorted = [...bookings]
-    .filter((b) => b.status !== 'cancelled')
-    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-
-  $('agendaCount').textContent = sorted.length;
-  const tbody = $('agendaBody');
-  tbody.innerHTML = '';
-  const cards = $('agendaCards');
-  cards.innerHTML = '';
-
-  if (!sorted.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="small" style="text-align:center;padding:24px">Aucune réservation.</td></tr>';
-    cards.innerHTML = '<p class="small" style="text-align:center;padding:16px">Aucune réservation.</p>';
+  const box = $('agendaList');
+  box.innerHTML = '';
+  if (!list.length) {
+    const empty = { upcoming: 'Aucun rendez-vous à venir.', pending: 'Aucun acompte à confirmer.', past: 'Aucun rendez-vous passé.' };
+    box.innerHTML = `<p class="agenda-empty">${empty[agendaFilter]}</p>`;
     return;
   }
-
-  sorted.forEach((b, i) => {
-    const statusLabel = b.status === 'confirmed'
-      ? 'Confirmé'
-      : (b.clientPaidAt ? 'Acompte signalé ✓' : 'Attente acompte');
+  const adminDiscount = { first_visit: '1re visite', loyalty: 'fidélité', referral: 'parrainé', referrer_reward: 'bonus parrain' };
+  let currentDay = null;
+  let dayBox = null;
+  list.forEach((b) => {
+    if (b.date !== currentDay) {
+      currentDay = b.date;
+      const count = list.filter((x) => x.date === b.date).length;
+      const h = document.createElement('h3');
+      h.className = 'agenda-day';
+      h.innerHTML = `<span>${esc(agendaDayLabel(b.date))}</span><span class="agenda-day-n">${count} RDV</span>`;
+      box.appendChild(h);
+      dayBox = document.createElement('div');
+      dayBox.className = 'agenda-day-list';
+      box.appendChild(dayBox);
+    }
+    const past = isPastBooking(b);
+    const statusLabel = b.status === 'confirmed' ? 'Confirmé' : (b.clientPaidAt ? 'Virement signalé' : 'Attente acompte');
     const pillClass = b.status === 'pending' && b.clientPaidAt ? 'pending paid-reported' : b.status;
-    const adminDiscount = {
-      first_visit: '1re visite', loyalty: 'fidélité', referral: 'parrainé', referrer_reward: 'bonus parrain',
-    }[b.discount?.type];
-    const priceInfo = (b.total != null
-      ? ` · ${money(b.total)}${adminDiscount ? ` (${adminDiscount} −${money(b.discount.amount)})` : ''}`
-      : '') + (b.creditUsed ? ` · avoir −${money(b.creditUsed)}` : '');
-    const service = (b.serviceName ? ` · ${esc(b.serviceName)}` : '') + priceInfo;
-    const confirmBtn = b.status === 'pending'
-      ? '<button class="btn btn-primary btn-sm js-confirm" type="button">Confirmer l\'acompte</button> '
-      : '';
-
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${esc(b.date)}</td><td>${esc(b.time)}</td>
-      <td>${esc(b.name || '—')}${service}</td><td>${esc(b.phone)}</td>
-      <td><span class="status-pill ${pillClass}">${statusLabel}</span></td>
-      <td class="agenda-actions">${confirmBtn}<button class="btn btn-danger btn-sm js-cancel" type="button">Annuler</button></td>`;
-    tr.querySelector('.js-cancel').addEventListener('click', () => adminCancelBooking(b.id));
-    tr.querySelector('.js-confirm')?.addEventListener('click', () => adminConfirmDeposit(b));
-    tbody.appendChild(tr);
-
-    const card = document.createElement('div');
-    card.className = 'agenda-card';
-    card.style.animationDelay = i * 0.04 + 's';
-    card.innerHTML = `
-      <div class="agenda-card-top">
-        <span class="agenda-card-date">${esc(b.date)} · ${esc(b.time)}</span>
-        <span class="status-pill ${pillClass}">${statusLabel}</span>
+    const disc = adminDiscount[b.discount?.type];
+    const price = b.total != null ? `${money(b.total)}${disc ? ` · ${disc} −${money(b.discount.amount)}` : ''}` : '';
+    const details = [b.serviceName ? esc(b.serviceName) : '', price ? esc(price) : '', b.creditUsed ? `avoir −${esc(money(b.creditUsed))}` : '']
+      .filter(Boolean).join(' · ');
+    const tel = normalizePhone(b.phone) || '';
+    const actions = past ? '' : `
+      <div class="agenda-actions">
+        ${b.status === 'pending' ? '<button class="btn btn-primary btn-sm js-confirm" type="button">Acompte reçu</button>' : ''}
+        <button class="btn btn-ghost btn-sm js-cancel" type="button">Annuler</button>
+      </div>`;
+    const item = document.createElement('article');
+    item.className = 'agenda-item' + (past ? ' is-past' : '');
+    item.innerHTML = `
+      <div class="agenda-time">${esc(b.time)}</div>
+      <div class="agenda-main">
+        <div class="agenda-who"><strong>${esc(b.name || 'Client')}</strong>
+          <a href="tel:${esc(tel)}" class="agenda-tel">${esc(b.phone)}</a></div>
+        ${details ? `<div class="agenda-details">${details}</div>` : ''}
       </div>
-      <div class="agenda-card-meta">${esc(b.name || 'Client')} — ${esc(b.phone)}${service}</div>
-      <div class="agenda-actions" style="margin-top:10px">${confirmBtn}<button class="btn btn-danger btn-sm js-cancel" type="button">Annuler</button></div>`;
-    card.querySelector('.js-cancel').addEventListener('click', () => adminCancelBooking(b.id));
-    card.querySelector('.js-confirm')?.addEventListener('click', () => adminConfirmDeposit(b));
-    cards.appendChild(card);
+      <span class="status-pill ${pillClass}">${statusLabel}</span>
+      ${actions}`;
+    item.querySelector('.js-cancel')?.addEventListener('click', () => adminCancelBooking(b.id));
+    item.querySelector('.js-confirm')?.addEventListener('click', () => adminConfirmDeposit(b));
+    dayBox.appendChild(item);
   });
 }
 
@@ -2073,6 +2103,10 @@ async function init() {
   });
   $('consentInput')?.addEventListener('change', (e) => e.target.closest('.consent-check')?.classList.remove('is-error'));
   $('exportAgenda')?.addEventListener('click', exportAgenda);
+  document.querySelectorAll('.agenda-filter').forEach((btn) => btn.addEventListener('click', () => {
+    agendaFilter = btn.dataset.filter;
+    renderAgenda();
+  }));
   $('setupAlertBtn')?.addEventListener('click', () => { showPanel('settings'); setTimeout(() => $('setOperatorName')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); });
   $('testNotification')?.addEventListener('click', testNotification);
   $('refreshNotifications')?.addEventListener('click', renderNotificationsLog);
