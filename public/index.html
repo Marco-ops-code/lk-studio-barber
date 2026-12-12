@@ -7,6 +7,25 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>LK Studio BarberShop — мужские стрижки и борода в Волгограде, онлайн-запись</title>
   <meta name="description" content="LK Studio BarberShop, Волгоград, ул. Пушкина, 14: мужские стрижки и борода от 600 ₽. Онлайн-запись в пару кликов." />
+  <!-- Aperçu des liens partagés (Telegram, WhatsApp, VK…) : __SITE_URL__ est remplacé par le serveur -->
+  <link rel="canonical" href="__SITE_URL__/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="LK Studio BarberShop" />
+  <meta property="og:title" content="LK Studio BarberShop — мужские стрижки и борода в Волгограде" />
+  <meta property="og:description" content="От 600 ₽. Онлайн-запись за минуту, ул. Пушкина, 14." />
+  <meta property="og:url" content="__SITE_URL__/" />
+  <meta property="og:image" content="__SITE_URL__/assets/og-image.jpg" />
+  <meta property="og:image:secure_url" content="__SITE_URL__/assets/og-image.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Логотип LK Studio BarberShop — мужские стрижки и борода в Волгограде" />
+  <meta property="og:locale" content="ru_RU" />
+  <meta property="og:locale:alternate" content="en_GB" />
+  <meta property="og:locale:alternate" content="fr_FR" />
+  <meta property="vk:image" content="__SITE_URL__/assets/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="__SITE_URL__/assets/og-image.jpg" />
   <link rel="icon" href="/assets/favicon-48.png" type="image/png" sizes="48x48" />
   <link rel="icon" href="/assets/icon-512.png" type="image/png" sizes="512x512" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
@@ -232,7 +251,7 @@
                   </div>
                   <div class="form-group" id="referrerGroup">
                     <label for="referrerInput"><span data-i18n="referrer">Номер друга, который вас пригласил</span> <span class="optional" data-i18n="optional">(необязательно)</span></label>
-                    <input id="referrerInput" type="tel" placeholder="+7 900 000-00-00" data-i18n-placeholder="referrerPh" inputmode="tel" maxlength="30" />
+                    <input id="referrerInput" type="tel" autocomplete="off" placeholder="+7 900 000-00-00" data-i18n-placeholder="referrerPh" inputmode="tel" maxlength="30" />
                   </div>
                   <!-- Consentement 152-ФЗ : case non cochée par défaut, document séparé -->
                   <label class="consent-check" for="consentInput">
@@ -556,11 +575,19 @@
               </div>
               <div class="form-group">
                 <label for="setOperatorStatus">Statut</label>
-                <input id="setOperatorStatus" type="text" placeholder="самозанятый / ИП" maxlength="60" />
+                <select id="setOperatorStatus">
+                  <option value="">— à choisir —</option>
+                  <option value="самозанятый">Самозанятый (НПД)</option>
+                  <option value="ИП">ИП (индивидуальный предприниматель)</option>
+                </select>
               </div>
               <div class="form-group">
                 <label for="setOperatorInn">INN (ИНН)</label>
-                <input id="setOperatorInn" type="text" inputmode="numeric" maxlength="12" />
+                <input id="setOperatorInn" type="text" inputmode="numeric" maxlength="12" placeholder="12 chiffres" />
+              </div>
+              <div class="form-group" id="ogrnipGroup">
+                <label for="setOperatorOgrnip">ОГРНИП <span class="optional">(seulement pour un ИП)</span></label>
+                <input id="setOperatorOgrnip" type="text" inputmode="numeric" maxlength="15" placeholder="15 chiffres" />
               </div>
               <div class="form-group">
                 <label for="setOperatorEmail">E-mail de contact</label>
@@ -612,6 +639,7 @@
         </section>
         <!-- Liens légaux (152-ФЗ) -->
         <p class="legal-footer small">
+          <span class="seller-line" id="sellerLine" hidden></span>
           <span data-i18n-html="legalFooter"><a href="/privacy" target="_blank" rel="noopener">Политика конфиденциальности</a> · <a href="/soglasie" target="_blank" rel="noopener">Согласие на обработку данных</a></span>
           <span class="staff-sep">·</span> <button type="button" class="link-btn" id="footerStaffLogin" data-i18n="adminLogin">Вход для персонала</button>
         </p>
