@@ -166,6 +166,27 @@ const jsonSmall = express.json();
 const jsonPhoto = express.json({ limit: '4mb' });
 app.use((req, res, next) => (req.path === '/api/admin/gallery' ? jsonPhoto : jsonSmall)(req, res, next));
 // Polices : fichiers qui ne changent jamais -> gardés 1 an en cache par le navigateur
+/* Page d'accueil : les balises d'aperçu (Telegram, WhatsApp, VK) exigent l'adresse complète du site.
+   PUBLIC_URL (ex. https://lk-studio.ru) en priorité ; sinon l'adresse demandée, nettoyée. */
+const INDEX_FILE = path.join(__dirname, 'public', 'index.html');
+let indexTemplate = null;
+function siteUrl(req) {
+  const env = String(process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  if (/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(env)) return env;
+  const host = String(req.headers.host || '').toLowerCase();
+  if (!/^[a-z0-9.-]+(:\d+)?$/.test(host)) return '';
+  // Derrière nginx (https), le protocole d'origine arrive dans X-Forwarded-Proto (trust proxy activé)
+  const fwd = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const https = fwd === 'https' || (!fwd && req.socket && req.socket.encrypted);
+  return `${https ? 'https' : 'http'}://${host}`;
+}
+function sendIndex(req, res) {
+  if (!indexTemplate || process.env.NODE_ENV !== 'production') indexTemplate = fs.readFileSync(INDEX_FILE, 'utf8');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.end(indexTemplate.replace(/__SITE_URL__/g, siteUrl(req)));
+}
+app.get('/', sendIndex);
+app.get('/index.html', sendIndex);
 app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '365d', immutable: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -898,8 +919,8 @@ app.delete('/api/admin/clients/:phone', requireAdmin, (req, res) => {
   res.json({ ok: true, count });
 });
 
-app.get('*', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+app.get('*', (req, res) => {
+  sendIndex(req, res);
 });
 
 app.listen(PORT, () => {
