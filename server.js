@@ -80,6 +80,8 @@ function readStore() {
   const data = JSON.parse(raw);
   if (!data.blockedSlots) data.blockedSlots = [];
   if (!data.closures) data.closures = [];
+  // Délai pour payer l'acompte SBP : passe une seule fois à 10 min ; ensuite, le choix fait dans l'admin est respecté
+  if (!data.settings.depositHold10) { data.settings.depositHoldMin = 10; data.settings.depositHold10 = true; }
   // Horaires : format « HH:MM » (demi-heures possibles), repris des anciennes heures entières si besoin
   if (!data.settings.openingTime) data.settings.openingTime = schedule.toHM((Number(data.settings.openingHour ?? 9)) * 60);
   if (!data.settings.closingTime) data.settings.closingTime = schedule.toHM((Number(data.settings.closingHour ?? 19)) * 60);
@@ -518,9 +520,9 @@ app.post('/api/create-booking-intent', async (req, res) => {
 
   const bookingId = uuidv4();
   const mode = paymentMode();
-  // Virement SBP : le client a plus de temps pour payer (réglable dans l'admin, 60 min par défaut).
+  // Virement SBP : délai court pour ne pas bloquer le créneau d'un autre client (réglable dans l'admin, 10 min par défaut).
   const holdSec = mode === 'manual'
-    ? Math.max(10, Number(store.settings.depositHoldMin) || 60) * 60
+    ? Math.min(60, Math.max(5, Number(store.settings.depositHoldMin) || 10)) * 60
     : store.settings.pendingTimeoutSec;
   const pendingUntil = new Date(Date.now() + holdSec * 1000).toISOString();
 
@@ -788,6 +790,9 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   const store = readStore();
   for (const key of allowed) {
     if (req.body[key] !== undefined) store.settings[key] = req.body[key];
+  }
+  if (req.body.depositHoldMin !== undefined) {
+    store.settings.depositHoldMin = Math.min(60, Math.max(5, parseInt(req.body.depositHoldMin, 10) || 10));
   }
   // Vitrine : textes limités, liens uniquement en https (pas de javascript: ou autre)
   const httpsOnly = (v) => (typeof v === 'string' && /^https:\/\/[^\s"'<>]+$/.test(v.trim()) ? v.trim().slice(0, 300) : '');

@@ -1689,7 +1689,7 @@ function renderSettings() {
   $('setSbpPhone').value = settings.sbpPhone || '';
   $('setSbpBank').value = settings.sbpBank || '';
   $('setSbpRecipient').value = settings.sbpRecipient || '';
-  $('setDepositHold').value = settings.depositHoldMin ?? 60;
+  { const v = String(settings.depositHoldMin ?? 10); $('setDepositHold').value = [...$('setDepositHold').options].some((o) => o.value === v) ? v : '10'; }
   $('setCancelCutoff').value = settings.cancelCutoffMin ?? 60;
   $('setBarberName').value = settings.barberName || '';
   $('setMapUrl').value = settings.mapUrl || '';
@@ -1902,7 +1902,7 @@ async function saveSettings() {
         sbpPhone: $('setSbpPhone').value.trim(),
         sbpBank: $('setSbpBank').value.trim(),
         sbpRecipient: $('setSbpRecipient').value.trim(),
-        depositHoldMin: Math.max(10, parseInt($('setDepositHold').value, 10) || 60),
+        depositHoldMin: parseInt($('setDepositHold').value, 10) || 10,
         cancelCutoffMin: Math.max(0, parseInt($('setCancelCutoff').value, 10) || 0),
         barberName: $('setBarberName').value.trim(),
         mapUrl: $('setMapUrl').value.trim(),

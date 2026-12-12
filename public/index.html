@@ -555,8 +555,17 @@
                 <input id="setSbpRecipient" type="text" placeholder="Марк-Онель В." maxlength="60" />
               </div>
               <div class="form-group">
-                <label for="setDepositHold">Délai pour payer (min)</label>
-                <input id="setDepositHold" type="number" min="10" max="1440" step="10" />
+                <label for="setDepositHold">Délai pour payer l'acompte</label>
+                <select id="setDepositHold">
+                  <option value="5">5 min</option>
+                  <option value="10">10 min (conseillé)</option>
+                  <option value="15">15 min</option>
+                  <option value="20">20 min</option>
+                  <option value="30">30 min</option>
+                  <option value="45">45 min</option>
+                  <option value="60">1 h</option>
+                </select>
+                <small class="small" style="display:block;margin-top:6px">Passé ce délai sans paiement, le créneau redevient libre pour les autres clients.</small>
               </div>
               <div class="form-group">
                 <label for="setCancelCutoff">Annulation sans perte jusqu'à (min avant)</label>
