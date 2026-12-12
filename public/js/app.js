@@ -151,7 +151,7 @@ function showPanel(name) {
   closeSidebar();
 
   const titles = {
-    reserve: t('pageReserve'),
+    reserve: currentUser.isAdmin ? 'Site client' : t('pageReserve'),
     dashboard: 'Tableau de bord',
     agenda: 'Agenda',
     clients: 'Clients',
@@ -1934,7 +1934,7 @@ function initLangMenu() {
 function refreshLanguage() {
   updateThemeLabel(document.documentElement.getAttribute('data-theme') || 'dark');
   updateStatusBadges();
-  if (activePanel === 'reserve') $('pageTitle').textContent = t('pageReserve');
+  if (activePanel === 'reserve') $('pageTitle').textContent = currentUser.isAdmin ? 'Site client' : t('pageReserve');
   updateDepositDisplay();
   updateScheduleHints();
   updatePaymentModeHint();

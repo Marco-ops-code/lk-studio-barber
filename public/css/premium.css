@@ -1068,3 +1068,12 @@ html:not([data-theme="light"]) .logo-for-light { display: none !important; }
 @keyframes lkspin { to { transform: rotate(360deg); } }
 /* Point 23 : le badge « Онлайн » (état technique) est réservé à l'admin */
 body:not(.is-admin) #statusBadge { display: none; }
+
+/* ── Point 24 : navigation admin entièrement en français ── */
+.label-admin { display: none; }
+body.is-admin .label-admin { display: inline; }
+body.is-admin .label-client { display: none; }
+.bottom-nav-btn span { white-space: nowrap; }
+/* 5 onglets de même largeur (64 px minimum sur un téléphone de 320 px) */
+#bottomNav .bottom-nav-btn { flex: 1 1 0; min-width: 0; padding-inline: 2px; }
+@media (max-width: 360px) { #bottomNav .bottom-nav-btn span { font-size: .66rem; letter-spacing: 0; } }
