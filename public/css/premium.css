@@ -1417,3 +1417,28 @@ body.is-admin .label-client { display: none; }
 .mb-item .mb-actions { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 .mb-item .mb-actions .btn { flex: 1 1 0; min-width: 0; min-height: 44px; white-space: nowrap; }
 .mb-item .mb-actions .btn-primary { flex-basis: 100%; }
+
+/* ══ Thème sombre : fond ambre sombre, uni et pur ══
+   Une seule couleur (#1f1609), sans halo, photo ni grain. Les surfaces (cartes, fenêtres, menu)
+   sont des ambres un peu plus clairs pour garder le relief ; les gris deviennent des gris chauds. */
+[data-theme="dark"] {
+  --ambient-base: #1f1609;
+  --bg: #1f1609;
+  --surface: #271c0c;
+  --surface-2: #2e2210;
+  --surface-3: #392a14;
+  --border: #46351b;
+  --text-muted: #b8a88c;
+  --cal-disabled: #1a1207;
+  --slot-pending: #3a2a10;
+  --glass-bg: rgba(52, 37, 16, 0.55);
+  --glass-bg-strong: rgba(36, 26, 11, 0.9);
+  --glass-item: rgba(255, 236, 200, 0.05);
+  --glass-line: rgba(255, 225, 170, 0.12);
+  --glass-shadow: 0 12px 40px rgba(10, 6, 0, 0.45);
+}
+[data-theme="dark"] body { background: var(--ambient-base); }
+[data-theme="dark"] body::before,
+[data-theme="dark"] body::after,
+[data-theme="dark"] .app::before { display: none; }
+[data-theme="dark"] .sidebar { background: #1a1207; border-right-color: rgba(212, 175, 55, 0.14); }

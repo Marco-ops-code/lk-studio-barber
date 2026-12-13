@@ -115,7 +115,7 @@ function toggleTheme() {
 
 function updateThemeMeta(theme) {
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = theme === 'dark' ? '#0a0a0a' : '#f4f4f5';
+  if (meta) meta.content = theme === 'dark' ? '#1f1609' : '#f4f4f5';
 }
 
 function updateThemeLabel(theme) {
