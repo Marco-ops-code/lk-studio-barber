@@ -13,6 +13,7 @@ const offersLib = require('./lib/offers');
 const telegram = require('./lib/telegram');
 const alerts = require('./lib/alerts');
 const legal = require('./lib/legal');
+const { notFoundPage, NOT_FOUND_LANGS } = require('./lib/notfound');
 const { seedDataFile, dataFile } = require('./lib/paths');
 
 const PORT = process.env.PORT || 3000;
@@ -995,8 +996,23 @@ app.delete('/api/admin/clients/:phone', requireAdmin, (req, res) => {
   res.json({ ok: true, count });
 });
 
-app.get('*', (req, res) => {
-  sendIndex(req, res);
+/* Adresse inconnue : vraie réponse 404 (plus la page d'accueil en 200, mauvaise pour Yandex/Google). */
+app.use((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  res.statusCode = 404;
+  if (url.pathname.startsWith('/api/') || (req.method !== 'GET' && req.method !== 'HEAD')) {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.end(JSON.stringify({ error: 'Route introuvable' }));
+  }
+  // Fichier manquant (image, script…) : réponse courte, pas de page HTML
+  if (/\.[a-z0-9]{2,5}$/i.test(url.pathname)) {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    return res.end('Not found');
+  }
+  const q = url.searchParams.get('lang');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(notFoundPage(readStore().settings, NOT_FOUND_LANGS.includes(q) ? q : 'ru'));
 });
 
 app.listen(PORT, () => {

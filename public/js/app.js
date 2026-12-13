@@ -847,6 +847,20 @@ function updatePaymentModeHint() {
   }
 }
 
+/* Liens d'entrée : ?lang=en|fr|ru (langue) et ?book=1 (aller direct à la réservation, ex. depuis la page 404). */
+function handleEntryLinks() {
+  const params = new URLSearchParams(window.location.search);
+  const lang = params.get('lang');
+  let changed = false;
+  if (lang && window.LKi18n.langs.includes(lang) && lang !== window.LKi18n.getLang()) window.LKi18n.setLang(lang);
+  if (lang !== null) { params.delete('lang'); changed = true; }
+  if (params.get('book') === '1') { params.delete('book'); changed = true; setTimeout(goToBooking, 300); }
+  if (changed) {
+    const q = params.toString();
+    window.history.replaceState({}, '', window.location.pathname + (q ? '?' + q : '') + window.location.hash);
+  }
+}
+
 async function handlePaymentReturn() {
   const params = new URLSearchParams(window.location.search);
   const payment = params.get('payment');
@@ -2254,6 +2268,7 @@ async function init() {
   // Session admin encore valide au rechargement : tableau de bord directement.
   if (currentUser.isAdmin && activePanel === 'reserve') showPanel('dashboard');
   await handlePaymentReturn();
+  handleEntryLinks();
   hideLoader();
 
   setInterval(loadAll, 30000);
