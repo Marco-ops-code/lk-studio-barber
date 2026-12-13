@@ -201,6 +201,7 @@ function updateStickyCta() {
   if (!bar) return;
   const show = !currentUser.isAdmin && activePanel === 'reserve' && !ctaVisibility.hero && !ctaVisibility.booking;
   bar.classList.toggle('show', show);
+  document.body.classList.toggle('cta-up', show);
 }
 
 function watchCtaVisibility() {

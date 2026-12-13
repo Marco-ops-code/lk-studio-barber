@@ -780,6 +780,10 @@
 
     <!-- Navigation mobile bas -->
     <!-- Mobile : bouton « Записаться » toujours à portée de pouce (clients) -->
+    <!-- Retour en haut (apparaît après un écran de défilement) -->
+    <button type="button" id="toTopBtn" class="to-top" aria-label="Наверх" data-i18n-aria="toTop" aria-hidden="true" tabindex="-1">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
     <div class="sticky-cta" id="stickyCta">
       <button id="stickyBookBtn" class="btn btn-primary btn-block sticky-cta-btn" type="button">
         <span data-i18n="bookNow">Записаться</span>
@@ -900,5 +904,6 @@
 
   <script src="/js/i18n.js"></script>
   <script src="/js/app.js"></script>
+  <script src="/js/effects.js" defer></script>
 </body>
 </html>

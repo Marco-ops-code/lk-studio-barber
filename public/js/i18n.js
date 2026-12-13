@@ -68,6 +68,7 @@ const LK_DICT = {
     // Abonnements et bonus
     subAmount: 'Сумма к переводу',
     subIPaid: 'Я перевёл(а) оплату',
+    toTop: 'Наверх',
     plansTitle: 'Абонементы',
     reschedule: 'Перенести',
     reschedTitle: 'Перенести запись',
@@ -351,6 +352,7 @@ const LK_DICT = {
     // Abonnements et bonus
     subAmount: 'Montant à envoyer',
     subIPaid: 'J’ai fait le virement',
+    toTop: 'Haut de page',
     plansTitle: 'Abonnements',
     reschedule: 'Reporter',
     reschedTitle: 'Reporter le rendez-vous',
@@ -634,6 +636,7 @@ const LK_DICT = {
     // Subscriptions and rewards
     subAmount: 'Amount to send',
     subIPaid: 'I’ve sent the payment',
+    toTop: 'Back to top',
     plansTitle: 'Memberships',
     reschedule: 'Reschedule',
     reschedTitle: 'Reschedule booking',

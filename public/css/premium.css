@@ -1429,3 +1429,72 @@ body.is-admin .label-client { display: none; }
   background: radial-gradient(45% 35% at 20% 8%, rgba(212, 175, 55, 0.16), transparent 70%);
 }
 [data-theme="dark"] { --ambient-photo: 0.15; }
+
+/* ═══ Effets d'interface (voir js/effects.js) ═══ */
+
+/* 1. Tilt 3D de la galerie : perspective, reflet qui suit le doigt / la souris */
+.gallery-grid { perspective: 900px; }
+.gallery-item { position: relative; transform-style: preserve-3d; will-change: transform;
+  transform: rotateX(var(--rx, 0)) rotateY(var(--ry, 0)) scale(var(--ts, 1));
+  transition: transform .45s cubic-bezier(.2, .8, .2, 1), box-shadow .45s; }
+.gallery-item.is-tilting { --ts: 1.04; transition: transform .08s linear, box-shadow .3s; z-index: 2;
+  box-shadow: 0 18px 34px -14px rgba(0, 0, 0, .7), 0 0 0 1px rgba(212, 175, 55, .35); }
+.gallery-item::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 240, 200, .38), transparent 55%);
+  transition: opacity .3s; }
+.gallery-item.is-tilting::after { opacity: 1; }
+.gallery-item:hover img { transform: none; }
+
+/* 2. Scroll reveal (site client uniquement ; le contenu reste visible si le script ne tourne pas) */
+html.fx body:not(.is-admin) .reveal { transition: opacity .6s ease, transform .6s cubic-bezier(.2, .8, .2, 1); transition-delay: var(--reveal-delay, 0ms); }
+html.fx body:not(.is-admin) .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
+html.fx body:not(.is-admin) .reveal.animate-in { animation: none; }
+html.fx body:not(.is-admin) .gallery-item.reveal:not(.in) { transform: translateY(16px) scale(.96); }
+
+/* 3. Barre du haut : transparente en haut de page, puis rétractée en verre dépoli */
+.topbar { transition: padding .3s ease, background-color .3s ease, box-shadow .3s ease, backdrop-filter .3s ease; }
+body:not(.is-scrolled) .topbar { background: transparent; border-bottom-color: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.is-scrolled .topbar {
+  padding-top: 8px; padding-bottom: 8px;
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
+  border-bottom-color: var(--glass-edge, rgba(212, 175, 55, .16));
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .55);
+}
+[data-theme="light"] body.is-scrolled .topbar { box-shadow: 0 10px 30px -14px rgba(60, 40, 0, .25); }
+.topbar-brand img, .topbar-brand span, .topbar-eyebrow, .topbar h1 { transition: all .3s ease; }
+body.is-scrolled .topbar-brand img { width: 28px; height: 28px; }
+body.is-scrolled .topbar-brand span { font-size: 1.1rem; }
+body.is-scrolled .topbar-eyebrow { opacity: 0; max-height: 0; margin: 0; overflow: hidden; }
+body.is-scrolled .topbar h1 { font-size: 1.05rem; }
+body.is-scrolled .topbar .icon-btn, body.is-scrolled .topbar .btn-sm { min-height: 40px; }
+
+/* 4. Retour en haut */
+.to-top { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 90;
+  width: 48px; height: 48px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  color: #1a1408; background: var(--gold-gradient); border: 0; cursor: pointer;
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .45);
+  opacity: 0; transform: translateY(14px) scale(.85); pointer-events: none;
+  transition: opacity .3s ease, transform .3s cubic-bezier(.2, .8, .2, 1), bottom .25s ease; }
+.to-top.show { opacity: 1; transform: none; pointer-events: auto; }
+.to-top:focus-visible { outline: 3px solid var(--primary-text); outline-offset: 3px; }
+@media (max-width: 768px) {
+  body.cta-up .to-top { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+  body.is-admin .to-top { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* 5. Vague à l'appui */
+.has-ripple { position: relative; overflow: hidden; isolation: isolate; }
+.ripple { position: absolute; border-radius: 50%; pointer-events: none; z-index: -1;
+  background: currentColor; opacity: .22; transform: scale(0); animation: ripple .6s ease-out forwards; }
+.btn-primary .ripple, .to-top .ripple { background: #fff; opacity: .35; }
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-item, .topbar, .to-top { transition: none; }
+  .ripple { display: none; }
+}
+/* Une fois apparue, la photo retrouve la réactivité du tilt (sans le délai ni la lenteur du reveal) */
+html.fx body:not(.is-admin) .gallery-item.reveal.in { transition: transform .45s cubic-bezier(.2, .8, .2, 1), box-shadow .45s, opacity .6s; transition-delay: 0s; }
+html.fx body:not(.is-admin) .gallery-item.reveal.in.is-tilting { transition: transform .08s linear, box-shadow .3s; }
