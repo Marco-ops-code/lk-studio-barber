@@ -84,6 +84,88 @@ async function api(path, opts = {}) {
   return data;
 }
 
+/* ── Envoi de la carte de fidélité au salon : image PNG dessinée + partage du téléphone ── */
+function loadImg(src) {
+  return new Promise((resolve) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = () => resolve(null); im.src = src; });
+}
+async function drawLoyaltyCard(me) {
+  const L = me.loyalty; const H = me.holder || {};
+  const W = 1012, Hh = 638, c = document.createElement('canvas'); c.width = W; c.height = Hh;
+  const x = c.getContext('2d');
+  const round = (px, py, w, h, r) => { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); };
+  let g = x.createLinearGradient(0, 0, W, Hh); g.addColorStop(0, '#1d1811'); g.addColorStop(.55, '#0b0a08'); g.addColorStop(1, '#17120a');
+  round(0, 0, W, Hh, 44); x.fillStyle = g; x.fill(); x.save(); x.clip();
+  x.strokeStyle = 'rgba(212,175,55,.07)'; x.lineWidth = 2;
+  for (let r = 40; r < 1400; r += 16) { x.beginPath(); x.arc(W * 1.15, -Hh * .2, r, 0, Math.PI * 2); x.stroke(); }
+  x.restore();
+  round(2, 2, W - 4, Hh - 4, 42); x.strokeStyle = 'rgba(212,175,55,.6)'; x.lineWidth = 3; x.stroke();
+  const gold = x.createLinearGradient(0, 40, 0, 120); gold.addColorStop(0, '#fff1bf'); gold.addColorStop(.7, '#d4af37'); gold.addColorStop(1, '#a8821f');
+  const logo = await loadImg('/assets/mark-gold.webp');
+  if (logo) x.drawImage(logo, 52, 44, 86, 86 * logo.height / logo.width);
+  x.fillStyle = gold; x.font = '700 40px system-ui, sans-serif'; x.textBaseline = 'alphabetic';
+  x.fillText('LK STUDIO', 156, 88); x.fillStyle = 'rgba(243,228,176,.65)'; x.font = '500 20px system-ui, sans-serif'; x.fillText('B A R B E R S H O P', 158, 118);
+  x.textAlign = 'right'; x.fillStyle = 'rgba(243,228,176,.8)'; x.font = '600 22px system-ui, sans-serif'; x.fillText(t('loyaltyTitle').toUpperCase(), W - 52, 84); x.textAlign = 'left';
+  // puce dorée
+  const cg = x.createLinearGradient(52, 170, 142, 238); cg.addColorStop(0, '#f6e3a1'); cg.addColorStop(.5, '#c9a13a'); cg.addColorStop(1, '#8f6d1c');
+  round(52, 170, 92, 68, 12); x.fillStyle = cg; x.fill();
+  x.strokeStyle = 'rgba(60,40,5,.5)'; x.lineWidth = 2; round(70, 184, 56, 40, 6); x.stroke();
+  x.beginPath(); x.moveTo(98, 184); x.lineTo(98, 224); x.stroke();
+  // tampons
+  const n = L.every, size = n > 6 ? 54 : 78, gap = n > 6 ? 12 : 20, y0 = 330;
+  for (let i = 0; i < n; i++) {
+    const cx = 52 + size / 2 + i * (size + gap), on = i < L.stamps;
+    x.beginPath(); x.arc(cx, y0, size / 2, 0, Math.PI * 2);
+    if (on) { const sg = x.createRadialGradient(cx - size * .15, y0 - size * .2, 2, cx, y0, size / 2); sg.addColorStop(0, '#fff0b5'); sg.addColorStop(.55, '#d4af37'); sg.addColorStop(1, '#9c7a1e'); x.fillStyle = sg; x.fill();
+      x.fillStyle = '#1a1408'; x.font = `700 ${size * .42}px system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('✂', cx, y0 + 2); }
+    else { x.setLineDash([7, 6]); x.strokeStyle = 'rgba(212,175,55,.55)'; x.lineWidth = 3; x.stroke(); x.setLineDash([]);
+      x.fillStyle = 'rgba(243,228,176,.45)'; x.font = `600 ${size * .3}px system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), cx, y0 + 1); }
+  }
+  const ready = L.rewardsAvailable > 0, sx = W - 52 - 70;
+  x.beginPath(); x.arc(sx, y0, 70, 0, Math.PI * 2);
+  if (ready) { const sg = x.createRadialGradient(sx - 15, y0 - 20, 4, sx, y0, 70); sg.addColorStop(0, '#fff3c4'); sg.addColorStop(.5, '#e0bb48'); sg.addColorStop(1, '#a88320'); x.shadowColor = 'rgba(240,215,122,.7)'; x.shadowBlur = 30; x.fillStyle = sg; x.fill(); x.shadowBlur = 0; }
+  else { x.strokeStyle = 'rgba(212,175,55,.6)'; x.lineWidth = 3; x.stroke(); }
+  x.fillStyle = ready ? '#1a1408' : '#d4af37'; x.font = '800 34px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(`−${L.percent}%`, sx, y0 + 2);
+  // titulaire
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  x.fillStyle = 'rgba(243,228,176,.55)'; x.font = '600 18px system-ui, sans-serif'; x.fillText(t('cardHolder').toUpperCase(), 52, 520);
+  x.fillStyle = '#f3e4b0'; x.font = '600 36px system-ui, sans-serif'; x.fillText((H.name || t('cardMember')).toUpperCase(), 52, 568);
+  x.textAlign = 'right';
+  x.fillStyle = 'rgba(243,228,176,.55)'; x.font = '600 18px system-ui, sans-serif';
+  x.fillText(`${t('cardProgress', L.stamps, L.every)}  ·  № ${H.cardNo || '0000'}`, W - 52, 520);
+  x.fillStyle = '#f3e4b0'; x.font = '600 36px ui-monospace, Menlo, monospace'; x.fillText(H.phoneMasked || '', W - 52, 568);
+  x.fillStyle = 'rgba(243,228,176,.4)'; x.font = '500 16px system-ui, sans-serif';
+  x.fillText(new Date().toLocaleDateString(typeof lkLocale === 'function' ? lkLocale() : 'ru-RU'), W - 52, 606);
+  return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+}
+async function sendLoyaltyCard(me, btn) {
+  const L = me.loyalty; const H = me.holder || {};
+  const text = t('cardShareText', H.name || '', H.phoneMasked || '', L.stamps, L.every, H.cardNo || '');
+  btn.disabled = true;
+  try {
+    const blob = await drawLoyaltyCard(me);
+    const file = blob && new File([blob], `LK-Studio-card-${H.cardNo || 'client'}.png`, { type: 'image/png' });
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], text, title: 'LK Studio' });
+      return;
+    }
+    // Ordinateur ou navigateur sans partage d'image : on enregistre l'image et on ouvre la messagerie du salon
+    if (blob) {
+      const url = URL.createObjectURL(blob);
+      const link = Object.assign(document.createElement('a'), { href: url, download: file.name });
+      document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+    const so = settings.socials || {};
+    const target = realSetting(so.whatsapp) ? withText(so.whatsapp, text) : realSetting(so.telegram) ? so.telegram : '';
+    if (target) window.open(target, '_blank', 'noopener');
+    toast(t('cardSaved'), 'success');
+  } catch (e) {
+    if (e?.name !== 'AbortError') { console.error('[carte]', e); toast(t('cardSendError'), 'error'); }
+  } finally { btn.disabled = false; }
+}
+function withText(waUrl, text) {
+  try { const u = new URL(waUrl); u.searchParams.set('text', text); return u.toString(); } catch { return waUrl; }
+}
+
 function toast(message, type = 'info') {
   const el = document.createElement('div');
   el.className = `toast ${type}`;
@@ -329,6 +411,7 @@ const ICONS = {
   users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.5 2.2 4.5 5"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   ticket: '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+  share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
   wallet: '<rect x="3.5" y="6" width="17" height="13" rx="2"/><path d="M3.5 10h17M16 14.5h1.5"/>',
 };
 function icon(name, size = 18) {
@@ -1155,6 +1238,7 @@ function renderMySpace() {
             </span>
           </span>
         </button>
+        <button type="button" class="btn btn-secondary btn-sm lkc-send js-card-send">${icon('share', 16)} ${esc(t('cardSend'))}</button>
         <div class="small lkc-status ${ready ? 'bonus-ready' : ''}">${esc(ready ? t('loyaltyReady', L.percent) : t('loyaltyLeft', L.every - L.stamps, L.percent))}</div>
         ${(me.subscriptions || []).length ? `<div class="small muted-note">${t('loyaltySubNote')}</div>` : ''}
       </div>`);
@@ -1175,6 +1259,7 @@ function renderMySpace() {
 
   card.hidden = parts.length === 0;
   $('mySpaceBody').innerHTML = parts.join('');
+  $('mySpaceBody').querySelectorAll('.js-card-send').forEach((btn) => btn.addEventListener('click', () => sendLoyaltyCard(me, btn)));
   // Carte de fidélité : retournement au toucher, léger relief qui suit le doigt / la souris
   $('mySpaceBody').querySelectorAll('.lkc').forEach((card) => {
     card.addEventListener('click', () => {
