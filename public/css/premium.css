@@ -1648,3 +1648,44 @@ body.is-scrolled .topbar-brand img { height: 36px; width: auto; }
   .lkc-grid.is-multi .lkc-front, .lkc-grid.is-multi .lkc-flat .lkc-face { padding: 13px 15px 11px; }
   .lkc-grid.is-multi .lkc-friend-txt { font-size: .74rem; }
 }
+
+/* ══ Thème clair épuré « papier chaud » ══
+   Même logique que le sombre : moins de bruit, moins d'éblouissement.
+   - plus de blanc pur : fond ivoire doux, sections crème, éléments à peine plus clairs ;
+   - encre brun-noir au lieu du noir dur (contraste toujours ≥ 4,5:1) ;
+   - plus de grain, plus de taches dorées : un seul halo très léger, photo presque invisible. */
+[data-theme="light"] {
+  --bg: #efeae1;
+  --surface: #f8f5ef;
+  --surface-2: #f5f1ea;
+  --surface-3: #ece6db;
+  --text: #2b2620;          /* 13:1 sur #f8f5ef */
+  --text-muted: #675f54;    /* 5,6:1 sur #f8f5ef, 5,1:1 sur #efeae1 */
+  --border: #e2dacb;
+  --shadow: 0 2px 14px rgba(70, 52, 20, 0.05);
+  --shadow-lg: 0 10px 30px rgba(70, 52, 20, 0.08);
+  --cal-disabled: #ebe5da;
+  --glass-bg: rgba(248, 245, 239, 0.86);
+  --glass-bg-strong: rgba(249, 246, 240, 0.95);
+  --glass-item: rgba(252, 250, 246, 0.75);
+  --glass-line: rgba(255, 255, 255, 0.55);
+  --glass-edge: rgba(110, 85, 30, 0.11);
+  --glass-shadow: 0 6px 24px rgba(70, 52, 20, 0.06);
+  --glass-blur: 12px;
+  --ambient-photo: 0.05;
+  --ambient-base: #efeae1;
+}
+[data-theme="light"] body {
+  background: radial-gradient(80% 40% at 50% -10%, rgba(212, 175, 55, 0.07), transparent 70%), var(--ambient-base);
+}
+[data-theme="light"] body::before { display: none; }
+[data-theme="light"] body::after { background: none; }
+[data-theme="light"] .app::before { filter: blur(60px) saturate(.8); }
+[data-theme="light"] .topbar { background: rgba(244, 240, 232, 0.9); }
+[data-theme="light"] .sticky-cta { background: rgba(244, 240, 232, 0.95); }
+[data-theme="light"] .theme-toggle { background: #f8f5ef; color: var(--text); }
+[data-theme="light"] .sidebar { background: linear-gradient(180deg, #f6f2ea 0%, #eee8dd 100%); }
+[data-theme="light"] .nav-btn { color: #4d463d; }
+/* Éléments à l'intérieur des sections : relief discret, pas de blanc sur blanc */
+[data-theme="light"] .service-card { background: var(--glass-item); border-color: rgba(110, 85, 30, 0.10); box-shadow: none; }
+[data-theme="light"] .service-card:hover { border-color: rgba(122, 92, 14, 0.35); }
