@@ -108,6 +108,31 @@ function readStore() {
   return data;
 }
 
+/* Codes d'invitation « Приведи друга » : un code court par client, pour ne pas devoir donner son numéro.
+   Gardés hors de settings (jamais envoyés au public). */
+const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function refCodeFor(store, phone) {
+  if (!store.refCodes) store.refCodes = {};
+  if (store.refCodes[phone]) return { code: store.refCodes[phone], created: false };
+  const used = new Set(Object.values(store.refCodes));
+  let code;
+  do { code = 'LK-' + Array.from(crypto.randomBytes(5), (b) => REF_ALPHABET[b % REF_ALPHABET.length]).join(''); } while (used.has(code));
+  store.refCodes[phone] = code;
+  return { code, created: true };
+}
+/* Champ « ami qui vous a invité » : numéro de téléphone OU code LK-XXXXX. Renvoie le téléphone du parrain, '' si vide, null si invalide. */
+function resolveReferrer(store, raw) {
+  const v = String(raw || '').trim();
+  if (!v) return '';
+  const m = v.toUpperCase().replace(/\s+/g, '').match(/^LK-?([A-Z2-9]{5})$/);
+  if (m) {
+    const code = 'LK-' + m[1];
+    const hit = Object.entries(store.refCodes || {}).find(([, c]) => c === code);
+    return hit ? hit[0] : 'code-inconnu';
+  }
+  return normalizePhone(v) || null;
+}
+
 function writeStore(data) {
   fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
 }
@@ -265,11 +290,11 @@ app.post('/api/offers/preview', (req, res) => {
   const serviceId = clean(body.serviceId, 40);
   const userId = clean(body.userId, 100);
   const refRaw = clean(body.referrerPhone, 30);
-  const referrerPhone = refRaw ? normalizePhone(refRaw) : null;
   if (!phone || !serviceId) return res.status(400).json({ error: 'Champs requis manquants' });
-  if (refRaw && !referrerPhone) return res.status(400).json({ error: 'Numéro du parrain invalide', field: 'referrer' });
 
   const store = purgeExpiredPending(readStore());
+  const referrerPhone = resolveReferrer(store, refRaw);
+  if (refRaw && !referrerPhone) return res.status(400).json({ error: 'Numéro du parrain invalide', field: 'referrer' });
   const offer = offersLib.computeOffer(store, { phone, serviceId, referrerPhone, today: salonDateISO() });
   if (!offer) return res.status(400).json({ error: 'Prestation inconnue' });
 
@@ -523,7 +548,7 @@ app.post('/api/create-booking-intent', async (req, res) => {
   const serviceId = clean(body.serviceId, 40);
   const consent = body.consent === true; // case « согласие на обработку ПДн » (152-ФЗ, ст. 9)
   const refRaw = clean(body.referrerPhone, 30);
-  const referrerPhone = refRaw ? normalizePhone(refRaw) : null;
+  let referrerPhone = null; // résolu plus bas (numéro ou code LK-XXXXX), une fois le stockage lu
 
   if (!DATE_RE.test(date) || !TIME_RE.test(time) || userId.length < 8 || !phone || !serviceId) {
     return res.status(400).json({ error: 'Champs requis manquants ou invalides' });
@@ -551,6 +576,8 @@ app.post('/api/create-booking-intent', async (req, res) => {
     return res.status(409).json({ error: 'Hors des horaires du salon', code: 'closed' });
   }
 
+  referrerPhone = resolveReferrer(store, refRaw);
+  if (refRaw && !referrerPhone) return res.status(400).json({ error: 'Numéro du parrain invalide', field: 'referrer' });
   // Prix et réduction toujours calculés par le serveur (jamais repris du navigateur).
   const offer = offersLib.computeOffer(store, { phone, serviceId, referrerPhone, today: salonDateISO() });
   if (!offer) return res.status(400).json({ error: 'Prestation inconnue' });
@@ -1164,6 +1191,9 @@ app.get('/api/me', (req, res) => {
     since: (mineBk[0]?.createdAt || own[own.length - 1].at || '').slice(0, 7), // AAAA-MM
     cardNo: digits.slice(-4).padStart(4, '0'),
   };
+  const ref = refCodeFor(store, phone);
+  if (ref.created) writeStore(store);
+  holder.refCode = ref.code;
   res.json({ known: true, ...offersLib.loyaltyStatus(store, phone, today), holder, subscriptions, priority: subsLib.hasPriority(store, { phone, userId, today }) });
 });
 
@@ -1281,6 +1311,7 @@ app.delete('/api/admin/clients/:phone', requireAdmin, (req, res) => {
     if (b.discount?.referrerPhone === phone) b.discount.referrerPhone = anon;
   }
   delete store.clientNotes[phone];
+  if (store.refCodes) delete store.refCodes[phone];
   writeStore(store);
   notifications.appendLog({ channel: 'admin', to: 'salon', subject: 'Données client supprimées (152-ФЗ)', body: `${count} réservation(s) anonymisée(s).`, status: 'info' });
   res.json({ ok: true, count });
