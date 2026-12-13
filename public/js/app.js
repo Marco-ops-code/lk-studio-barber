@@ -100,10 +100,15 @@ async function drawLoyaltyCard(me) {
   x.restore();
   round(2, 2, W - 4, Hh - 4, 42); x.strokeStyle = 'rgba(212,175,55,.6)'; x.lineWidth = 3; x.stroke();
   const gold = x.createLinearGradient(0, 40, 0, 120); gold.addColorStop(0, '#fff1bf'); gold.addColorStop(.7, '#d4af37'); gold.addColorStop(1, '#a8821f');
-  const logo = await loadImg('/assets/mark-gold.webp');
-  if (logo) x.drawImage(logo, 52, 44, 86, 86 * logo.height / logo.width);
+  const logo = await loadImg('/assets/logo-full-gold.webp');
+  if (logo) {
+    // filigrane : grand logo pâle à droite, puis petit logo net en haut à gauche
+    x.save(); x.globalAlpha = 0.07; const wh = Hh * 1.05, ww = wh * logo.width / logo.height;
+    x.drawImage(logo, W - ww * 0.82, (Hh - wh) / 2, ww, wh); x.restore();
+    x.drawImage(logo, 44, 30, 100, 100 * logo.height / logo.width);
+  }
   x.fillStyle = gold; x.font = '700 40px system-ui, sans-serif'; x.textBaseline = 'alphabetic';
-  x.fillText('LK STUDIO', 156, 88); x.fillStyle = 'rgba(243,228,176,.65)'; x.font = '500 20px system-ui, sans-serif'; x.fillText('B A R B E R S H O P', 158, 118);
+  x.fillText('LK STUDIO', 160, 88); x.fillStyle = 'rgba(243,228,176,.65)'; x.font = '500 20px system-ui, sans-serif'; x.fillText('B A R B E R S H O P', 162, 118);
   x.textAlign = 'right'; x.fillStyle = 'rgba(243,228,176,.8)'; x.font = '600 22px system-ui, sans-serif'; x.fillText(t('loyaltyTitle').toUpperCase(), W - 52, 84); x.textAlign = 'left';
   // puce dorée
   const cg = x.createLinearGradient(52, 170, 142, 238); cg.addColorStop(0, '#f6e3a1'); cg.addColorStop(.5, '#c9a13a'); cg.addColorStop(1, '#8f6d1c');
@@ -1247,10 +1252,10 @@ function renderMySpace() {
       <div class="lkc-wrap">
         <button type="button" class="lkc ${ready ? 'is-ready' : ''}" aria-pressed="false" aria-label="${esc(t('loyaltyTitle'))} — ${L.stamps}/${L.every}. ${esc(t('cardFlip'))}">
           <span class="lkc-inner">
-            <span class="lkc-face lkc-front">
+            <span class="lkc-face lkc-front"><span class="lkc-wm" aria-hidden="true"></span>
               <span class="lkc-shine" aria-hidden="true"></span>
               <span class="lkc-top">
-                <span class="lkc-brand"><img src="/assets/mark-gold.webp" alt="" width="34" height="31" /><span><strong>LK STUDIO</strong><small>BARBERSHOP</small></span></span>
+                <span class="lkc-brand"><img src="/assets/logo-full-gold.webp" alt="" width="52" height="43" /><span><strong>LK STUDIO</strong><small>BARBERSHOP</small></span></span>
                 <span class="lkc-kind">${esc(t('loyaltyTitle'))}</span>
               </span>
               <span class="lkc-chip" aria-hidden="true"></span>
@@ -1260,14 +1265,14 @@ function renderMySpace() {
                 <span class="lkc-no"><small>${since ? esc(t('cardSince')) + ' ' + since : '&nbsp;'}</small><strong>${esc(H.phoneMasked || '•• •• ••')}</strong></span>
               </span>
             </span>
-            <span class="lkc-face lkc-back" aria-hidden="true">
+            <span class="lkc-face lkc-back" aria-hidden="true"><span class="lkc-wm" aria-hidden="true"></span>
               <span class="lkc-stripe"></span>
               <span class="lkc-rules">
                 <strong>${esc(t('cardRule', L.every, L.percent))}</strong>
                 <span>${esc(t('cardAuto'))}</span>
                 <span>${esc(t('cardTotal', L.totalVisits || 0))} · ${esc(t('cardRewards', L.rewardsUsed || 0))}</span>
               </span>
-              <span class="lkc-back-foot"><img src="/assets/mark-gold.webp" alt="" width="26" height="24" /> № ${esc(H.cardNo || '0000')}-${String(L.every).padStart(2, '0')}</span>
+              <span class="lkc-back-foot"><img src="/assets/logo-full-gold.webp" alt="" width="36" height="30" /> № ${esc(H.cardNo || '0000')}-${String(L.every).padStart(2, '0')}</span>
             </span>
           </span>
         </button>
@@ -1284,9 +1289,9 @@ function renderMySpace() {
     parts.push(`
       <div class="lkc-wrap">
         <div class="lkc lkc-flat lkc-friend ${ready ? 'is-ready' : ''}" role="group" aria-label="${esc(t('friendTitle'))}">
-          <span class="lkc-face">
+          <span class="lkc-face"><span class="lkc-wm" aria-hidden="true"></span>
             <span class="lkc-top">
-              <span class="lkc-brand"><img src="/assets/mark-gold.webp" alt="" width="34" height="31" /><span><strong>LK STUDIO</strong><small>BARBERSHOP</small></span></span>
+              <span class="lkc-brand"><img src="/assets/logo-full-gold.webp" alt="" width="52" height="43" /><span><strong>LK STUDIO</strong><small>BARBERSHOP</small></span></span>
               <span class="lkc-kind">${esc(t('friendTitle'))}</span>
             </span>
             <span class="lkc-friend-mid">
@@ -1308,9 +1313,9 @@ function renderMySpace() {
     parts.push(`
       <div class="lkc-wrap">
         <div class="lkc lkc-flat lkc-credit" role="group" aria-label="${esc(t('creditTitle'))}">
-          <span class="lkc-face">
+          <span class="lkc-face"><span class="lkc-wm" aria-hidden="true"></span>
             <span class="lkc-top">
-              <span class="lkc-brand"><img src="/assets/mark-gold.webp" alt="" width="34" height="31" /><span><strong>LK STUDIO</strong><small>BARBERSHOP</small></span></span>
+              <span class="lkc-brand"><img src="/assets/logo-full-gold.webp" alt="" width="52" height="43" /><span><strong>LK STUDIO</strong><small>BARBERSHOP</small></span></span>
               <span class="lkc-kind">${esc(t('creditTitle'))}</span>
             </span>
             <span class="lkc-credit-mid"><small>${esc(t('creditBalance'))}</small><span class="lkc-big">${esc(money(me.credit))}</span></span>
