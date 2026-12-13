@@ -1155,3 +1155,12 @@ body.is-admin .label-client { display: none; }
   .contact-row { flex-direction: column; gap: 4px; }
   .contact-row strong { text-align: left; padding-left: 26px; }
 }
+
+/* ── Point 29 : boutons à taille naturelle sur tablette ──
+   Sous 768 px le CTA s'étirait (jusqu'à 611 px de large sur iPad) ;
+   pleine largeur gardée seulement sur téléphone (≤ 480 px). */
+.hero-actions .hero-cta { min-height: 52px; }
+@media (min-width: 481px) { .hero-actions .hero-cta { flex: 0 0 auto; min-width: 220px; padding: 0 36px; } }
+@media (min-width: 481px) and (max-width: 1023px) {
+  .service-lock .btn { width: auto; min-width: 240px; align-self: flex-start; padding: 0 28px; }
+}
