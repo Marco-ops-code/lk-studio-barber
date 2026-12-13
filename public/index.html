@@ -151,31 +151,42 @@
         </div>
         <!-- RÉSERVATION -->
         <section id="panel-reserve" class="panel active">
-          <div class="welcome-banner welcome-hero animate-in">
+          <div class="welcome-banner welcome-hero hx animate-in">
             <div class="welcome-hero-bg" aria-hidden="true">
               <img src="/assets/hero-barber.jpg" alt="" class="welcome-hero-img" width="1920" height="1080" loading="eager" />
             </div>
             <div class="welcome-hero-overlay" aria-hidden="true"></div>
-            <div class="welcome-grain" aria-hidden="true"></div>
-            <div class="welcome-content">
-              <p class="hero-kicker" data-i18n="eyebrow">Точность · Стиль · Уверенность</p>
-              <h2 class="hero-title" id="heroTitle" data-i18n="heroTitle">Мужские стрижки и борода в Волгограде</h2>
-              <p id="heroSub" class="hero-sub"></p>
-              <p class="closure-notice" id="closureNotice" role="status" hidden></p>
-              <ul class="hero-facts" id="heroFacts">
-                <li id="heroNextSlot" hidden></li>
-                <li id="scheduleHint"></li>
-              </ul>
-              <div class="salon-info" id="salonInfo"></div>
-              <!-- Action principale : réserver -->
-              <div class="hero-actions">
-                <button id="heroBookBtn" class="btn btn-primary hero-cta" type="button" data-i18n="bookNow">Записаться</button>
-                <span class="hero-from" id="heroFrom"></span>
+            <div class="hx-grid">
+              <!-- Signature : le portrait du maître -->
+              <figure class="hx-portrait">
+                <picture>
+                  <source media="(max-width: 768px)" srcset="/assets/barber-portrait-sm.webp" />
+                  <img src="/assets/barber-portrait.webp" alt="" width="720" height="900" loading="eager" decoding="async" />
+                </picture>
+                <figcaption class="hx-sign"><small data-i18n="heroMaster">Ваш мастер</small><strong id="heroBarberName"></strong></figcaption>
+              </figure>
+              <div class="welcome-content">
+                <img src="/assets/logo-full-gold.webp" alt="" class="hx-logo" width="96" height="80" />
+                <p class="hero-kicker" data-i18n="eyebrow">Точность · Стиль · Уверенность</p>
+                <h2 class="hero-title" id="heroTitle" data-i18n="heroTitle">Мужские стрижки и борода в Волгограде</h2>
+                <p id="heroSub" class="hero-sub"></p>
+                <p class="closure-notice" id="closureNotice" role="status" hidden></p>
+                <ul class="hero-facts" id="heroFacts">
+                  <li id="heroNextSlot" class="hx-slots" hidden></li>
+                </ul>
+                <!-- Action principale : réserver -->
+                <div class="hero-actions">
+                  <button id="heroBookBtn" class="btn btn-primary hero-cta" type="button" data-i18n="bookNow">Записаться</button>
+                  <span class="hero-from" id="heroFrom"></span>
+                </div>
               </div>
             </div>
+            <!-- Barre d'infos : horaires du jour, téléphone, adresse -->
+            <div class="hx-bar">
+              <span id="scheduleHint" class="hx-bar-item"></span>
+              <div class="salon-info" id="salonInfo"></div>
+            </div>
           </div>
-
-
 
           <!-- « Моя запись » : uniquement si le client a une réservation à venir -->
           <div class="card my-booking animate-in" id="myBookingCard" hidden>
