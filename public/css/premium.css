@@ -1821,3 +1821,43 @@ body:not(.is-admin):not(.is-scrolled) .topbar .lang-toggle { color: #f5ecd2; bac
   }
 }
 .hx .welcome-hero-img { transform: none; animation: none; }
+
+/* ══ Portrait sous verre bombé (remplace le fondu) ══ */
+body:not(.is-admin) .hx-portrait img, .hx-portrait img { -webkit-mask: none !important; mask: none !important; }
+.hx-portrait { display: flex; align-items: center; justify-content: center; padding: 34px 34px 34px 10px; align-self: center !important; min-height: 0 !important; }
+.hx-portrait picture { position: relative; display: block; width: min(100%, 380px); height: auto !important; aspect-ratio: 4 / 5;
+  border-radius: 30px; overflow: hidden; isolation: isolate; transform: translateZ(0);
+  box-shadow:
+    0 34px 70px -24px rgba(0, 0, 0, .85),
+    0 0 0 1px rgba(255, 236, 170, .28),
+    0 0 0 7px rgba(255, 255, 255, .04),
+    0 0 46px rgba(212, 175, 55, .16); }
+.hx-portrait picture img { width: 100%; height: 100% !important; min-height: 0 !important; object-fit: cover; object-position: 50% 28%;
+  transform: scale(1.06); }  /* léger effet loupe de la lentille */
+/* Reflet de la vitre bombée : éclat en haut à gauche + bande courbe + bords assombris */
+.hx-portrait picture::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+  background:
+    radial-gradient(120% 65% at 18% -6%, rgba(255, 255, 255, .34), rgba(255, 255, 255, .08) 38%, transparent 56%),
+    linear-gradient(118deg, transparent 52%, rgba(255, 255, 255, .10) 60%, transparent 70%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), inset 0 2px 1px rgba(255, 255, 255, .35),
+    inset 0 -40px 70px -10px rgba(0, 0, 0, .55), inset 0 0 50px rgba(0, 0, 0, .35); }
+.hx-portrait picture::after { content: ''; position: absolute; left: 8%; right: 8%; top: 5px; height: 34%; z-index: 3; pointer-events: none;
+  border-radius: 50% 50% 46% 46% / 70% 70% 30% 30%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0)); }
+/* Signature sur une plaque de verre, dans le cadre */
+.hx-sign { position: absolute; z-index: 4; text-align: left; padding: 9px 14px; border-radius: 14px;
+  background: rgba(10, 8, 5, .42); -webkit-backdrop-filter: blur(10px) saturate(1.3); backdrop-filter: blur(10px) saturate(1.3);
+  border: 1px solid rgba(255, 236, 170, .22); text-shadow: none; }
+@media (min-width: 769px) {
+  .hx-portrait { position: relative; }
+  .hx-sign { left: auto; right: max(48px, calc(50% - 190px + 14px)); top: auto; bottom: 50px; }
+}
+@media (max-width: 768px) {
+  body:not(.is-admin) .hx-portrait, .hx-portrait { height: auto !important; padding: 10px 20px 0; position: relative; }
+  .hx-portrait picture { width: 100%; max-width: 420px; aspect-ratio: auto; height: 280px !important; border-radius: 24px; }
+  .hx-portrait picture img { object-position: 50% 32%; }
+  .hx-sign { left: 34px; right: auto; top: auto; bottom: 14px; }
+  .hx-sign strong { font-size: 1.1rem; }
+  body:not(.is-admin) .hx .welcome-content, .hx .welcome-content { margin-top: 0; padding-top: 20px; }
+}
+@media (max-width: 360px) { .hx-portrait picture { height: 220px !important; } }
