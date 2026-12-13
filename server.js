@@ -10,6 +10,7 @@ const notifications = require('./lib/notifications');
 const schedule = require('./lib/schedule');
 const { salonDateISO, salonTimeHM, minutesUntil, normalizePhone } = require('./lib/locale');
 const offersLib = require('./lib/offers');
+const subsLib = require('./lib/subscriptions');
 const telegram = require('./lib/telegram');
 const alerts = require('./lib/alerts');
 const legal = require('./lib/legal');
@@ -81,6 +82,7 @@ function readStore() {
   const data = JSON.parse(raw);
   if (!data.blockedSlots) data.blockedSlots = [];
   if (!data.closures) data.closures = [];
+  if (!data.subscriptions) data.subscriptions = [];
   // Délai pour payer l'acompte SBP : passe une seule fois à 10 min ; ensuite, le choix fait dans l'admin est respecté
   if (!data.settings.depositHold10) { data.settings.depositHoldMin = 10; data.settings.depositHold10 = true; }
   // Horaires : format « HH:MM » (demi-heures possibles), repris des anciennes heures entières si besoin
@@ -234,6 +236,7 @@ app.get('/api/settings', (_req, res) => {
     stripePublishableKey: payments.getPublishableKey(),
     paymentMode: paymentMode(),
     offers: offersLib.getOffers(store.settings),
+    plans: subsLib.getPlans(store.settings),
     scheduleLabel: schedule.cycleLabel(store.settings),
     closures: publicClosures(store),
   });
@@ -256,6 +259,16 @@ app.post('/api/offers/preview', (req, res) => {
   if (!offer) return res.status(400).json({ error: 'Prestation inconnue' });
 
   const knownDevice = store.bookings.some((b) => b.phone === phone && ownsBooking(b, userId));
+  const date = DATE_RE.test(clean(body.date, 10)) ? clean(body.date, 10) : salonDateISO();
+  const sub = userId ? subsLib.findUsable(store, { phone, userId, serviceId, date, today: salonDateISO() }) : null;
+  if (sub) {
+    const v = subsLib.view(sub, store.bookings, salonDateISO());
+    return res.json({
+      price: offer.price, discount: null, total: 0, deposit: 0, credit: offer.credit, creditUsed: 0, payAtSalon: 0,
+      referral: null, progress: knownDevice ? offer.progress : null,
+      subscription: { planName: v.planName, remaining: v.remaining, visits: v.visits, endsAt: v.endsAt },
+    });
+  }
   res.json({
     price: offer.price,
     discount: offer.discount ? { type: offer.discount.type, percent: offer.discount.percent || null, amount: offer.discount.amount } : null,
@@ -300,6 +313,7 @@ app.get('/api/bookings', (req, res) => {
           pendingUntil: b.pendingUntil || null, clientPaidAt: b.clientPaidAt || null,
           price: b.price ?? null, discount: b.discount ? { type: b.discount.type, amount: b.discount.amount, percent: b.discount.percent || null } : null, total: b.total ?? null,
           creditUsed: b.creditUsed || 0, depositCredit: b.depositCredit || 0,
+          subscription: b.subscriptionId ? (b.subscriptionName || true) : null,
         }
         : { date: b.date, time: b.time, status: b.status }))
   );
@@ -406,14 +420,27 @@ app.get('/api/admin/clients', requireAdmin, (_req, res) => {
       serviceId: b.serviceId || null,
       serviceName: b.serviceName || null,
       paymentMethod: b.paymentMethod || null,
+      subscription: b.subscriptionName || null,
+      discount: b.discount?.type || null,
     });
     if (!c.lastVisit || b.date > c.lastVisit) c.lastVisit = b.date;
   }
 
+  const today = salonDateISO();
+  for (const sub of store.subscriptions) {
+    if (sub.cancelledAt || String(sub.phone).startsWith('supprimé-') || map.has(sub.phone)) continue;
+    map.set(sub.phone, { phone: sub.phone, name: sub.name || '', email: '', visits: 0, lastVisit: null, notes: store.clientNotes[sub.phone] || '', history: [] });
+  }
   const clients = [...map.values()]
     .map((c) => ({
       ...c,
       history: c.history.sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time)),
+      fidelity: offersLib.loyaltyStatus(store, c.phone, today),
+      subscriptions: store.subscriptions
+        .filter((sub) => sub.phone === c.phone)
+        .map((sub) => subsLib.view(sub, store.bookings, today, { admin: true }))
+        .filter((v) => v.status !== 'cancelled' && v.status !== 'unpaid')
+        .sort((a, b) => (b.endsAt || b.createdAt).localeCompare(a.endsAt || a.createdAt)),
     }))
     .sort((a, b) => (b.lastVisit || '').localeCompare(a.lastVisit || ''));
 
@@ -520,6 +547,26 @@ app.post('/api/create-booking-intent', async (req, res) => {
   }
 
   const bookingId = uuidv4();
+
+  // Abonnement actif (depuis cet appareil) : réservation confirmée tout de suite, sans acompte.
+  const sub = subsLib.findUsable(store, { phone, userId, serviceId: offer.serviceId, date, today: salonDateISO() });
+  if (sub) {
+    const booking = {
+      id: bookingId, date, time, userId, phone, name, email,
+      serviceId: offer.serviceId, serviceName: offer.serviceName, price: offer.price,
+      discount: null, total: 0, creditUsed: 0, subscriptionId: sub.id, subscriptionName: sub.planName,
+      consentAt: new Date().toISOString(), consentVersion: legal.CONSENT_VERSION,
+      status: 'confirmed', paymentMethod: 'subscription', paidAmount: 0,
+      createdAt: new Date().toISOString(), confirmedAt: new Date().toISOString(),
+    };
+    store.bookings.push(booking);
+    writeStore(store);
+    if (store.settings.notificationsEnabled !== false) notifications.notifyBooking('confirmation', booking, store.settings);
+    alerts.subscriptionBooking(booking, subsLib.view(sub, store.bookings, salonDateISO()), store.settings);
+    const v = subsLib.view(sub, store.bookings, salonDateISO());
+    return res.json({ bookingId, paymentMode: 'subscription', booking, subscription: { planName: v.planName, remaining: v.remaining, endsAt: v.endsAt } });
+  }
+
   const mode = paymentMode();
   // Virement SBP : délai court pour ne pas bloquer le créneau d'un autre client (réglable dans l'admin, 10 min par défaut).
   const holdSec = mode === 'manual'
@@ -695,6 +742,12 @@ app.post('/api/cancel-booking', async (req, res) => {
   booking.depositCredit = paid && inTime ? (Number(booking.paidAmount) || Number(store.settings.depositAmount) || 0) : 0;
   booking.creditForfeited = !inTime && Boolean(booking.creditUsed);
   booking.depositLost = paid && !inTime ? (Number(booking.paidAmount) || Number(store.settings.depositAmount) || 0) : 0;
+  if (booking.subscriptionId) {
+    // Abonnement : pas d'acompte. À temps → visite rendue ; trop tard → visite perdue.
+    booking.depositCredit = 0;
+    booking.depositLost = 0;
+    booking.subscriptionForfeited = !inTime;
+  }
   writeStore(store);
 
   if (store.settings.notificationsEnabled !== false) {
@@ -708,6 +761,7 @@ app.post('/api/cancel-booking', async (req, res) => {
     inTime,
     creditKept: booking.depositCredit + (inTime ? Number(booking.creditUsed) || 0 : 0),
     depositLost: booking.depositLost,
+    subscription: booking.subscriptionId ? { visitReturned: inTime } : null,
   });
 });
 
@@ -808,6 +862,9 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
       telegram: httpsOnly(so.telegram), vk: httpsOnly(so.vk), whatsapp: httpsOnly(so.whatsapp),
     };
   }
+  if (Array.isArray(req.body.plans)) {
+    store.settings.plans = subsLib.normalizePlans(req.body.plans, store.settings.services || []);
+  }
   if (req.body.offers && typeof req.body.offers === 'object') {
     const o = req.body.offers;
     const num = (v, min, max, def) => Math.min(max, Math.max(min, Number.isFinite(Number(v)) ? Math.round(Number(v)) : def));
@@ -825,6 +882,7 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     stripePublishableKey: payments.getPublishableKey(),
     paymentMode: paymentMode(),
     offers: offersLib.getOffers(store.settings),
+    plans: subsLib.getPlans(store.settings),
     scheduleLabel: schedule.cycleLabel(store.settings),
     closures: publicClosures(store),
   });
@@ -918,11 +976,147 @@ app.delete('/api/admin/bookings/:id', requireAdmin, async (req, res) => {
   booking.cancelledAt = new Date().toISOString();
   booking.cancelledBy = 'salon';
   booking.cancelledInTime = true;
-  booking.depositCredit = paid ? (Number(booking.paidAmount) || Number(store.settings.depositAmount) || 0) : 0;
+  booking.depositCredit = paid && !booking.subscriptionId ? (Number(booking.paidAmount) || Number(store.settings.depositAmount) || 0) : 0;
   booking.creditForfeited = false;
+  booking.subscriptionForfeited = false; // annulée par le salon : la visite est rendue
   writeStore(store);
   notifications.notifyBooking('cancellation', booking, store.settings);
   res.json({ ok: true, creditKept: booking.depositCredit + (Number(booking.creditUsed) || 0) });
+});
+
+/* ---------- Abonnements (« Абонемент ») et carte de fidélité ---------- */
+const subLinkAttempts = new Map(); // ip -> { n, until } : limite les essais de code
+function subLinkBlocked(ip) {
+  const e = subLinkAttempts.get(ip);
+  return e && e.until > Date.now() && e.n >= 8;
+}
+function subLinkFail(ip) {
+  const e = subLinkAttempts.get(ip);
+  if (!e || e.until < Date.now()) subLinkAttempts.set(ip, { n: 1, until: Date.now() + 15 * 60e3 });
+  else e.n++;
+}
+
+/* Le client commande un abonnement : en attente du virement SBP (24 h), l'admin confirme la réception. */
+app.post('/api/subscriptions', (req, res) => {
+  const body = req.body || {};
+  const userId = clean(body.userId, 100);
+  const phone = normalizePhone(clean(body.phone, 30));
+  const name = clean(body.name, 80);
+  const planId = clean(body.planId, 40);
+  if (userId.length < 8 || !phone) return res.status(400).json({ error: 'Téléphone requis', field: 'phone' });
+  if (body.consent !== true) return res.status(400).json({ error: 'Consentement requis', field: 'consent' });
+  const store = readStore();
+  const plan = subsLib.getPlans(store.settings).find((p) => p.id === planId && p.active);
+  if (!plan) return res.status(404).json({ error: 'Formule indisponible' });
+  const today = salonDateISO();
+  // Une seule commande en attente par téléphone : on renvoie celle qui existe déjà
+  const open = store.subscriptions.find((x) => x.phone === phone && subsLib.statusOf(x, store.bookings, today) === 'pending');
+  if (open) {
+    if (!(open.userIds || []).includes(userId)) return res.status(409).json({ error: 'Une commande est déjà en attente pour ce numéro.', code: 'pending_exists' });
+    return res.json({ subscription: subsLib.view(open, store.bookings, today), sbp: sbpInfo(store) });
+  }
+  const sub = subsLib.create(store, plan, { phone, name, userId, source: 'site' });
+  sub.consentAt = new Date().toISOString();
+  sub.consentVersion = legal.CONSENT_VERSION;
+  store.subscriptions.push(sub);
+  writeStore(store);
+  alerts.subscriptionOrder(sub, store.settings);
+  res.json({ subscription: subsLib.view(sub, store.bookings, today), sbp: sbpInfo(store) });
+});
+
+function sbpInfo(store) {
+  return { phone: store.settings.sbpPhone || '', bank: store.settings.sbpBank || '', recipient: store.settings.sbpRecipient || '' };
+}
+
+app.post('/api/subscriptions/mark-paid', (req, res) => {
+  const { id, userId } = req.body || {};
+  const store = readStore();
+  const sub = store.subscriptions.find((x) => x.id === id);
+  if (!sub || !userId || !(sub.userIds || []).includes(String(userId))) return res.status(404).json({ error: 'Abonnement introuvable' });
+  if (!sub.paidAt && !sub.clientPaidAt && !sub.cancelledAt) {
+    sub.clientPaidAt = new Date().toISOString();
+    writeStore(store);
+    alerts.subscriptionClientPaid(sub, store.settings);
+  }
+  res.json({ subscription: subsLib.view(sub, store.bookings, salonDateISO()) });
+});
+
+/* Utiliser son abonnement sur un autre téléphone : numéro + code personnel. */
+app.post('/api/subscriptions/link', (req, res) => {
+  const ip = req.socket?.remoteAddress || 'ip';
+  if (subLinkBlocked(ip)) return res.status(429).json({ error: 'Trop d\'essais. Réessayez dans 15 minutes.' });
+  const body = req.body || {};
+  const userId = clean(body.userId, 100);
+  const phone = normalizePhone(clean(body.phone, 30));
+  const code = clean(body.code, 20).toUpperCase().replace(/\s/g, '').replace(/^LK-?/, 'LK-');
+  const store = readStore();
+  const sub = userId.length >= 8 && phone && store.subscriptions.find((x) => x.code === code && x.phone === phone && !x.cancelledAt);
+  if (!sub) { subLinkFail(ip); return res.status(404).json({ error: 'Code ou numéro incorrect', code: 'bad_code' }); }
+  sub.userIds = [...new Set([...(sub.userIds || []), userId])].slice(-5);
+  writeStore(store);
+  res.json({ subscription: subsLib.view(sub, store.bookings, salonDateISO()) });
+});
+
+/* Espace du client (son appareil) : carte de fidélité, bonus, avoir, abonnements.
+   Retrouvé uniquement par l'identifiant privé de l'appareil — jamais par un numéro saisi. */
+app.get('/api/me', (req, res) => {
+  const userId = clean(req.query.userId, 100);
+  if (userId.length < 8) return res.json({ known: false });
+  const store = purgeExpiredPending(readStore());
+  const today = salonDateISO();
+  const own = [
+    ...store.bookings.filter((b) => ownsBooking(b, userId)).map((b) => ({ phone: b.phone, at: b.createdAt || '' })),
+    ...store.subscriptions.filter((x) => (x.userIds || []).includes(userId)).map((x) => ({ phone: x.phone, at: x.createdAt || '' })),
+  ].filter((x) => x.phone && !String(x.phone).startsWith('supprimé-')).sort((a, b) => b.at.localeCompare(a.at));
+  if (!own.length) return res.json({ known: false });
+  const phone = own[0].phone;
+  const subscriptions = store.subscriptions
+    .filter((x) => x.phone === phone && (x.userIds || []).includes(userId))
+    .map((x) => subsLib.view(x, store.bookings, today))
+    .filter((v) => ['pending', 'active'].includes(v.status) || (v.endsAt && v.endsAt >= subsLib.addDays(today, -30)));
+  res.json({ known: true, ...offersLib.loyaltyStatus(store, phone, today), subscriptions });
+});
+
+app.get('/api/admin/subscriptions', requireAdmin, (_req, res) => {
+  const store = readStore();
+  const today = salonDateISO();
+  res.json(store.subscriptions
+    .map((x) => subsLib.view(x, store.bookings, today, { admin: true }))
+    .filter((v) => v.status !== 'unpaid' || v.createdAt >= subsLib.addDays(today, -7) + 'T')
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')));
+});
+
+/* Vente au salon (payé sur place) : actif tout de suite ; le client le relie à son téléphone avec le code. */
+app.post('/api/admin/subscriptions', requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const phone = normalizePhone(clean(body.phone, 30));
+  if (!phone) return res.status(400).json({ error: 'Numéro de téléphone invalide.' });
+  const store = readStore();
+  const plan = subsLib.getPlans(store.settings).find((p) => p.id === clean(body.planId, 40));
+  if (!plan) return res.status(404).json({ error: 'Formule introuvable.' });
+  const sub = subsLib.create(store, plan, { phone, name: clean(body.name, 80), userId: '', source: 'salon' });
+  subsLib.activate(sub, salonDateISO());
+  store.subscriptions.push(sub);
+  writeStore(store);
+  res.json(subsLib.view(sub, store.bookings, salonDateISO(), { admin: true }));
+});
+
+app.post('/api/admin/subscriptions/:id/activate', requireAdmin, (req, res) => {
+  const store = readStore();
+  const sub = store.subscriptions.find((x) => x.id === req.params.id);
+  if (!sub || sub.cancelledAt) return res.status(404).json({ error: 'Abonnement introuvable.' });
+  if (!sub.paidAt) subsLib.activate(sub, salonDateISO());
+  writeStore(store);
+  res.json(subsLib.view(sub, store.bookings, salonDateISO(), { admin: true }));
+});
+
+app.post('/api/admin/subscriptions/:id/cancel', requireAdmin, (req, res) => {
+  const store = readStore();
+  const sub = store.subscriptions.find((x) => x.id === req.params.id);
+  if (!sub) return res.status(404).json({ error: 'Abonnement introuvable.' });
+  sub.cancelledAt = sub.cancelledAt || new Date().toISOString();
+  writeStore(store);
+  res.json({ ok: true });
 });
 
 /* ---------- Galerie « Наши работы » (admin) ---------- */
@@ -979,6 +1173,9 @@ app.delete('/api/admin/clients/:phone', requireAdmin, (req, res) => {
   const store = readStore();
   const anon = 'supprimé-' + crypto.createHash('sha256').update(phone).digest('hex').slice(0, 8);
   let count = 0;
+  for (const sub of store.subscriptions) {
+    if (sub.phone === phone) { sub.phone = anon; sub.name = ''; sub.userIds = []; }
+  }
   for (const b of store.bookings) {
     if (b.phone === phone) {
       b.phone = anon;

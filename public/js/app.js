@@ -260,10 +260,11 @@ function hideConnectionBanner() {
 
 async function loadAll() {
   try {
-    const [sRes, bRes, blRes] = await Promise.allSettled([
+    const [sRes, bRes, blRes, meRes] = await Promise.allSettled([
       api('/api/settings'),
       api('/api/bookings?userId=' + encodeURIComponent(currentUser.id)),
       api('/api/blocked-slots'),
+      api('/api/me?userId=' + encodeURIComponent(currentUser.id)),
     ]);
 
     if (sRes.status === 'rejected') throw sRes.reason;
@@ -271,6 +272,7 @@ async function loadAll() {
     settings = sRes.value;
     bookings = bRes.status === 'fulfilled' ? bRes.value : [];
     blockedSlots = blRes.status === 'fulfilled' && Array.isArray(blRes.value) ? blRes.value : [];
+    me = meRes.status === 'fulfilled' ? meRes.value : null;
 
     hideConnectionBanner();
     updateDepositDisplay();
@@ -279,6 +281,8 @@ async function loadAll() {
     updatePaymentModeHint();
     renderServices();
     renderOffers();
+    renderPlans();
+    renderMySpace();
     renderPolicy();
     renderShowcase();
     renderFromPrice();
@@ -320,6 +324,8 @@ const ICONS = {
   award: '<circle cx="12" cy="9" r="5.5"/><path d="m8.5 13.5-1.5 7 5-2.5 5 2.5-1.5-7"/>',
   users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.5 2.2 4.5 5"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  ticket: '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+  wallet: '<rect x="3.5" y="6" width="17" height="13" rx="2"/><path d="M3.5 10h17M16 14.5h1.5"/>',
 };
 function icon(name, size = 18) {
   return `<svg class="ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -490,7 +496,7 @@ function setBookingStep(step) {
 /* ── Erreurs de formulaire : sous le champ, bordure rouge, lues par les lecteurs d'écran ── */
 function fieldBox(id) {
   const input = $(id);
-  return id === 'consentInput' ? input?.closest('.consent-check') : input?.closest('.form-group');
+  return input?.type === 'checkbox' ? input?.closest('.consent-check') : input?.closest('.form-group');
 }
 function showFieldError(id, message, kind = 'error') {
   const input = $(id);
@@ -564,6 +570,7 @@ async function wizardNext() {
           serviceId: selectedService.id,
           referrerPhone: refRaw ? normalizePhone(refRaw) : '',
           userId: currentUser.id,
+          date: selectedDate ? startOfDayISO(selectedDate) : '',
         }),
       });
     } catch {
@@ -625,6 +632,26 @@ function renderPricing() {
     if (progress) progress.hidden = true;
     return;
   }
+  const depositRow = $('sumDeposit')?.closest('.recap-row');
+  if (p.subscription) {
+    box.innerHTML = `
+      <div class="recap-row"><span>${t('price')}</span><strong>${money(p.price)}</strong></div>
+      <div class="recap-row recap-discount"><span>${esc(t('subRow', p.subscription.planName))}</span><strong>−${money(p.price)}</strong></div>
+      <div class="recap-row recap-total"><span>${t('total')}</span><strong>${money(0)}</strong></div>`;
+    if (depositRow) depositRow.hidden = true;
+    $('sumCreditRow').hidden = true;
+    $('sumRestRow').hidden = true;
+    if (progress) {
+      progress.hidden = false;
+      progress.textContent = t('subAfter', p.subscription.remaining - 1, shortDate(p.subscription.endsAt));
+    }
+    if ($('sumPolicy')) $('sumPolicy').textContent = t('subPolicy', t('cutoffLabel', cancelCutoff()));
+    if ($('payBtn')) $('payBtn').textContent = t('payBySubBtn');
+    return;
+  }
+  if (depositRow) depositRow.hidden = false;
+  updatePaymentModeHint();
+  renderPolicy();
   const rows = [`<div class="recap-row"><span>${t('price')}</span><strong>${money(p.price)}</strong></div>`];
   if (p.discount) {
     rows.push(`<div class="recap-row recap-discount"><span>${esc(discountLabel(p.discount))}</span><strong>−${money(p.discount.amount)}</strong></div>`);
@@ -806,6 +833,248 @@ function renderOffers() {
         <div class="offer-text small">${esc(c.text)}</div>
       </div>
     </div>`).join('');
+}
+
+/* ── Abonnements et « Мои бонусы » ── */
+let me = null;            // /api/me : carte de fidélité, bonus, avoir, abonnements de cet appareil
+let subModalState = null; // { view: 'order'|'pay'|'link', plan, sub, sbp }
+
+function shortDate(iso) {
+  return new Date(iso + 'T12:00:00').toLocaleDateString(window.LKi18n.locale(), { day: 'numeric', month: 'long' });
+}
+
+function activePlans() {
+  return (settings.plans || []).filter((p) => p.active);
+}
+
+/* Prix normal des visites incluses (la prestation la moins chère, pour ne jamais exagérer l'économie). */
+function planRegularPrice(plan) {
+  const svcs = (settings.services || []).filter((s) => !plan.serviceIds.length || plan.serviceIds.includes(s.id));
+  if (!svcs.length) return 0;
+  return Math.min(...svcs.map((s) => Number(s.price) || 0)) * plan.visits;
+}
+
+function renderPlans() {
+  const section = $('plansSection');
+  if (!section) return;
+  const plans = activePlans();
+  const hasSub = (me?.subscriptions || []).length > 0;
+  section.hidden = plans.length === 0 && !hasSub;
+  $('plansGrid').innerHTML = plans.map((p) => {
+    const save = planRegularPrice(p) - p.price;
+    const names = p.serviceIds.length
+      ? p.serviceIds.map((id) => (settings.services || []).find((s) => s.id === id)).filter(Boolean).map((s) => serviceText(s, 'name')).join(', ')
+      : t('plansAll');
+    return `
+      <div class="plan-card">
+        <div class="plan-head">
+          <div class="plan-name">${esc(p.name)}</div>
+          ${save > 0 ? `<span class="plan-save">${esc(t('plansSave', money(save)))}</span>` : ''}
+        </div>
+        <div class="plan-price">${money(p.price)}</div>
+        <div class="plan-meta small">${icon('calendar', 14)} ${esc(t('plansVisits', p.visits, p.days))}</div>
+        <div class="plan-meta small">${icon('scissors', 14)} ${esc(names)}</div>
+        <div class="plan-meta small plan-per">${esc(t('plansPerVisit', money(Math.round(p.price / p.visits))))}</div>
+        <button type="button" class="btn btn-primary btn-block js-plan" data-id="${esc(p.id)}">${t('plansBuy')}</button>
+      </div>`;
+  }).join('');
+  $('plansGrid').querySelectorAll('.js-plan').forEach((btn) => {
+    btn.addEventListener('click', () => openSubModal({ view: 'order', plan: activePlans().find((x) => x.id === btn.dataset.id) }));
+  });
+}
+
+/* Carte « Мои бонусы » : abonnement(s), carte à tampons, bonus parrainage, avoir. */
+function renderMySpace() {
+  const card = $('mySpaceCard');
+  if (!card) return;
+  if (!me?.known) { card.hidden = true; return; }
+  const parts = [];
+
+  (me.subscriptions || []).forEach((x) => {
+    let status;
+    if (x.status === 'active') {
+      status = `<div class="sub-progress" aria-hidden="true"><span style="width:${Math.round((x.remaining / x.visits) * 100)}%"></span></div>
+      <div class="small">${esc(t('subRemaining', x.remaining, x.visits, shortDate(x.endsAt)))}</div>`;
+    } else if (x.status === 'pending') {
+      status = `<div class="small ${x.clientPaidAt ? 'sub-wait' : 'sub-todo'}">${esc(x.clientPaidAt ? t('subPaidWaiting') : t('subPendingPay', money(x.price)))}</div>`;
+    } else {
+      status = `<div class="small sub-off">${esc(x.status === 'used' ? t('subUsedUp') : t('subExpired'))}</div>`;
+    }
+    const showCode = x.status === 'pending' || x.status === 'active';
+    parts.push(`
+      <div class="bonus-block sub-block ${x.status === 'active' ? 'is-active' : ''}">
+        <div class="bonus-title">${icon('ticket', 18)} ${esc(t('subActive', x.planName))}</div>
+        ${status}
+        ${showCode ? `<div class="sub-code small">${t('subCodeLabel')} : <strong>${esc(x.code)}</strong></div>` : ''}
+        ${x.status === 'pending' && !x.clientPaidAt ? `<button type="button" class="btn btn-primary btn-sm js-sub-pay" data-id="${esc(x.id)}">${t('showDetails')}</button>` : ''}
+      </div>`);
+  });
+
+  const L = me.loyalty;
+  if (L?.enabled) {
+    const stamps = Array.from({ length: L.every }, (_, i) => `<span class="stamp ${i < L.stamps ? 'on' : ''}">${i < L.stamps ? icon('check', 14) : ''}</span>`).join('');
+    const ready = L.rewardsAvailable > 0;
+    parts.push(`
+      <div class="bonus-block">
+        <div class="bonus-title">${icon('award', 18)} ${t('loyaltyTitle')}</div>
+        <div class="stamps" role="img" aria-label="${L.stamps}/${L.every}">${stamps}<span class="stamp reward ${ready ? 'on' : ''}">−${L.percent}%</span></div>
+        <div class="small ${ready ? 'bonus-ready' : ''}">${esc(ready ? t('loyaltyReady', L.percent) : t('loyaltyLeft', L.every - L.stamps, L.percent))}</div>
+        ${(me.subscriptions || []).length ? `<div class="small muted-note">${t('loyaltySubNote')}</div>` : ''}
+      </div>`);
+  }
+
+  const R = me.referral;
+  if (R?.enabled) {
+    parts.push(`
+      <div class="bonus-block">
+        <div class="bonus-title">${icon('users', 18)} ${esc(R.available > 0 ? t('referralReady', R.percent, R.available) : t('offerReferralTitle', R.percent))}</div>
+        ${R.available > 0 ? '' : `<div class="small">${esc(t('referralInvite', R.percent))}</div>`}
+      </div>`);
+  }
+
+  if (me.credit > 0) {
+    parts.push(`<div class="bonus-block"><div class="bonus-title">${icon('wallet', 18)} ${esc(t('creditLine', money(me.credit)))}</div></div>`);
+  }
+
+  card.hidden = parts.length === 0;
+  $('mySpaceBody').innerHTML = parts.join('');
+  $('mySpaceBody').querySelectorAll('.js-sub-pay').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sub = me.subscriptions.find((x) => x.id === btn.dataset.id);
+      openSubModal({ view: 'pay', sub, sbp: { phone: settings.sbpPhone, bank: settings.sbpBank, recipient: settings.sbpRecipient } });
+    });
+  });
+}
+
+/* Téléphone déjà connu sur cet appareil (dernière réservation), pour préremplir. */
+function knownPhone() {
+  const own = bookings.filter((b) => b.userId === currentUser.id && b.phone).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0];
+  return own?.phone || $('phoneInput')?.value || '';
+}
+
+function openSubModal(state) {
+  subModalState = state;
+  renderSubModal();
+  $('subModal').hidden = false;
+}
+function closeSubModal() {
+  $('subModal').hidden = true;
+  subModalState = null;
+}
+
+function renderSubModal() {
+  const st = subModalState;
+  if (!st) return;
+  const body = $('subBody');
+  if (st.view === 'order') {
+    const p = st.plan;
+    $('subTitle').textContent = t('subOrderTitle');
+    $('subSub').textContent = '';
+    $('subSub').hidden = true;
+    body.innerHTML = `
+      <div class="recap recap-full">
+        <div class="recap-row"><span>${esc(p.name)}</span><strong>${esc(t('plansVisits', p.visits, p.days))}</strong></div>
+        <div class="recap-row recap-highlight"><span>${t('subAmount')}</span><strong>${money(p.price)}</strong></div>
+      </div>
+      <div class="form-group"><label for="subName">${t('name')}</label><input id="subName" type="text" autocomplete="name" maxlength="80" value="${esc($('nameInput')?.value || '')}" /></div>
+      <div class="form-group"><label for="subPhone">${t('phone')} *</label><input id="subPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" value="${esc(knownPhone())}" placeholder="+7 900 123-45-67" /></div>
+      <label class="consent-check" for="subConsent"><input id="subConsent" type="checkbox" /><span>${t('consentLabel')}</span></label>
+      <button type="button" class="btn btn-primary btn-block" id="subOrderBtn">${esc(t('subOrderBtn', money(p.price)))}</button>`;
+    $('subOrderBtn').addEventListener('click', submitSubOrder);
+  } else if (st.view === 'pay') {
+    const x = st.sub;
+    const sbpPhone = (st.sbp?.phone || '').trim();
+    $('subTitle').textContent = t('subPayTitle');
+    $('subSub').textContent = t('subPaySub');
+    $('subSub').hidden = false;
+    body.innerHTML = `
+      <div class="recap recap-full">
+        <div class="recap-row"><span>${esc(x.planName)}</span><strong>${esc(t('plansVisits', x.visits, x.days))}</strong></div>
+        <div class="recap-row recap-highlight"><span>${t('subAmount')}</span><strong>${money(x.price)}</strong></div>
+        ${sbpPhone ? `<div class="recap-row sbp-row"><span>${t('sbpPhone')}</span><strong><span class="sbp-number">${esc(sbpPhone)}</span>
+          <button type="button" class="btn btn-ghost btn-sm sbp-copy" data-copy="${esc(normalizePhone(sbpPhone) || sbpPhone)}">${t('copy')}</button></strong></div>` : ''}
+        ${st.sbp?.bank ? `<div class="recap-row"><span>${t('bank')}</span><strong>${esc(st.sbp.bank)}</strong></div>` : ''}
+        ${st.sbp?.recipient ? `<div class="recap-row"><span>${t('recipient')}</span><strong>${esc(st.sbp.recipient)}</strong></div>` : ''}
+        <div class="recap-row"><span>${t('subCodeLabel')}</span><strong class="sub-code-value">${esc(x.code)}</strong></div>
+      </div>
+      <p class="small deposit-deadline ${x.clientPaidAt ? 'is-paid' : ''}">${esc(x.clientPaidAt ? t('subPaidWaiting') : t('subPayWithin'))}</p>
+      <p class="small muted-note">${esc(t('subCodeHint'))}</p>
+      ${x.clientPaidAt ? '' : `<button type="button" class="btn btn-primary btn-block" id="subPaidBtn">${t('subIPaid')}</button>`}`;
+    body.querySelector('.sbp-copy')?.addEventListener('click', (e) => copyText(e.currentTarget.dataset.copy));
+    $('subPaidBtn')?.addEventListener('click', submitSubPaid);
+  } else if (st.view === 'link') {
+    $('subTitle').textContent = t('subLinkTitle');
+    $('subSub').textContent = t('subLinkSub');
+    $('subSub').hidden = false;
+    body.innerHTML = `
+      <div class="form-group"><label for="linkPhone">${t('phone')}</label><input id="linkPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" value="${esc(knownPhone())}" placeholder="+7 900 123-45-67" /></div>
+      <div class="form-group"><label for="linkCode">${t('subCodeInput')}</label><input id="linkCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="LK-7Q4M2X" /></div>
+      <button type="button" class="btn btn-primary btn-block" id="subLinkBtn">${t('subLinkBtn')}</button>`;
+    $('subLinkBtn').addEventListener('click', submitSubLink);
+  }
+}
+
+async function submitSubOrder() {
+  const st = subModalState;
+  clearFieldErrors();
+  const phone = normalizePhone($('subPhone').value);
+  const errors = [];
+  if (!phone) errors.push(['subPhone', $('subPhone').value.trim() ? 'phoneInvalid' : 'phoneToast']);
+  if (!$('subConsent').checked) errors.push(['subConsent', 'consentRequired']);
+  if (errors.length) {
+    errors.forEach(([id, key]) => showFieldError(id, t(key)));
+    focusField(errors[0][0]);
+    return;
+  }
+  $('subOrderBtn').disabled = true;
+  try {
+    const r = await api('/api/subscriptions', {
+      method: 'POST',
+      body: JSON.stringify({ planId: st.plan.id, userId: currentUser.id, phone, name: $('subName').value.trim(), consent: true }),
+    });
+    toast(t('subOrdered'), 'success');
+    subModalState = { view: 'pay', sub: r.subscription, sbp: r.sbp };
+    renderSubModal();
+    loadAll();
+  } catch (e) {
+    $('subOrderBtn').disabled = false;
+    if (e?.data?.code === 'pending_exists') showFieldError('subPhone', t('subPendingExists'));
+    else toast(e?.network ? t('serverDown') : t('bookingError'), 'error');
+  }
+}
+
+async function submitSubPaid() {
+  const st = subModalState;
+  $('subPaidBtn').disabled = true;
+  try {
+    const r = await api('/api/subscriptions/mark-paid', { method: 'POST', body: JSON.stringify({ id: st.sub.id, userId: currentUser.id }) });
+    subModalState.sub = r.subscription;
+    renderSubModal();
+    loadAll();
+  } catch {
+    $('subPaidBtn').disabled = false;
+    toast(t('bookingError'), 'error');
+  }
+}
+
+async function submitSubLink() {
+  clearFieldErrors();
+  const phone = normalizePhone($('linkPhone').value);
+  const code = $('linkCode').value.trim();
+  if (!phone) { showFieldError('linkPhone', t('phoneInvalid')); focusField('linkPhone'); return; }
+  if (code.replace(/[^a-z0-9]/gi, '').length < 6) { showFieldError('linkCode', t('subBadCode')); focusField('linkCode'); return; }
+  $('subLinkBtn').disabled = true;
+  try {
+    await api('/api/subscriptions/link', { method: 'POST', body: JSON.stringify({ phone, code, userId: currentUser.id }) });
+    toast(t('subLinked'), 'success');
+    closeSubModal();
+    await loadAll();
+    $('mySpaceCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    $('subLinkBtn').disabled = false;
+    if (e?.status === 429) toast(t('subTooMany'), 'error');
+    else { showFieldError('linkCode', t('subBadCode')); focusField('linkCode'); }
+  }
 }
 
 function wizardBack() {
@@ -1083,6 +1352,12 @@ async function handlePay() {
       }),
     });
 
+    if (data.paymentMode === 'subscription') {
+      await loadAll();
+      showConfirmationModal(data.booking, null, data.subscription);
+      return;
+    }
+
     if (data.stripeMode && data.checkoutUrl) {
       window.location.href = data.checkoutUrl;
       return;
@@ -1139,7 +1414,7 @@ async function handlePay() {
   }
 }
 
-function showConfirmationModal(booking, deposit) {
+function showConfirmationModal(booking, deposit, subscription = null) {
   const recap = $('confirmRecap');
   const svc = (settings.services || []).find((s) => s.id === booking.serviceId);
   const serviceLabel = svc ? serviceText(svc, 'name') : booking.serviceName;
@@ -1148,7 +1423,10 @@ function showConfirmationModal(booking, deposit) {
     <div class="recap-row"><span>${t('date')}</span><strong>${esc(formatDateFR(booking.date))}</strong></div>
     <div class="recap-row"><span>${t('time')}</span><strong>${esc(booking.time)}</strong></div>
     <div class="recap-row"><span>${t('phone')}</span><strong>${esc(booking.phone)}</strong></div>
-    <div class="recap-row recap-highlight"><span>${t('depositPaid')}</span><strong>${money(deposit)}</strong></div>`;
+    ${subscription
+    ? `<div class="recap-row recap-highlight"><span>${t('paidWith')}</span><strong>${esc(t('subRow', subscription.planName))}</strong></div>
+       <div class="recap-row"><span>${t('subLeftLabel')}</span><strong>${subscription.remaining}</strong></div>`
+    : `<div class="recap-row recap-highlight"><span>${t('depositPaid')}</span><strong>${money(deposit)}</strong></div>`}`;
   $('confirmModal').hidden = false;
 }
 
@@ -1168,7 +1446,9 @@ async function handleCancel(id) {
   const inTime = minutesLeft >= cancelCutoff();
   const atStake = (mine.status === 'confirmed' ? Number(settings.depositAmount) || 0 : 0) + (Number(mine.creditUsed) || 0);
   let question = t('confirmCancel', formatDateFR(mine.date), mine.time);
-  if (atStake > 0) {
+  if (mine.subscription) {
+    question = inTime ? t('cancelSubInTime') : t('cancelSubLate', t('cutoffLabel', cancelCutoff()));
+  } else if (atStake > 0) {
     question = inTime ? t('cancelInTime', money(atStake)) : t('cancelLate', t('cutoffLabel', cancelCutoff()), money(atStake));
   }
   if (!confirmAction(question)) return;
@@ -1178,7 +1458,8 @@ async function handleCancel(id) {
       method: 'POST',
       body: JSON.stringify({ bookingId: mine.id, userId: currentUser.id }),
     });
-    if (r.creditKept > 0) toast(t('cancelledCredit', money(r.creditKept)), 'success');
+    if (r.subscription?.visitReturned) toast(t('cancelledSubReturned'), 'success');
+    else if (r.creditKept > 0) toast(t('cancelledCredit', money(r.creditKept)), 'success');
     else if (r.depositLost > 0) toast(t('cancelledLost'), 'info');
     else toast(t('cancelled'), 'success');
     await loadAll();
@@ -1217,7 +1498,7 @@ function checkCancelButton() {
     if (b.status === 'confirmed') status = `<span class="mb-status ok">${t('statusConfirmed')}</span>`;
     else if (b.clientPaidAt) status = `<span class="mb-status wait">${t('statusPaidReported')}</span>`;
     else status = `<span class="mb-status todo">${t('statusPending')}${b.pendingUntil ? ' · ' + t('payUntil', timeHM(b.pendingUntil)) : ''}</span>`;
-    const rest = b.total != null ? Math.max(0, b.total - deposit - (Number(b.creditUsed) || 0)) : null;
+    const rest = b.subscription ? null : b.total != null ? Math.max(0, b.total - deposit - (Number(b.creditUsed) || 0)) : null;
     const showDetails = b.status === 'pending' && settings.paymentMode === 'manual';
     return `
       <div class="mb-item" data-id="${esc(b.id)}">
@@ -1226,6 +1507,7 @@ function checkCancelButton() {
           ${name ? `<div class="mb-service">${esc(name)}</div>` : ''}
           ${status}
           ${rest != null ? `<div class="mb-rest small">${t('atSalonShort', money(rest))}</div>` : ''}
+          ${b.subscription ? `<div class="mb-rest small mb-sub">${icon('ticket', 14)} ${t('bySubscription')}</div>` : ''}
         </div>
         <div class="mb-actions">
           ${showDetails ? `<button type="button" class="btn btn-primary btn-sm js-details">${t('showDetails')}</button>` : ''}
@@ -1340,6 +1622,7 @@ async function handleMarkPaid() {
 /* ── Dashboard ── */
 async function renderDashboard() {
   if (!currentUser.isAdmin) return;
+  loadAdminSubs();
   try {
     const [stats, advanced] = await Promise.all([
       api('/api/stats'),
@@ -1468,7 +1751,7 @@ function renderAgenda() {
     const statusLabel = b.status === 'confirmed' ? 'Confirmé' : (b.clientPaidAt ? 'Virement signalé' : 'Attente acompte');
     const pillClass = b.status === 'pending' && b.clientPaidAt ? 'pending paid-reported' : b.status;
     const disc = adminDiscount[b.discount?.type];
-    const price = b.total != null ? `${money(b.total)}${disc ? ` · ${disc} −${money(b.discount.amount)}` : ''}` : '';
+    const price = b.subscriptionId ? `Abonnement « ${b.subscriptionName || ''} »` : b.total != null ? `${money(b.total)}${disc ? ` · ${disc} −${money(b.discount.amount)}` : ''}` : '';
     const details = [b.serviceName ? esc(b.serviceName) : '', price ? esc(price) : '', b.creditUsed ? `avoir −${esc(money(b.creditUsed))}` : '']
       .filter(Boolean).join(' · ');
     const tel = normalizePhone(b.phone) || '';
@@ -1539,7 +1822,7 @@ function renderToConfirm() {
   const pending = bookings
     .filter((b) => b.status === 'pending')
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  card.hidden = !pending.length;
+  card.hidden = !pending.length && !adminSubs.some((x) => x.status === 'pending');
   $('toConfirmCount').textContent = pending.length;
   const list = $('toConfirmList');
   list.innerHTML = '';
@@ -1556,6 +1839,7 @@ function renderToConfirm() {
     div.querySelector('.js-confirm').addEventListener('click', () => adminConfirmDeposit(b));
     list.appendChild(div);
   });
+  renderToConfirmSubs();
 }
 
 async function adminConfirmDeposit(b) {
@@ -1587,6 +1871,7 @@ async function adminCancelBooking(id) {
 /* ── Clients ── */
 async function renderClients() {
   if (!currentUser.isAdmin) return;
+  loadAdminSubs();
   try {
     clients = await api('/api/admin/clients');
     $('clientsCount').textContent = clients.length;
@@ -1603,6 +1888,18 @@ function clientDate(iso) {
   const opts = { day: 'numeric', month: 'short' };
   if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
   return d.toLocaleDateString('fr-FR', opts);
+}
+
+function clientBadges(c) {
+  const b = [];
+  const sub = (c.subscriptions || []).find((x) => x.status === 'active');
+  if (sub) b.push(`<span class="cbadge cbadge-sub">${icon('ticket', 12)} Abonné · ${sub.remaining}/${sub.visits}</span>`);
+  else if ((c.subscriptions || []).some((x) => x.status === 'pending')) b.push(`<span class="cbadge cbadge-wait">${icon('ticket', 12)} Abonnement à payer</span>`);
+  const L = c.fidelity?.loyalty;
+  if (L?.enabled && L.rewardsAvailable) b.push(`<span class="cbadge cbadge-gift">${icon('gift', 12)} −${L.percent} % dispo</span>`);
+  else if (L?.enabled && L.stamps) b.push(`<span class="cbadge">${icon('award', 12)} ${L.stamps}/${L.every}</span>`);
+  if (c.fidelity?.referral?.available) b.push(`<span class="cbadge cbadge-gift">${icon('users', 12)} bonus parrain</span>`);
+  return b.length ? `<div class="client-badges">${b.join('')}</div>` : '';
 }
 
 function filterClients(query) {
@@ -1625,6 +1922,7 @@ function filterClients(query) {
       <div class="client-row-main">
         <div class="client-row-name" title="${esc(c.name || 'Client')}">${esc(c.name || 'Client')}</div>
         <div class="client-row-meta"><span class="client-row-phone">${esc(c.phone)}</span><span>Dernière visite\u00A0: ${esc(clientDate(c.lastVisit))}</span></div>
+        ${clientBadges(c)}
       </div>
       <span class="client-visits">${c.visits}\u00A0visite${c.visits > 1 ? 's' : ''}</span>`;
     row.addEventListener('click', () => showClientDetail(c));
@@ -1639,15 +1937,255 @@ function showClientDetail(client) {
   $('clientDetailPhone').textContent = client.phone + ' · ' + client.visits + ' visite(s)' + (client.email ? ' · ' + client.email : '')
     + ' · ' + (client.consentAt ? 'consentement le ' + new Date(client.consentAt).toLocaleDateString('fr-FR') : 'pas de consentement enregistré');
   if ($('clientNotes')) $('clientNotes').value = client.notes || '';
+  renderClientFidelity(client);
 
   const hist = $('clientHistory');
   hist.innerHTML = client.history.map((h) => `
     <div class="history-item">
-      <span>${formatDateAdmin(h.date)} à ${esc(h.time)}${h.serviceName ? ' — ' + esc(h.serviceName) : ''}${h.paymentMethod ? ' (' + esc(h.paymentMethod) + ')' : ''}</span>
+      <span>${formatDateAdmin(h.date)} à ${esc(h.time)}${h.serviceName ? ' — ' + esc(h.serviceName) : ''}${h.subscription ? ' · abonnement' : h.discount ? ' · ' + esc(adminDiscount[h.discount] || 'réduction') : ''}</span>
       <span class="status-pill ${h.status}">${h.status === 'confirmed' ? 'Confirmé' : 'En attente'}</span>
     </div>`).join('');
 
   $('clientDetailCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ── Admin : formules d'abonnement (Paramètres) ── */
+function newPlanId() {
+  return 'plan-' + Array.from(window.crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function renderPlansEditor(plans) {
+  const box = $('plansEditor');
+  if (!box) return;
+  const services = settings.services || [];
+  box.innerHTML = plans.length ? '' : '<p class="small">Aucune formule. Les clients ne voient pas la rubrique « Абонементы » tant qu\'aucune formule active n\'existe.</p>';
+  plans.forEach((p) => {
+    const div = document.createElement('div');
+    div.className = 'plan-edit';
+    div.dataset.id = p.id || newPlanId();
+    div.innerHTML = `
+      <div class="plan-edit-head">
+        <input class="pe-name" type="text" maxlength="60" value="${esc(p.name || '')}" placeholder="Nom (en russe), ex. Стандарт" aria-label="Nom de la formule" />
+        <label class="toggle-switch"><input class="pe-active" type="checkbox" ${p.active !== false ? 'checked' : ''} /> <span>Visible</span></label>
+      </div>
+      <div class="plan-edit-grid">
+        <label>Visites<input class="pe-visits" type="number" min="1" max="30" value="${p.visits ?? 4}" /></label>
+        <label>Durée (jours)<input class="pe-days" type="number" min="7" max="365" value="${p.days ?? 30}" /></label>
+        <label>Prix (₽)<input class="pe-price" type="number" min="0" step="100" value="${p.price ?? 0}" /></label>
+      </div>
+      <div class="small pe-label">Prestations incluses <span class="optional">(aucune cochée = toutes)</span></div>
+      <div class="plan-edit-services">
+        ${services.map((s) => `<label class="pe-svc"><input type="checkbox" value="${esc(s.id)}" ${(p.serviceIds || []).includes(s.id) ? 'checked' : ''} /> ${esc(s.name)} <span class="small">${money(s.price)}</span></label>`).join('')}
+      </div>
+      <div class="plan-edit-foot">
+        <span class="small pe-preview"></span>
+        <button type="button" class="btn btn-ghost btn-sm pe-remove">Supprimer</button>
+      </div>`;
+    const preview = () => {
+      const plan = collectPlan(div);
+      const regular = planRegularPrice(plan);
+      const per = plan.visits ? Math.round(plan.price / plan.visits) : 0;
+      div.querySelector('.pe-preview').textContent = `≈ ${money(per)} la visite` + (regular > plan.price ? ` · économie client ${money(regular - plan.price)}` : regular && plan.price >= regular ? ' · ⚠ pas moins cher que le prix normal' : '');
+    };
+    div.addEventListener('input', preview);
+    div.addEventListener('change', preview);
+    div.querySelector('.pe-remove').addEventListener('click', () => {
+      if (confirmAction(`Supprimer la formule « ${collectPlan(div).name || 'sans nom'} » ?\nLes abonnements déjà vendus restent valables. Pensez à enregistrer.`)) div.remove();
+    });
+    box.appendChild(div);
+    preview();
+  });
+}
+
+function collectPlan(div) {
+  return {
+    id: div.dataset.id,
+    name: div.querySelector('.pe-name').value.trim(),
+    visits: Number(div.querySelector('.pe-visits').value) || 1,
+    days: Number(div.querySelector('.pe-days').value) || 30,
+    price: Number(div.querySelector('.pe-price').value) || 0,
+    serviceIds: [...div.querySelectorAll('.pe-svc input:checked')].map((i) => i.value),
+    active: div.querySelector('.pe-active').checked,
+  };
+}
+
+function collectPlans() {
+  return [...document.querySelectorAll('#plansEditor .plan-edit')].map(collectPlan);
+}
+
+function addPlanRow() {
+  const plans = collectPlans();
+  const s1 = (settings.services || [])[0];
+  plans.push({ id: newPlanId(), name: '', visits: 4, days: 30, price: s1 ? Math.round((s1.price * 4 * 0.85) / 100) * 100 : 3000, serviceIds: s1 ? [s1.id] : [], active: true });
+  renderPlansEditor(plans);
+  document.querySelector('#plansEditor .plan-edit:last-child .pe-name')?.focus();
+}
+
+/* ── Admin : abonnements vendus (Clients + « À confirmer ») ── */
+let adminSubs = [];
+const SUB_STATUS = { pending: 'À payer', active: 'Actif', used: 'Terminé', expired: 'Expiré', unpaid: 'Non payé', cancelled: 'Annulé' };
+
+async function loadAdminSubs() {
+  if (!currentUser.isAdmin) return;
+  try { adminSubs = await api('/api/admin/subscriptions'); } catch { adminSubs = []; }
+  renderSubsAdmin();
+  renderToConfirmSubs();
+}
+
+function subLine(x) {
+  const tel = normalizePhone(x.phone) || '';
+  return `<div class="sub-who"><strong>${esc(x.name || 'Client')}</strong> · <a href="tel:${esc(tel)}">${esc(x.phone)}</a></div>
+    <div class="small">« ${esc(x.planName)} » · ${x.visits} visites / ${x.days} j · ${money(x.price)} · code <span class="mono">${esc(x.code)}</span></div>`;
+}
+
+function renderSubsAdmin() {
+  const card = $('subsAdminCard');
+  if (!card) return;
+  const plans = settings.plans || [];
+  card.hidden = !plans.length && !adminSubs.length;
+  const pending = adminSubs.filter((x) => x.status === 'pending');
+  const active = adminSubs.filter((x) => x.status === 'active').sort((a, b) => a.endsAt.localeCompare(b.endsAt));
+  $('subsAdminCount').textContent = active.length;
+  $('subsPending').innerHTML = pending.length ? `<h4 class="subs-h">À confirmer (${pending.length})</h4>` : '';
+  pending.forEach((x) => {
+    const div = document.createElement('div');
+    div.className = 'sub-admin-item is-pending';
+    div.innerHTML = `
+      <div>${subLine(x)}
+        <div class="small">${x.clientPaidAt ? '<span class="status-pill pending">Virement signalé</span>' : `Commandé le ${new Date(x.createdAt).toLocaleDateString('fr-FR')} · à payer avant ${new Date(x.payBy).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}</div>
+      </div>
+      <div class="sub-admin-actions">
+        <button type="button" class="btn btn-primary btn-sm js-act">Paiement reçu</button>
+        <button type="button" class="btn btn-ghost btn-sm js-cancel">Annuler</button>
+      </div>`;
+    div.querySelector('.js-act').addEventListener('click', () => adminActivateSub(x));
+    div.querySelector('.js-cancel').addEventListener('click', () => adminCancelSub(x));
+    $('subsPending').appendChild(div);
+  });
+  $('subsActive').innerHTML = `<h4 class="subs-h">En cours (${active.length})</h4>` + (active.length ? '' : '<p class="small">Aucun abonnement en cours.</p>');
+  active.forEach((x) => {
+    const div = document.createElement('div');
+    div.className = 'sub-admin-item';
+    const pct = Math.round((x.remaining / x.visits) * 100);
+    div.innerHTML = `
+      <div>${subLine(x)}
+        <div class="sub-progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
+        <div class="small">Reste <strong>${x.remaining}/${x.visits}</strong> · jusqu'au ${formatDateAdmin(x.endsAt)}${x.linkedDevices ? '' : ' · <span class="sub-warn">pas encore relié au téléphone du client (donnez-lui le code)</span>'}</div>
+      </div>
+      <div class="sub-admin-actions"><button type="button" class="btn btn-ghost btn-sm js-cancel">Annuler</button></div>`;
+    div.querySelector('.js-cancel').addEventListener('click', () => adminCancelSub(x));
+    $('subsActive').appendChild(div);
+  });
+  const sel = $('saleSubPlan');
+  if (sel) {
+    const cur = sel.value;
+    sel.innerHTML = plans.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} — ${p.visits} visites · ${money(p.price)}${p.active ? '' : ' (masquée)'}</option>`).join('');
+    if (cur) sel.value = cur;
+    $('saleSubBox').hidden = !plans.length;
+  }
+}
+
+/* Abonnements à confirmer aussi sur le Tableau de bord, avec les acomptes. */
+function renderToConfirmSubs() {
+  const list = $('toConfirmList');
+  const card = $('toConfirmCard');
+  if (!list || !card) return;
+  list.querySelectorAll('.to-confirm-sub').forEach((el) => el.remove());
+  const pending = adminSubs.filter((x) => x.status === 'pending');
+  pending.forEach((x) => {
+    const div = document.createElement('div');
+    div.className = 'upcoming-item to-confirm-item to-confirm-sub';
+    div.innerHTML = `
+      <div>
+        <strong>Abonnement « ${esc(x.planName)} » · ${money(x.price)}</strong> ${x.clientPaidAt ? '<span class="status-pill pending">Virement signalé</span>' : ''}
+        <div class="small">${esc(x.name || 'Client')} · <a href="tel:${esc(normalizePhone(x.phone) || '')}">${esc(x.phone)}</a></div>
+      </div>
+      <button class="btn btn-primary btn-sm" type="button">Paiement reçu</button>`;
+    div.querySelector('button').addEventListener('click', () => adminActivateSub(x));
+    list.appendChild(div);
+  });
+  const total = list.querySelectorAll('.to-confirm-item').length;
+  card.hidden = total === 0;
+  $('toConfirmCount').textContent = total;
+}
+
+async function adminActivateSub(x) {
+  if (!confirmAction(`Paiement de ${money(x.price)} bien reçu de ${x.name || 'ce client'} (${x.phone}) ?\nL'abonnement « ${x.planName} » sera actif ${x.days} jours à partir d'aujourd'hui.`)) return;
+  try {
+    await api('/api/admin/subscriptions/' + encodeURIComponent(x.id) + '/activate', { method: 'POST' });
+    toast('Abonnement activé.', 'success');
+    await loadAdminSubs();
+    if (activePanel === 'clients') renderClients();
+  } catch (e) {
+    toast(e.data?.error || 'Erreur.', 'error');
+  }
+}
+
+async function adminCancelSub(x) {
+  const msg = x.status === 'active'
+    ? `Annuler l'abonnement « ${x.planName} » de ${x.name || x.phone} ?\nIl lui reste ${x.remaining} visite(s). Le remboursement éventuel se fait de votre côté.`
+    : `Annuler la commande d'abonnement de ${x.name || x.phone} ?`;
+  if (!confirmAction(msg)) return;
+  try {
+    await api('/api/admin/subscriptions/' + encodeURIComponent(x.id) + '/cancel', { method: 'POST' });
+    toast('Abonnement annulé.', 'success');
+    await loadAdminSubs();
+    if (activePanel === 'clients') renderClients();
+  } catch (e) {
+    toast(e.data?.error || 'Erreur.', 'error');
+  }
+}
+
+async function adminSellSub() {
+  const phone = normalizePhone($('saleSubPhone').value);
+  clearFieldErrors();
+  if (!phone) { showFieldError('saleSubPhone', 'Numéro de téléphone invalide.'); focusField('saleSubPhone'); return; }
+  const plan = (settings.plans || []).find((p) => p.id === $('saleSubPlan').value);
+  if (!plan) return;
+  if (!confirmAction(`Créer l'abonnement « ${plan.name} » (${money(plan.price)}, payé au salon) pour ${phone} ?\nIl sera actif tout de suite.`)) return;
+  try {
+    const x = await api('/api/admin/subscriptions', { method: 'POST', body: JSON.stringify({ planId: plan.id, phone, name: $('saleSubName').value.trim() }) });
+    $('saleSubPhone').value = '';
+    $('saleSubName').value = '';
+    toast(`Abonnement créé. Code à donner au client : ${x.code}`, 'success');
+    alert(`Abonnement créé ✔\n\nCode à donner au client : ${x.code}\n\nSur le site, il touche « У меня уже есть абонемент » et saisit son numéro + ce code.`);
+    await loadAdminSubs();
+    renderClients();
+  } catch (e) {
+    toast(e.data?.error || 'Erreur.', 'error');
+  }
+}
+
+/* Fiche client : carte de fidélité, parrainage, avoir, abonnements. */
+function renderClientFidelity(client) {
+  const box = $('clientFidelity');
+  if (!box) return;
+  const f = client.fidelity;
+  if (!f) { box.innerHTML = ''; return; }
+  const L = f.loyalty;
+  const stamps = Array.from({ length: L.every }, (_, i) => `<span class="stamp ${i < L.stamps ? 'on' : ''}">${i < L.stamps ? icon('check', 13) : ''}</span>`).join('');
+  const parts = [];
+  if (L.enabled) {
+    parts.push(`
+      <div class="bonus-block">
+        <div class="bonus-title">${icon('award', 18)} Fidélité</div>
+        <div class="stamps">${stamps}<span class="stamp reward ${L.rewardsAvailable ? 'on' : ''}">−${L.percent}%</span></div>
+        <div class="small">${L.rewardsAvailable ? `<strong class="bonus-ready">−${L.percent} % disponible</strong> (appliqué automatiquement à sa prochaine réservation)` : `Encore ${L.every - L.stamps} visite(s) avant −${L.percent} %`}
+          · ${L.totalVisits} visite(s) comptée(s) · ${L.rewardsUsed} réduction(s) utilisée(s)</div>
+      </div>`);
+  }
+  if (f.referral.enabled && (f.referral.earned || f.referral.used)) {
+    parts.push(`<div class="bonus-block"><div class="bonus-title">${icon('users', 18)} Parrainage</div>
+      <div class="small">${f.referral.earned} ami(s) parrainé(s) · ${f.referral.available} bonus −${f.referral.percent} % disponible(s) · ${f.referral.used} utilisé(s)</div></div>`);
+  }
+  if (f.credit > 0) parts.push(`<div class="bonus-block"><div class="bonus-title">${icon('wallet', 18)} Avoir : ${money(f.credit)}</div></div>`);
+  (client.subscriptions || []).forEach((x) => {
+    parts.push(`<div class="bonus-block sub-block ${x.status === 'active' ? 'is-active' : ''}">
+      <div class="bonus-title">${icon('ticket', 18)} Abonnement « ${esc(x.planName)} » <span class="status-pill ${x.status === 'active' ? 'confirmed' : 'pending'}">${SUB_STATUS[x.status] || x.status}</span></div>
+      <div class="small">${x.status === 'active' || x.status === 'used' || x.status === 'expired' ? `Reste ${x.remaining}/${x.visits}${x.endsAt ? ` · jusqu'au ${formatDateAdmin(x.endsAt)}` : ''}` : `${money(x.price)} à payer`} · code <span class="mono">${esc(x.code)}</span></div>
+    </div>`);
+  });
+  box.innerHTML = parts.join('');
 }
 
 /* Retrait du consentement (152-ФЗ) : efface nom, téléphone, email et notes du client. */
@@ -1703,6 +2241,7 @@ function renderSettings() {
   if (!currentUser.isAdmin) return;
   $('setWorkCycle').value = `${settings.workDays ?? 2}-${settings.offDays ?? 2}`;
   $('setOpen').value = minToHm(openMin());
+  renderPlansEditor(settings.plans || []);
   $('setClose').value = minToHm(closeMin());
   loadClosures();
   $('setSlot').value = settings.slotIntervalMin ?? 30;
@@ -1944,6 +2483,7 @@ async function saveSettings() {
         operatorInn: $('setOperatorInn').value.trim(),
         privacyContact: $('setPrivacyContact').value.trim(),
         operatorEmail: $('setOperatorEmail').value.trim(),
+        plans: collectPlans(),
         offers: {
           firstVisit: { enabled: $('offFirstOn').checked, amount: Number($('offFirstAmount').value) },
           loyalty: { enabled: $('offLoyaltyOn').checked, every: Number($('offLoyaltyEvery').value), percent: Number($('offLoyaltyPercent').value) },
@@ -1957,6 +2497,8 @@ async function saveSettings() {
     updateDepositDisplay();
     updateSalonInfo();
     renderOffers();
+    renderPlans();
+    renderMySpace();
     renderShowcase();
     const ignored = ['setMapUrl', 'setSocialTelegram', 'setSocialVk', 'setSocialWhatsapp']
       .filter((id) => $(id).value.trim() && !/^https:\/\//.test($(id).value.trim()));
@@ -2078,6 +2620,9 @@ function refreshLanguage() {
   updatePaymentModeHint();
   renderServices();
   renderOffers();
+  renderPlans();
+  renderMySpace();
+  if (!$('subModal').hidden) renderSubModal();
   renderPolicy();
   renderShowcase();
   renderSellerLine();
@@ -2210,6 +2755,11 @@ async function init() {
   $('saveClientNotes')?.addEventListener('click', saveClientNotes);
   $('eraseClientBtn')?.addEventListener('click', eraseClient);
   $('heroBookBtn')?.addEventListener('click', goToBooking);
+  $('linkSubBtn')?.addEventListener('click', () => openSubModal({ view: 'link' }));
+  $('addPlanBtn')?.addEventListener('click', addPlanRow);
+  $('saleSubBtn')?.addEventListener('click', adminSellSub);
+  $('subCloseBtn')?.addEventListener('click', closeSubModal);
+  $('subModal')?.addEventListener('click', (e) => { if (e.target.id === 'subModal') closeSubModal(); });
   $('stepServiceBtn')?.addEventListener('click', () => $('servicesSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   $('serviceLockBtn')?.addEventListener('click', goToBooking);
   $('stickyBookBtn')?.addEventListener('click', goToBooking);

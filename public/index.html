@@ -167,6 +167,12 @@
             <div id="myBookingList" class="my-booking-list"></div>
           </div>
 
+          <!-- « Мои бонусы » : abonnement, carte de fidélité à tampons, bonus parrainage, avoir (client connu sur cet appareil) -->
+          <div class="card my-space animate-in" id="mySpaceCard" hidden>
+            <h3 class="card-title" data-i18n="mySpaceTitle">Мои бонусы</h3>
+            <div id="mySpaceBody"></div>
+          </div>
+
           <!-- Indicateur d'étapes -->
           <div class="steps-bar animate-in" style="--delay:0.05s" id="stepsBar">
             <button type="button" class="step-item step-service active" data-step="0" id="stepServiceBtn"><span class="step-num">1</span><span class="step-label" data-i18n="stepService">Услуга</span></button>
@@ -307,6 +313,14 @@
             <p class="small offers-note" data-i18n="offersNote"></p>
           </div>
 
+          <!-- Abonnements (« Абонементы ») : formules créées dans l'admin -->
+          <div class="card animate-in plans-section" id="plansSection" hidden>
+            <h3 class="card-title" data-i18n="plansTitle">Абонементы</h3>
+            <div id="plansGrid" class="plans-grid"></div>
+            <p class="small plans-note" data-i18n="plansNote"></p>
+            <button type="button" class="link-btn plans-link" id="linkSubBtn" data-i18n="haveSub">У меня уже есть абонемент</button>
+          </div>
+
           <!-- Vitrine : galerie, barbier, contacts (remplis depuis l'admin) -->
           <div class="card animate-in showcase" id="gallerySection" hidden>
             <h3 class="card-title" data-i18n="galleryTitle">Наши работы</h3>
@@ -393,6 +407,24 @@
 
         <!-- CLIENTS -->
         <section id="panel-clients" class="panel">
+          <div class="card animate-in subs-admin" id="subsAdminCard" hidden>
+            <div class="card-header row-between">
+              <div class="card-title">Abonnements</div>
+              <span id="subsAdminCount" class="badge">0</span>
+            </div>
+            <div id="subsPending"></div>
+            <div id="subsActive"></div>
+            <details class="sale-sub" id="saleSubBox">
+              <summary>Vendre un abonnement au salon (payé sur place)</summary>
+              <div class="settings-grid" style="margin-top:12px">
+                <div class="form-group"><label for="saleSubPlan">Formule</label><select id="saleSubPlan"></select></div>
+                <div class="form-group"><label for="saleSubPhone">Téléphone du client</label><input id="saleSubPhone" type="tel" inputmode="tel" placeholder="+7 900 123-45-67" /></div>
+                <div class="form-group"><label for="saleSubName">Nom <span class="optional">(facultatif)</span></label><input id="saleSubName" type="text" maxlength="80" /></div>
+              </div>
+              <button type="button" id="saleSubBtn" class="btn btn-primary btn-sm">Créer l'abonnement</button>
+              <p class="small" style="margin-top:8px">Un code (ex. LK-7Q4M2X) est créé : le client le saisit sur le site (« У меня уже есть абонемент ») pour l'utiliser depuis son téléphone.</p>
+            </details>
+          </div>
           <div class="card animate-in">
             <div class="card-header row-between">
               <div class="card-title">Fichier clients</div>
@@ -409,6 +441,7 @@
               <button id="closeClientDetail" class="btn btn-ghost btn-sm" type="button">Fermer</button>
             </div>
             <p class="small" id="clientDetailPhone"></p>
+            <div id="clientFidelity" class="client-fidelity"></div>
             <div class="form-group" style="margin-top:12px">
               <label for="clientNotes">Notes internes</label>
               <textarea id="clientNotes" rows="3" placeholder="Préférences, allergies, style habituel…"></textarea>
@@ -537,6 +570,12 @@
               <label class="toggle-switch"><input type="checkbox" id="offReferralOn" /> <span>Parrainage : ami et parrain −</span></label>
               <input id="offReferralPercent" type="number" min="0" max="100" step="5" class="offer-num" /> <span class="small">%</span>
             </div>
+          </div>
+          <div class="card animate-in" id="plansEditorCard" style="--delay:0.075s">
+            <div class="card-title">Abonnements — formules</div>
+            <p class="small" style="margin-bottom:14px">Ex. 4 coupes en 30 jours à prix fixe. Le client commande sur le site et paie par SBP ; vous l'activez dans Clients dès réception. Une réservation par abonnement est confirmée tout de suite, sans acompte. Annulée moins d'1 h avant : la visite est décomptée.</p>
+            <div id="plansEditor" class="plans-editor"></div>
+            <button type="button" id="addPlanBtn" class="btn btn-secondary btn-sm" style="margin-top:12px">+ Ajouter une formule</button>
           </div>
           <div class="card animate-in" style="--delay:0.08s">
             <div class="card-title">Acompte par virement SBP</div>
@@ -784,6 +823,16 @@
       <p class="small cancel-policy" id="depositPolicy"></p>
       <button id="depositPaidBtn" class="btn btn-primary btn-block" type="button" data-i18n="iPaid">Я перевёл(а) предоплату</button>
       <button id="depositCloseBtn" class="btn btn-secondary btn-block deposit-close" type="button" data-i18n="close">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- Modal abonnement : commande → paiement SBP, ou relier un abonnement existant -->
+  <div id="subModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="subTitle" hidden>
+    <div class="modal confirm-modal sub-modal animate-scale">
+      <h2 id="subTitle" class="confirm-title"></h2>
+      <p class="small confirm-sub" id="subSub"></p>
+      <div id="subBody"></div>
+      <button id="subCloseBtn" class="btn btn-secondary btn-block deposit-close" type="button" data-i18n="close">Закрыть</button>
     </div>
   </div>
 

@@ -1174,3 +1174,90 @@ body.is-admin .label-client { display: none; }
 .client-row-phone { font-variant-numeric: tabular-nums; }
 .client-visits { flex: none; white-space: nowrap; min-width: 76px; text-align: center; }
 @media (max-width: 360px) { .client-visits { min-width: 0; padding: 4px 8px; } .client-row { padding: 12px 14px; } }
+
+/* ── Abonnements (« Абонементы ») ── */
+.plans-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.plan-card { display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 16px;
+  border: 1px solid var(--glass-line); background: color-mix(in srgb, var(--primary) 5%, transparent); }
+.plan-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.plan-name { font-family: 'Cormorant', Georgia, serif; font-weight: 600; font-size: 1.3rem; line-height: 1.2; }
+.plan-save { flex: none; white-space: nowrap; font-size: .75rem; font-weight: 700; padding: 4px 9px; border-radius: 999px;
+  color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+.plan-price { font-size: 1.5rem; font-weight: 800; color: var(--primary-text); font-variant-numeric: tabular-nums; margin: 2px 0 4px; }
+.plan-meta { display: flex; align-items: center; gap: 6px; color: var(--text-muted, inherit); }
+.plan-meta .ico { flex: none; color: var(--primary-text); }
+.plan-per { margin-bottom: 8px; }
+.plan-card .btn { margin-top: auto; min-height: 46px; }
+.plans-note { margin: 14px 0 6px; }
+.plans-link { min-height: 44px; padding: 0; font-weight: 600; color: var(--primary-text); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── « Мои бонусы » : abonnement, carte à tampons, parrainage, avoir ── */
+.my-space { border-color: color-mix(in srgb, var(--primary) 35%, transparent); }
+#mySpaceBody { display: flex; flex-direction: column; gap: 10px; }
+.bonus-block { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--glass-line); }
+.bonus-title { display: flex; align-items: center; gap: 8px; font-weight: 700; line-height: 1.35; }
+.bonus-title .ico { flex: none; color: var(--primary-text); }
+.bonus-ready { color: var(--success); font-weight: 700; }
+.muted-note { color: var(--text-muted, inherit); opacity: .85; }
+.sub-block.is-active { border-color: color-mix(in srgb, var(--primary) 55%, transparent); background: color-mix(in srgb, var(--primary) 7%, transparent); }
+.sub-progress { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--text, #888) 14%, transparent); overflow: hidden; }
+.sub-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f0d77a, #d4af37); }
+.sub-code strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; }
+.sub-todo { color: var(--warning); font-weight: 600; }
+.sub-wait { color: var(--primary-text); font-weight: 600; }
+.sub-off { color: var(--text-muted, inherit); }
+.bonus-block .btn-sm { align-self: flex-start; min-height: 44px; padding: 0 18px; }
+.stamps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.stamp { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  border: 2px dashed color-mix(in srgb, var(--primary) 55%, transparent); color: #1a1408; }
+.stamp.on { border: 0; background: linear-gradient(135deg, #f0d77a, #d4af37 60%, #b8902a); }
+.stamp.reward { width: auto; min-width: 54px; padding: 0 10px; border-radius: 999px; font-size: .78rem; font-weight: 800;
+  color: var(--primary-text); border-style: solid; }
+.stamp.reward.on { color: #1a1408; }
+.mb-sub { display: inline-flex; align-items: center; gap: 5px; color: var(--primary-text); font-weight: 600; }
+.sub-modal .form-group { margin-top: 12px; }
+.sub-modal .consent-check { margin: 14px 0; }
+.sub-modal #subBody > .btn { margin-top: 6px; }
+.sub-code-value { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; }
+@media (max-width: 360px) { .stamp { width: 30px; height: 30px; } .stamps { gap: 6px; } }
+.stamp.on .ico { color: #1a1408; }
+.confirm-modal .recap-row strong { min-width: 0; overflow-wrap: anywhere; text-align: right; }
+
+/* ── Admin : formules, abonnements, fidélité ── */
+.plans-editor { display: flex; flex-direction: column; gap: 12px; }
+.plan-edit { padding: 14px; border-radius: 14px; border: 1px solid var(--glass-line); display: flex; flex-direction: column; gap: 10px; }
+.plan-edit-head { display: flex; gap: 10px; align-items: center; }
+.plan-edit-head .pe-name { flex: 1 1 auto; min-width: 0; }
+.plan-edit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.plan-edit-grid label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--text-muted, inherit); }
+.plan-edit-grid input { width: 100%; min-width: 0; }
+.plan-edit-services { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.pe-svc { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-size: .88rem; }
+.plan-edit-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pe-preview { color: var(--primary-text); font-weight: 600; }
+.subs-h { margin: 6px 0 8px; font-size: .9rem; }
+.sub-admin-item { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--glass-line); }
+.sub-admin-item:last-child { border-bottom: 0; }
+.sub-admin-item > div:first-child { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; }
+.sub-admin-item.is-pending { background: color-mix(in srgb, var(--warning) 6%, transparent); margin: 0 -10px; padding: 12px 10px; border-radius: 12px; }
+.sub-admin-actions { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.sub-warn { color: var(--warning); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; }
+.sale-sub { margin-top: 12px; border-top: 1px solid var(--glass-line); padding-top: 12px; }
+.sale-sub summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; color: var(--primary-text); }
+.client-fidelity { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.client-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cbadge { display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--text, #888) 10%, transparent); white-space: nowrap; }
+.cbadge-sub { color: var(--primary-text); background: color-mix(in srgb, var(--primary) 16%, transparent); }
+.cbadge-gift { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+.cbadge-wait { color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
+@media (max-width: 480px) {
+  .sub-admin-item { flex-direction: column; }
+  .sub-admin-actions { flex-direction: row; }
+  .sub-admin-actions .btn { flex: 1 1 0; min-height: 44px; }
+  .plan-edit-head { flex-wrap: wrap; }
+}
+.sub-admin-item a, .to-confirm-sub a { color: inherit; }
+.mono { white-space: nowrap; }
+.sub-who { overflow-wrap: anywhere; }
