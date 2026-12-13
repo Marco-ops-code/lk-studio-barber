@@ -283,6 +283,7 @@ async function loadAll() {
     renderOffers();
     renderPlans();
     renderMySpace();
+    schedulePromo();
     renderPolicy();
     renderShowcase();
     renderFromPrice();
@@ -835,6 +836,94 @@ function renderOffers() {
     </div>`).join('');
 }
 
+
+/* ── Créneaux prioritaires (abonnés) ── */
+function isPrioritySlot(time) {
+  return (settings.priority?.slots || []).includes(time) && activePlans().some((p) => p.priority);
+}
+function priorityLocked(iso, time) {
+  if (!isPrioritySlot(time) || me?.priority) return false;
+  const minutes = (new Date(`${iso}T${time}:00`) - new Date()) / 60000;
+  return minutes > (settings.priority?.releaseHours ?? 24) * 60;
+}
+function priorityPlanName() {
+  return (activePlans().find((p) => p.priority) || {}).name || 'LK Club';
+}
+
+/* ── Fenêtre « LK Club » : donne envie de s'abonner ──
+   Une fois par semaine au plus, après 8 s ou à mi-page, jamais pour un abonné ni pour l'admin. */
+const PROMO_KEY = 'lk_promo_seen';
+let promoTimer = null;
+function promoPlan() {
+  return activePlans().find((p) => p.promo) || null;
+}
+function promoAllowed() {
+  if (currentUser.isAdmin || !promoPlan()) return false;
+  try { if (localStorage.getItem(STORAGE.adminToken)) return false; } catch { /* ignore */ } // appareil du salon
+  if ((me?.subscriptions || []).some((x) => x.status === 'active' || x.status === 'pending')) return false;
+  let seen = 0;
+  try { seen = Number(localStorage.getItem(PROMO_KEY)) || 0; } catch { /* stockage indisponible */ }
+  return Date.now() - seen > 7 * 24 * 3600e3;
+}
+/* Ne jamais interrompre : réservation commencée, saisie en cours, ou une autre fenêtre ouverte. */
+function promoGoodMoment() {
+  if (selectedService || selectedDate || bookingStep > 1) return false;
+  const a = document.activeElement;
+  if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT')) return false;
+  return !anyModalOpen();
+}
+function anyModalOpen() {
+  return [...document.querySelectorAll('.modal-overlay')].some((m) => !m.hidden);
+}
+function schedulePromo() {
+  if (promoTimer || !promoAllowed()) return;
+  const show = () => {
+    window.removeEventListener('scroll', onScroll);
+    clearTimeout(promoTimer);
+    if (!promoAllowed()) return;
+    if (promoGoodMoment()) { openPromo(false); return; }
+    // Mauvais moment : on réessaie plus tard, sans jamais couper une réservation
+    promoTimer = setTimeout(show, 20000);
+  };
+  const onScroll = () => {
+    if (window.scrollY > (document.documentElement.scrollHeight - window.innerHeight) * 0.4) show();
+  };
+  promoTimer = setTimeout(show, 8000);
+  window.addEventListener('scroll', onScroll, { passive: true });
+}
+function openPromo(fromClick) {
+  const p = promoPlan() || activePlans().find((x) => x.priority);
+  if (!p) return;
+  if (!fromClick) { try { localStorage.setItem(PROMO_KEY, String(Date.now())); } catch { /* ignore */ } }
+  const regular = planRegularPrice(p);
+  const save = regular - p.price;
+  const svc = (settings.services || []).find((x) => p.serviceIds.includes(x.id));
+  const perks = [];
+  if (save > 0) perks.push([icon('wallet', 18), t('promoPerkSave', money(save))]);
+  if (p.priority) perks.push([icon('ticket', 18), t('promoPerkPriority')]);
+  perks.push([icon('check', 18), t('promoPerkNoDeposit')]);
+  $('promoBody').innerHTML = `
+    <div class="promo-card plan-card">
+      <div class="promo-kicker">${esc(t('promoKicker'))}</div>
+      <div class="plan-name promo-name">${esc(p.name)}</div>
+      <div class="promo-offer">${esc(t('promoLine', p.visits, svc ? serviceText(svc, 'name') : t('plansAll'), p.days))}</div>
+      <div class="promo-price"><span class="plan-price">${money(p.price)}</span>${save > 0 ? `<s class="promo-old">${money(regular)}</s>` : ''}</div>
+      <ul class="promo-perks">${perks.map(([ic, txt]) => `<li>${ic}<span>${esc(txt)}</span></li>`).join('')}</ul>
+      <button type="button" class="btn btn-primary btn-block" id="promoCta">${esc(t('promoCta'))}</button>
+    </div>
+    <p class="small promo-rules">${esc(t('plansRules', t('cutoffLabel', cancelCutoff())))}</p>`;
+  $('promoCta').addEventListener('click', () => {
+    closePromo();
+    openSubModal({ view: 'order', plan: p });
+  });
+  $('promoModal').hidden = false;
+  setTimeout(() => document.querySelector('#promoModal .promo-modal')?.focus(), 60);
+}
+function closePromo() {
+  $('promoModal').hidden = true;
+  try { localStorage.setItem(PROMO_KEY, String(Date.now())); } catch { /* ignore */ }
+}
+
 /* ── Abonnements et « Мои бонусы » ── */
 let me = null;            // /api/me : carte de fidélité, bonus, avoir, abonnements de cet appareil
 let subModalState = null; // { view: 'order'|'pay'|'link', plan, sub, sbp }
@@ -874,6 +963,7 @@ function renderPlans() {
         <div class="plan-price">${money(p.price)}</div>
         <div class="plan-meta small">${icon('calendar', 14)} ${esc(t('plansVisits', p.visits, p.days))}</div>
         <div class="plan-meta small">${icon('scissors', 14)} ${esc(names)}</div>
+        ${p.priority ? `<div class="plan-meta small plan-perk">${icon('ticket', 14)} ${esc(t('plansPriority'))}</div>` : ''}
         <div class="plan-meta small plan-per">${esc(t('plansPerVisit', money(Math.round(p.price / p.visits))))}</div>
         <button type="button" class="btn btn-primary btn-block js-plan" data-id="${esc(p.id)}">${t('plansBuy')}</button>
       </div>`;
@@ -978,6 +1068,7 @@ function renderSubModal() {
       </div>
       <div class="form-group"><label for="subName">${t('name')}</label><input id="subName" type="text" autocomplete="name" maxlength="80" value="${esc($('nameInput')?.value || '')}" /></div>
       <div class="form-group"><label for="subPhone">${t('phone')} *</label><input id="subPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" value="${esc(knownPhone())}" placeholder="+7 900 123-45-67" /></div>
+      <p class="small sub-rules">${esc(t('plansRules', t('cutoffLabel', cancelCutoff())))}</p>
       <label class="consent-check" for="subConsent"><input id="subConsent" type="checkbox" /><span>${t('consentLabel')}</span></label>
       <button type="button" class="btn btn-primary btn-block" id="subOrderBtn">${esc(t('subOrderBtn', money(p.price)))}</button>`;
     $('subOrderBtn').addEventListener('click', submitSubOrder);
@@ -1265,6 +1356,8 @@ function renderSlotsForDate(d) {
   const isToday = iso === startOfDayISO(now);
   const nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   let hasSlots = false;
+  let hasPriorityLocked = false;
+  let hasPriorityMine = false;
 
   for (const time of slotTimes()) {
       // Aujourd'hui : les heures déjà passées ne sont pas affichées (rien à barrer, liste plus courte)
@@ -1281,8 +1374,17 @@ function renderSlotsForDate(d) {
         el.classList.add('blocked-slot');
         el.title = t('unavailable');
         el.disabled = true;
+      } else if (!bookings.some((x) => x.date === iso && x.time === time && x.status !== 'cancelled') && priorityLocked(iso, time)) {
+        // Réservé aux abonnés (ouvert à tous quelques heures avant)
+        el.classList.add('priority-locked');
+        el.innerHTML = `${esc(time)}<span class="slot-note">${esc(t('prioritySlotNote'))}</span>`;
+        el.setAttribute('aria-label', `${time} — ${t('prioritySlotNote')}`);
+        el.title = t('priorityLockedTitle', priorityPlanName(), settings.priority.releaseHours);
+        el.addEventListener('click', () => openPromo(true));
+        hasPriorityLocked = true;
       } else {
         const b = bookings.find((x) => x.date === iso && x.time === time && x.status !== 'cancelled');
+        if (!b && isPrioritySlot(time) && me?.priority) { el.classList.add('priority-mine'); hasPriorityMine = true; }
         if (b) {
           if (b.status === 'confirmed') {
             if (b.userId === currentUser.id) markMine(el, time, t('slotMine'));
@@ -1304,6 +1406,14 @@ function renderSlotsForDate(d) {
       container.appendChild(el);
   }
   container.style.display = hasSlots ? 'grid' : 'none';
+  const legend = $('priorityLegend');
+  if (legend) {
+    legend.hidden = !(hasPriorityLocked || hasPriorityMine);
+    legend.innerHTML = hasPriorityMine
+      ? `${icon('ticket', 14)}<span>${esc(t('priorityLegendMine'))}</span>`
+      : `${icon('ticket', 14)}<span>${esc(t('priorityLegend', priorityPlanName(), settings.priority?.releaseHours ?? 24))} <button type="button" class="link-btn js-promo">${esc(t('priorityLegendCta'))}</button></span>`;
+    legend.querySelector('.js-promo')?.addEventListener('click', () => openPromo(true));
+  }
   if (empty) {
     empty.hidden = hasSlots;
     // Journée entamée sans heure restante : message clair au lieu de « choisissez une date »
@@ -1402,12 +1512,14 @@ async function handlePay() {
 
     await loadAll();
   } catch (e) {
-    const msg = e?.data?.code === 'closed' ? t('salonClosedDay')
+    if (e?.data?.code === 'priority') { toast(t('priorityError'), 'error'); openPromo(true); }
+    const msg = e?.data?.code === 'priority' ? null
+      : e?.data?.code === 'closed' ? t('salonClosedDay')
       : e?.status === 409 ? t('slotTaken')
       : e?.data?.error === 'Date passée' ? t('pastDate')
         : e?.status === 400 ? t('invalidForm')
           : e?.network ? t('serverDown') : t('bookingError');
-    toast(msg, 'error');
+    if (msg) toast(msg, 'error');
     $('payBtn').disabled = false;
     await loadAll();
     if (selectedDate) renderSlotsForDate(selectedDate);
@@ -1968,6 +2080,10 @@ function renderPlansEditor(plans) {
         <input class="pe-name" type="text" maxlength="60" value="${esc(p.name || '')}" placeholder="Nom (en russe), ex. Стандарт" aria-label="Nom de la formule" />
         <label class="toggle-switch"><input class="pe-active" type="checkbox" ${p.active !== false ? 'checked' : ''} /> <span>Visible</span></label>
       </div>
+      <div class="plan-edit-flags">
+        <label class="toggle-switch"><input class="pe-priority" type="checkbox" ${p.priority ? 'checked' : ''} /> <span>Réservation prioritaire</span></label>
+        <label class="toggle-switch"><input class="pe-promo" type="checkbox" ${p.promo ? 'checked' : ''} /> <span>Mettre en avant (fenêtre)</span></label>
+      </div>
       <div class="plan-edit-grid">
         <label>Visites<input class="pe-visits" type="number" min="1" max="30" value="${p.visits ?? 4}" /></label>
         <label>Durée (jours)<input class="pe-days" type="number" min="7" max="365" value="${p.days ?? 30}" /></label>
@@ -2006,6 +2122,23 @@ function collectPlan(div) {
     price: Number(div.querySelector('.pe-price').value) || 0,
     serviceIds: [...div.querySelectorAll('.pe-svc input:checked')].map((i) => i.value),
     active: div.querySelector('.pe-active').checked,
+    priority: div.querySelector('.pe-priority').checked,
+    promo: div.querySelector('.pe-promo').checked,
+  };
+}
+
+/* Créneaux prioritaires : grille des heures du salon à cocher + délai d'ouverture à tous. */
+function renderPriorityEditor() {
+  const box = $('priorityEditor');
+  if (!box) return;
+  const pr = settings.priority || { slots: [], releaseHours: 24 };
+  box.innerHTML = slotTimes().map((tm) => `<label class="prio-chip"><input type="checkbox" value="${tm}" ${pr.slots.includes(tm) ? 'checked' : ''} /><span>${tm}</span></label>`).join('');
+  $('priorityRelease').value = String(pr.releaseHours ?? 24);
+}
+function collectPriority() {
+  return {
+    slots: [...document.querySelectorAll('#priorityEditor input:checked')].map((i) => i.value),
+    releaseHours: Number($('priorityRelease')?.value ?? 24),
   };
 }
 
@@ -2242,6 +2375,7 @@ function renderSettings() {
   $('setWorkCycle').value = `${settings.workDays ?? 2}-${settings.offDays ?? 2}`;
   $('setOpen').value = minToHm(openMin());
   renderPlansEditor(settings.plans || []);
+  renderPriorityEditor();
   $('setClose').value = minToHm(closeMin());
   loadClosures();
   $('setSlot').value = settings.slotIntervalMin ?? 30;
@@ -2484,6 +2618,7 @@ async function saveSettings() {
         privacyContact: $('setPrivacyContact').value.trim(),
         operatorEmail: $('setOperatorEmail').value.trim(),
         plans: collectPlans(),
+        priority: collectPriority(),
         offers: {
           firstVisit: { enabled: $('offFirstOn').checked, amount: Number($('offFirstAmount').value) },
           loyalty: { enabled: $('offLoyaltyOn').checked, every: Number($('offLoyaltyEvery').value), percent: Number($('offLoyaltyPercent').value) },
@@ -2499,6 +2634,7 @@ async function saveSettings() {
     renderOffers();
     renderPlans();
     renderMySpace();
+    schedulePromo();
     renderShowcase();
     const ignored = ['setMapUrl', 'setSocialTelegram', 'setSocialVk', 'setSocialWhatsapp']
       .filter((id) => $(id).value.trim() && !/^https:\/\//.test($(id).value.trim()));
@@ -2623,6 +2759,7 @@ function refreshLanguage() {
   renderPlans();
   renderMySpace();
   if (!$('subModal').hidden) renderSubModal();
+  if (!$('promoModal').hidden) openPromo(true);
   renderPolicy();
   renderShowcase();
   renderSellerLine();
@@ -2656,7 +2793,7 @@ function firstFreeTimeOn(iso, taken) {
   taken = taken || takenSlots();
   for (const time of slotTimes()) {
     if (isToday && time <= nowHM) continue;
-    if (isSlotBlocked(iso, time) || taken.has(iso + ' ' + time)) continue;
+    if (isSlotBlocked(iso, time) || taken.has(iso + ' ' + time) || priorityLocked(iso, time)) continue;
     return time;
   }
   return null;
@@ -2759,6 +2896,10 @@ async function init() {
   $('addPlanBtn')?.addEventListener('click', addPlanRow);
   $('saleSubBtn')?.addEventListener('click', adminSellSub);
   $('subCloseBtn')?.addEventListener('click', closeSubModal);
+  $('promoLater')?.addEventListener('click', closePromo);
+  $('promoClose')?.addEventListener('click', closePromo);
+  $('promoModal')?.addEventListener('click', (e) => { if (e.target.id === 'promoModal') closePromo(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('promoModal').hidden) closePromo(); });
   $('subModal')?.addEventListener('click', (e) => { if (e.target.id === 'subModal') closeSubModal(); });
   $('stepServiceBtn')?.addEventListener('click', () => $('servicesSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   $('serviceLockBtn')?.addEventListener('click', goToBooking);

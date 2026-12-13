@@ -235,6 +235,7 @@
                   <p id="selectedLabel" class="small">—</p>
                 </div>
                 <div class="slots" id="slotsContainer"></div>
+                <p class="small priority-legend" id="priorityLegend" hidden></p>
                 <p id="slotsEmpty" class="slots-empty small" data-i18n="chooseDateFirst">Выберите дату, чтобы увидеть свободное время.</p>
               </div>
 
@@ -576,6 +577,19 @@
             <p class="small" style="margin-bottom:14px">Ex. 4 coupes en 30 jours à prix fixe. Le client commande sur le site et paie par SBP ; vous l'activez dans Clients dès réception. Une réservation par abonnement est confirmée tout de suite, sans acompte. Annulée moins d'1 h avant : la visite est décomptée.</p>
             <div id="plansEditor" class="plans-editor"></div>
             <button type="button" id="addPlanBtn" class="btn btn-secondary btn-sm" style="margin-top:12px">+ Ajouter une formule</button>
+            <div class="card-title" style="margin-top:22px;font-size:1rem">Créneaux prioritaires (abonnés)</div>
+            <p class="small" style="margin-bottom:10px">Heures réservées aux abonnés d'une formule « Réservation prioritaire ». Les autres clients les voient « для абонентов » et peuvent les prendre seulement dans les dernières heures avant le rendez-vous.</p>
+            <div id="priorityEditor" class="priority-editor"></div>
+            <div class="form-group" style="margin-top:12px;max-width:340px">
+              <label for="priorityRelease">Ouvert à tous les clients</label>
+              <select id="priorityRelease">
+                <option value="0">Jamais (toujours réservé aux abonnés)</option>
+                <option value="6">6 h avant</option>
+                <option value="12">12 h avant</option>
+                <option value="24">24 h avant</option>
+                <option value="48">48 h avant</option>
+              </select>
+            </div>
           </div>
           <div class="card animate-in" style="--delay:0.08s">
             <div class="card-title">Acompte par virement SBP</div>
@@ -823,6 +837,15 @@
       <p class="small cancel-policy" id="depositPolicy"></p>
       <button id="depositPaidBtn" class="btn btn-primary btn-block" type="button" data-i18n="iPaid">Я перевёл(а) предоплату</button>
       <button id="depositCloseBtn" class="btn btn-secondary btn-block deposit-close" type="button" data-i18n="close">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- Fenêtre « LK Club » : mise en avant de l'abonnement (une fois par semaine au plus) -->
+  <div id="promoModal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Абонемент" hidden>
+    <div class="modal promo-modal animate-scale" tabindex="-1">
+      <button type="button" class="promo-x" id="promoClose" aria-label="Закрыть" data-i18n-aria="close">×</button>
+      <div id="promoBody"></div>
+      <button type="button" class="btn btn-ghost btn-block" id="promoLater" data-i18n="promoLater">Не сейчас</button>
     </div>
   </div>
 

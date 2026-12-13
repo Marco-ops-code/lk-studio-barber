@@ -99,7 +99,19 @@
     "gallery": [],
     "openingTime": "09:30",
     "closingTime": "21:30",
-    "depositHold10": true
+    "depositHold10": true,
+    "priority": {
+      "slots": [
+        "18:00",
+        "18:30",
+        "19:00",
+        "19:30",
+        "20:00",
+        "20:30",
+        "21:00"
+      ],
+      "releaseHours": 24
+    }
   },
   "closures": []
 }

@@ -83,6 +83,9 @@ function readStore() {
   if (!data.blockedSlots) data.blockedSlots = [];
   if (!data.closures) data.closures = [];
   if (!data.subscriptions) data.subscriptions = [];
+  // Première fois : formule LK Club proposée + créneaux prioritaires du soir (18:00–21:00, ouverts à tous 24 h avant)
+  if (!Array.isArray(data.settings.plans)) data.settings.plans = subsLib.defaultPlans(data.settings.services || []);
+  if (!data.settings.priority) data.settings.priority = { slots: ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00'], releaseHours: 24 };
   // Délai pour payer l'acompte SBP : passe une seule fois à 10 min ; ensuite, le choix fait dans l'admin est respecté
   if (!data.settings.depositHold10) { data.settings.depositHoldMin = 10; data.settings.depositHold10 = true; }
   // Horaires : format « HH:MM » (demi-heures possibles), repris des anciennes heures entières si besoin
@@ -124,6 +127,13 @@ function purgeExpiredPending(store) {
 /* Fermetures en cours ou à venir, pour le site public : jamais le motif (peut être médical), seulement le message choisi. */
 function publicClosures(store) {
   return (store.closures || []).filter((c) => c.to >= salonDateISO()).map((c) => ({ from: c.from, to: c.to, message: c.message || '' }));
+}
+
+function isPriorityLocked(store, date, time) {
+  const pr = subsLib.normalizePriority(store.settings.priority);
+  if (!pr.slots.includes(time)) return false;
+  if (!subsLib.getPlans(store.settings).some((p) => p.active && p.priority)) return false; // aucune formule prioritaire : créneaux ouverts
+  return minutesUntil(date, time) > pr.releaseHours * 60;
 }
 
 function isDayBlocked(store, date) {
@@ -237,6 +247,7 @@ app.get('/api/settings', (_req, res) => {
     paymentMode: paymentMode(),
     offers: offersLib.getOffers(store.settings),
     plans: subsLib.getPlans(store.settings),
+    priority: subsLib.normalizePriority(store.settings.priority),
     scheduleLabel: schedule.cycleLabel(store.settings),
     closures: publicClosures(store),
   });
@@ -538,6 +549,11 @@ app.post('/api/create-booking-intent', async (req, res) => {
   // Prix et réduction toujours calculés par le serveur (jamais repris du navigateur).
   const offer = offersLib.computeOffer(store, { phone, serviceId, referrerPhone, today: salonDateISO() });
   if (!offer) return res.status(400).json({ error: 'Prestation inconnue' });
+
+  // Créneau prioritaire encore réservé aux abonnés
+  if (isPriorityLocked(store, date, time) && !subsLib.hasPriority(store, { phone, userId, date, today: salonDateISO() })) {
+    return res.status(409).json({ error: 'Créneau réservé aux abonnés', code: 'priority' });
+  }
 
   const conflict = store.bookings.find(
     (b) => b.date === date && b.time === time && b.status !== 'cancelled'
@@ -862,6 +878,9 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
       telegram: httpsOnly(so.telegram), vk: httpsOnly(so.vk), whatsapp: httpsOnly(so.whatsapp),
     };
   }
+  if (req.body.priority && typeof req.body.priority === 'object') {
+    store.settings.priority = subsLib.normalizePriority(req.body.priority);
+  }
   if (Array.isArray(req.body.plans)) {
     store.settings.plans = subsLib.normalizePlans(req.body.plans, store.settings.services || []);
   }
@@ -883,6 +902,7 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     paymentMode: paymentMode(),
     offers: offersLib.getOffers(store.settings),
     plans: subsLib.getPlans(store.settings),
+    priority: subsLib.normalizePriority(store.settings.priority),
     scheduleLabel: schedule.cycleLabel(store.settings),
     closures: publicClosures(store),
   });
@@ -1074,7 +1094,7 @@ app.get('/api/me', (req, res) => {
     .filter((x) => x.phone === phone && (x.userIds || []).includes(userId))
     .map((x) => subsLib.view(x, store.bookings, today))
     .filter((v) => ['pending', 'active'].includes(v.status) || (v.endsAt && v.endsAt >= subsLib.addDays(today, -30)));
-  res.json({ known: true, ...offersLib.loyaltyStatus(store, phone, today), subscriptions });
+  res.json({ known: true, ...offersLib.loyaltyStatus(store, phone, today), subscriptions, priority: subsLib.hasPriority(store, { phone, userId, today }) });
 });
 
 app.get('/api/admin/subscriptions', requireAdmin, (_req, res) => {

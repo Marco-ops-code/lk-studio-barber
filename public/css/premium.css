@@ -1313,3 +1313,46 @@ body.is-admin .label-client { display: none; }
 .plan-card .btn-primary:hover { color: #fff3cf; background: linear-gradient(180deg, #342a1c, #1a140c); }
 .plan-card .btn-primary:focus-visible { outline: 3px solid #5c4210; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .plan-card, .plan-card::after { transition: none; } }
+
+/* ── Créneaux prioritaires ── */
+.slot.priority-locked { opacity: .9; border-style: dashed; border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+  color: var(--text-muted, inherit); background: color-mix(in srgb, var(--primary) 6%, transparent); cursor: pointer; }
+.slot.priority-locked .slot-note { display: inline-flex; align-items: center; gap: 3px; color: var(--primary-text); }
+.slot.priority-mine { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 70%, transparent); }
+.slot.priority-mine::after { content: '★'; font-size: .65rem; color: var(--primary-text); margin-left: 4px; }
+.priority-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; color: var(--text-muted, inherit); }
+.priority-legend .ico { color: var(--primary-text); flex: none; }
+.priority-legend .link-btn { min-height: 32px; padding: 0; background: none; border: 0; color: var(--primary-text); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.plan-card .plan-perk { font-weight: 700; }
+.sub-rules { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--warning) 50%, transparent); color: var(--text-muted, inherit); }
+/* ── Fenêtre LK Club ── */
+.promo-modal { position: relative; max-width: 400px; padding: 20px 18px 14px; }
+.promo-x { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent;
+  color: var(--text); font-size: 1.6rem; line-height: 1; cursor: pointer; z-index: 2; }
+.promo-card { margin-top: 26px; text-align: left; }
+.promo-kicker { font-size: .72rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #4a3409; }
+.promo-name { font-size: 2.1rem !important; margin-top: 2px; }
+.promo-offer { font-weight: 600; color: rgba(24, 19, 12, .9); }
+.promo-price { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 4px; }
+.promo-price .plan-price { font-size: 2rem; margin: 0; }
+.promo-old { color: rgba(24, 19, 12, .7); font-weight: 600; }
+.promo-perks { list-style: none; margin: 6px 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.promo-perks li { display: flex; align-items: center; gap: 10px; font-weight: 600; color: rgba(24, 19, 12, .92); }
+.promo-perks .ico { flex: none; color: #4a3409; }
+.promo-rules { margin: 12px 4px 6px; color: var(--text-muted, inherit); text-align: center; }
+.promo-modal #promoLater { min-height: 44px; }
+/* ── Admin : options et créneaux prioritaires ── */
+.plan-edit-flags { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.priority-editor { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.prio-chip { position: relative; }
+.prio-chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.prio-chip span { display: flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 10px;
+  border: 1px solid var(--glass-line); font-variant-numeric: tabular-nums; font-weight: 600; }
+.prio-chip input:checked + span { background: linear-gradient(135deg, #e3c262, #d4af37); color: #1a1408; border-color: transparent; }
+.prio-chip input:focus-visible + span { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+.slots .slot { min-width: 0; }
+.slot.priority-locked .slot-note { font-size: .62rem; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.priority-legend { flex-wrap: nowrap; align-items: flex-start; }
+.priority-legend .ico { margin-top: 2px; }
+.promo-modal:focus { outline: none; }
