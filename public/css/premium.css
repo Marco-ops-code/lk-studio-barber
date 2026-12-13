@@ -1180,7 +1180,7 @@ body.is-admin .label-client { display: none; }
 .plan-card { display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 16px;
   border: 1px solid var(--glass-line); background: color-mix(in srgb, var(--primary) 5%, transparent); }
 .plan-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.plan-name { font-family: 'Cormorant', Georgia, serif; font-weight: 600; font-size: 1.3rem; line-height: 1.2; }
+.plan-name { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 700; font-size: 1.55rem; line-height: 1.2; }
 .plan-save { flex: none; white-space: nowrap; font-size: .75rem; font-weight: 700; padding: 4px 9px; border-radius: 999px;
   color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
 .plan-price { font-size: 1.5rem; font-weight: 800; color: var(--primary-text); font-variant-numeric: tabular-nums; margin: 2px 0 4px; }
@@ -1261,3 +1261,55 @@ body.is-admin .label-client { display: none; }
 .sub-admin-item a, .to-confirm-sub a { color: inherit; }
 .mono { white-space: nowrap; }
 .sub-who { overflow-wrap: anywhere; }
+
+/* ── Cartes d'abonnement : miel argenté, verre bombé ──
+   Surface métallique miel → argent, reflet courbe en haut (dôme), ombre intérieure en bas (volume),
+   éclat qui glisse au survol. Même objet « carte premium » en thème clair et sombre. */
+.plan-card {
+  --honey: #e9c46a; --honey-deep: #b8862b; --silver: #dfe3ea; --silver-deep: #9aa1ad; --ink: #1c1710;
+  position: relative; isolation: isolate; overflow: hidden;
+  border-radius: 24px; padding: 22px 20px 20px;
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, .55);
+  background:
+    radial-gradient(120% 70% at 50% -8%, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, .25) 38%, transparent 62%),
+    radial-gradient(90% 60% at 50% 115%, rgba(120, 84, 20, .28) 0%, transparent 60%),
+    linear-gradient(135deg, var(--honey) 0%, #f6e3b0 28%, var(--silver) 55%, #f1f3f7 70%, var(--silver-deep) 100%);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, .9),
+    inset 0 -10px 22px rgba(90, 62, 12, .22),
+    inset 0 0 0 1px rgba(184, 134, 43, .25),
+    0 14px 30px -12px rgba(0, 0, 0, .55),
+    0 2px 6px rgba(0, 0, 0, .18);
+  transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s;
+}
+/* Reflet du dôme : un ovale brillant net sur le tiers haut */
+.plan-card::before {
+  content: ''; position: absolute; z-index: -1; left: 8%; right: 8%; top: 5px; height: 42%;
+  border-radius: 50% / 0 0 100% 100%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+/* Éclat qui glisse */
+.plan-card::after {
+  content: ''; position: absolute; z-index: -1; top: -40%; bottom: -40%; width: 38%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent);
+  transform: skewX(-18deg); transition: left .9s ease; pointer-events: none;
+}
+@media (hover: hover) {
+  .plan-card:hover { transform: translateY(-3px); box-shadow: inset 0 2px 1px rgba(255,255,255,.9), inset 0 -10px 22px rgba(90,62,12,.22), inset 0 0 0 1px rgba(184,134,43,.3), 0 22px 40px -14px rgba(0,0,0,.6), 0 3px 8px rgba(0,0,0,.2); }
+  .plan-card:hover::after { left: 125%; }
+}
+.plan-card .plan-name { color: var(--ink); text-shadow: 0 1px 0 rgba(255, 255, 255, .6); }
+.plan-card .plan-price { color: #5c4210; text-shadow: 0 1px 0 rgba(255, 255, 255, .55); font-size: 1.65rem; }
+.plan-card .plan-meta { color: rgba(28, 23, 16, .78); }
+.plan-card .plan-meta .ico { color: #7a5712; }
+.plan-card .plan-save { color: #0f5a32; background: rgba(255, 255, 255, .6); box-shadow: inset 0 0 0 1px rgba(15, 90, 50, .25); }
+/* Bouton : encre sombre sur la carte claire (contraste), texte miel */
+.plan-card .btn-primary {
+  color: #f6e3b0; background: linear-gradient(180deg, #2a2217, #14100a); border: 1px solid rgba(0, 0, 0, .35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 6px 14px -6px rgba(0, 0, 0, .6);
+}
+.plan-card .btn-primary:hover { color: #fff3cf; background: linear-gradient(180deg, #342a1c, #1a140c); }
+.plan-card .btn-primary:focus-visible { outline: 3px solid #5c4210; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .plan-card, .plan-card::after { transition: none; } }
