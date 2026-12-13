@@ -1689,3 +1689,15 @@ body.is-scrolled .topbar-brand img { height: 36px; width: auto; }
 /* Éléments à l'intérieur des sections : relief discret, pas de blanc sur blanc */
 [data-theme="light"] .service-card { background: var(--glass-item); border-color: rgba(110, 85, 30, 0.10); box-shadow: none; }
 [data-theme="light"] .service-card:hover { border-color: rgba(122, 92, 14, 0.35); }
+
+/* Indicateur d'étapes sans bloc : les étapes flottent librement, plus d'air autour */
+.steps-bar, .steps-bar.animate-in {
+  background: none !important; border: 0 !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  padding: 6px 0 2px; margin: 26px 0 30px;
+}
+.step-num { background: transparent; border: 1.5px solid color-mix(in srgb, var(--text) 22%, transparent); }
+.step-item.done .step-num, .step-item.active .step-num { border-color: transparent; }
+.step-item.active .step-num { box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 16%, transparent), 0 0 18px var(--primary-glow); }
+.step-line { height: 1.5px; background: color-mix(in srgb, var(--text) 14%, transparent); border-radius: 2px; }
+@media (max-width: 600px) { .steps-bar, .steps-bar.animate-in { margin: 20px 0 22px; padding: 4px 0 0; } }
