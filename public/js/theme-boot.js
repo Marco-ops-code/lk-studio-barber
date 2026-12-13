@@ -5,5 +5,8 @@
   try {
     var theme = localStorage.getItem('lk_theme');
     if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
+    // Icône d'onglet assortie au thème du site
+    var fav = document.getElementById('favicon');
+    if (fav && theme === 'light') fav.href = '/assets/favicon-light-64.png?v=4';
   } catch (e) { /* stockage indisponible : thème sombre par défaut */ }
 })();

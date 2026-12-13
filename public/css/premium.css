@@ -1515,3 +1515,75 @@ html.intro-on, html.intro-on body { overflow: hidden; }
 /* Nouveau logo complet (thème sombre) : un peu plus large que l'ancien */
 [data-theme="dark"] .brand-logo.logo-for-dark { width: 100%; max-width: 200px; height: auto; }
 [data-theme="light"] .brand-logo.logo-for-light { width: 100%; max-width: 200px; height: auto; }
+
+/* ── Carte de fidélité « carte bancaire » : noir et or, recto tampons / verso règles ── */
+.lkc-wrap { display: flex; flex-direction: column; gap: 10px; }
+.lkc { all: unset; box-sizing: border-box; display: block; width: 100%; max-width: 400px; aspect-ratio: 1.586; perspective: 1100px;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 18px; }
+.lkc:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+.lkc-inner { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(calc(var(--ry, 0deg) + var(--flip, 0deg))); transition: transform .6s cubic-bezier(.2,.7,.2,1); }
+.lkc.is-flipped { --flip: 180deg; }
+.lkc-face { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden; color: #f3e4b0; isolation: isolate;
+  background:
+    repeating-radial-gradient(circle at 115% -20%, rgba(212,175,55,.07) 0 1px, transparent 1px 7px),
+    radial-gradient(120% 90% at 0% 0%, #2a2214 0%, transparent 55%),
+    linear-gradient(135deg, #171410 0%, #0b0a08 55%, #15110a 100%);
+  border: 1px solid rgba(212,175,55,.45);
+  box-shadow: 0 18px 40px -14px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,236,170,.18); }
+.lkc-front { padding: 16px 18px 14px; }
+.lkc-back { transform: rotateY(180deg); }
+.lkc-shine { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .55; mix-blend-mode: screen;
+  background: linear-gradient(115deg, transparent 30%, rgba(255,226,140,.20) calc(var(--mx, 35%) - 6%), rgba(255,246,210,.32) var(--mx, 35%), transparent calc(var(--mx, 35%) + 14%)); }
+.lkc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.lkc-brand { display: flex; align-items: center; gap: 8px; }
+.lkc-brand img { width: 34px; height: auto; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+.lkc-brand strong { display: block; font-size: .86rem; letter-spacing: .18em; line-height: 1.1;
+  background: linear-gradient(180deg, #fff1bf, #d4af37 70%, #a8821f); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lkc-brand small { display: block; font-size: .56rem; letter-spacing: .32em; color: rgba(243,228,176,.65); }
+.lkc-kind { font-size: .62rem; letter-spacing: .14em; text-transform: uppercase; color: rgba(243,228,176,.75); text-align: right; max-width: 45%; line-height: 1.3; }
+.lkc-chip { width: 40px; height: 30px; margin-top: 10px; border-radius: 6px;
+  background: linear-gradient(135deg, #f6e3a1, #c9a13a 50%, #8f6d1c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25);
+  -webkit-mask: linear-gradient(#000 0 0); position: relative; }
+.lkc-chip::before { content: ''; position: absolute; inset: 6px 8px; border: 1px solid rgba(60,40,5,.45); border-radius: 3px;
+  background: linear-gradient(90deg, transparent 45%, rgba(60,40,5,.45) 45% 55%, transparent 55%); }
+.lkc-stamps { display: flex; align-items: center; gap: 7px; margin: auto 0 0; flex-wrap: nowrap; }
+.lkc-stamp { flex: none; width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  border: 1.5px dashed rgba(212,175,55,.5); color: rgba(243,228,176,.45); font-size: .7rem; transform: rotate(var(--r, 0deg)); }
+.lkc-stamp b { font-weight: 600; }
+.lkc-stamp.on { border: 0; color: #1a1408;
+  background: radial-gradient(circle at 35% 30%, #fff0b5, #d4af37 55%, #9c7a1e);
+  box-shadow: 0 0 0 2px rgba(212,175,55,.25), inset 0 -2px 3px rgba(80,55,5,.45); animation: lkcStamp .45s ease-out both; }
+.lkc-stamp.on .ico { color: #1a1408; }
+.lkc-seal { flex: none; margin-left: auto; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; position: relative;
+  border: 1.5px solid rgba(212,175,55,.55); color: #d4af37; font-weight: 800; font-size: .8rem; letter-spacing: .02em; }
+.lkc-seal::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; border: 1px dashed rgba(212,175,55,.45); }
+.lkc-seal.on { color: #1a1408; border: 0; background: radial-gradient(circle at 35% 30%, #fff3c4, #e0bb48 50%, #a88320);
+  animation: lkcGlow 1.8s ease-in-out infinite; }
+.lkc-seal.on::before { border-color: rgba(60,40,5,.5); }
+.lkc-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: 10px; }
+.lkc-bottom small { display: block; font-size: .54rem; letter-spacing: .14em; text-transform: uppercase; color: rgba(243,228,176,.55); }
+.lkc-bottom strong { display: block; font-size: .9rem; letter-spacing: .12em; font-weight: 600; color: #f3e4b0; text-shadow: 0 1px 0 rgba(0,0,0,.6); }
+.lkc-no { text-align: right; }
+.lkc-no strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .14em; }
+.lkc-stripe { height: 22%; margin-top: 9%; background: linear-gradient(180deg, #050505, #1b1b1b 60%, #050505); }
+.lkc-rules { display: flex; flex-direction: column; gap: 6px; padding: 12px 18px 0; font-size: .78rem; line-height: 1.4; color: rgba(243,228,176,.85); }
+.lkc-rules strong { color: #f0d77a; font-size: .84rem; }
+.lkc-back-foot { margin-top: auto; padding: 0 18px 12px; display: flex; align-items: center; gap: 8px; justify-content: flex-end;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .72rem; letter-spacing: .12em; color: rgba(243,228,176,.6); }
+.lkc-back-foot img { width: 26px; height: auto; opacity: .85; }
+.lkc.is-ready .lkc-face { border-color: rgba(240,215,122,.8); }
+.lkc-status { text-align: left; }
+@keyframes lkcStamp { from { transform: rotate(var(--r)) scale(1.6); opacity: 0; } to { transform: rotate(var(--r)) scale(1); opacity: 1; } }
+@keyframes lkcGlow { 0%,100% { box-shadow: 0 0 0 0 rgba(240,215,122,.0), 0 0 12px rgba(240,215,122,.35); } 50% { box-shadow: 0 0 0 4px rgba(240,215,122,.18), 0 0 22px rgba(240,215,122,.6); } }
+@media (max-width: 360px) { .lkc-front { padding: 12px 14px 10px; } .lkc-stamp { width: 25px; height: 25px; } .lkc-stamps { gap: 5px; } .lkc-seal { width: 46px; height: 46px; font-size: .72rem; } .lkc-chip { width: 34px; height: 25px; margin-top: 6px; } }
+@media (prefers-reduced-motion: reduce) { .lkc-inner { transition: none; } .lkc-stamp.on, .lkc-seal.on { animation: none; } }
+:root[data-theme="light"] .lkc-face { box-shadow: 0 16px 34px -14px rgba(40,30,5,.45), inset 0 1px 0 rgba(255,236,170,.18); }
+.lkc-stamps.many { flex-wrap: wrap; gap: 4px; max-width: 100%; }
+.lkc-stamps.many .lkc-stamp { width: 21px; height: 21px; font-size: .58rem; }
+.lkc-stamps.many .lkc-stamp .ico { width: 11px; height: 11px; }
+.lkc-stamps.many .lkc-seal { width: 44px; height: 44px; font-size: .7rem; }
+.lkc-brand strong, .lkc-brand small { white-space: nowrap; }
+.lkc-shine { opacity: .4; }
+@media (max-width: 360px) { .lkc-chip { display: none; } .lkc-brand strong { font-size: .74rem; letter-spacing: .14em; } .lkc-brand small { font-size: .5rem; letter-spacing: .26em; } .lkc-kind { font-size: .56rem; } }
