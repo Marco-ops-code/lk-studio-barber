@@ -837,6 +837,118 @@ function renderOffers() {
 }
 
 
+
+/* ── Report d'une réservation (« Перенести ») ──
+   Au moins `cancelCutoff` avant, 2 fois au plus. Même prestation, même acompte / abonnement. */
+const MAX_RESCHEDULES = 2;
+let resched = null; // { booking, date, time, endsAt }
+
+function minutesUntilSlot(date, time) {
+  return (new Date(`${date}T${time}:00`) - new Date()) / 60000;
+}
+function canReschedule(b) {
+  return minutesUntilSlot(b.date, b.time) >= cancelCutoff() && (b.rescheduledCount || 0) < MAX_RESCHEDULES;
+}
+function freeTimesOn(iso, exceptId) {
+  const now = new Date();
+  const isToday = iso === startOfDayISO(now);
+  const nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  return slotTimes().filter((time) => {
+    if (isToday && time <= nowHM) return false;
+    if (minutesUntilSlot(iso, time) < 15) return false;
+    if (isSlotBlocked(iso, time) || priorityLocked(iso, time)) return false;
+    return !bookings.some((x) => x.id !== exceptId && x.date === iso && x.time === time && x.status !== 'cancelled');
+  });
+}
+function reschedDays(b, endsAt) {
+  const out = [];
+  const d = new Date();
+  for (let i = 0; i < 45 && out.length < 21; i++, d.setDate(d.getDate() + 1)) {
+    const iso = startOfDayISO(d);
+    if (endsAt && iso > endsAt) break;
+    if (!isOpenDay(iso)) continue;
+    if (freeTimesOn(iso, b.id).length) out.push(iso);
+  }
+  return out;
+}
+function openReschedule(b) {
+  const sub = b.subscription ? (me?.subscriptions || []).find((x) => x.status === 'active') : null;
+  resched = { booking: b, date: null, time: null, endsAt: sub?.endsAt || null };
+  renderReschedule();
+  $('reschedModal').hidden = false;
+}
+function closeReschedule() {
+  $('reschedModal').hidden = true;
+  resched = null;
+}
+function renderReschedule() {
+  const r = resched;
+  if (!r) return;
+  const b = r.booking;
+  const days = reschedDays(b, r.endsAt);
+  if (!r.date || !days.includes(r.date)) r.date = days[0] || null;
+  const dayLabel = (iso) => { const x = new Date(iso + 'T12:00:00').toLocaleDateString(window.LKi18n.locale(), { weekday: 'short', day: 'numeric', month: 'short' }); return x.charAt(0).toUpperCase() + x.slice(1); };
+  const times = r.date ? freeTimesOn(r.date, b.id) : [];
+  if (r.time && !times.includes(r.time)) r.time = null;
+  const left = MAX_RESCHEDULES - (b.rescheduledCount || 0);
+  $('reschedSub').textContent = t('reschedSub', formatDateFR(b.date), b.time);
+  $('reschedBody').innerHTML = `
+    <div class="resched-label">${esc(t('reschedPickDay'))}${r.endsAt ? ` <span class="small">· ${esc(t('reschedUntil', shortDate(r.endsAt)))}</span>` : ''}</div>
+    ${days.length ? `<div class="resched-days" role="radiogroup" aria-label="${esc(t('reschedPickDay'))}">
+      ${days.map((iso) => `<button type="button" role="radio" aria-checked="${iso === r.date}" class="resched-day ${iso === r.date ? 'on' : ''}" data-d="${iso}">${esc(dayLabel(iso))}</button>`).join('')}
+    </div>` : `<p class="small">${esc(t('reschedNoDays'))}</p>`}
+    ${r.date ? `<div class="resched-label">${esc(t('reschedPickTime'))}</div>
+    <div class="slots resched-times">${times.map((tm) => `<button type="button" class="slot ${tm === r.time ? 'selected' : ''}" data-t="${tm}" ${tm === r.time ? 'aria-pressed="true"' : ''}>${tm}</button>`).join('')}</div>` : ''}
+    <p class="small muted-note">${esc(t('reschedRule', t('cutoffLabel', cancelCutoff()), left))}</p>
+    <button type="button" class="btn btn-primary btn-block" id="reschedGo" ${r.date && r.time ? '' : 'disabled'}>${esc(r.date && r.time ? t('reschedConfirm', dayLabel(r.date), r.time) : t('reschedChoose'))}</button>`;
+  $('reschedBody').querySelectorAll('.resched-day').forEach((el) => el.addEventListener('click', () => {
+    r.date = el.dataset.d; r.time = null; renderReschedule();
+    $('reschedBody').querySelector(`.resched-day[data-d="${r.date}"]`)?.focus();
+  }));
+  $('reschedBody').querySelectorAll('.resched-times .slot').forEach((el) => el.addEventListener('click', () => {
+    r.time = el.dataset.t; renderReschedule();
+    $('reschedBody').querySelector(`.resched-times .slot[data-t="${r.time}"]`)?.focus();
+  }));
+  $('reschedGo')?.addEventListener('click', submitReschedule);
+  $('reschedBody').querySelector('.resched-day.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+async function submitReschedule() {
+  const r = resched;
+  $('reschedGo').disabled = true;
+  try {
+    await api('/api/bookings/' + encodeURIComponent(r.booking.id) + '/reschedule', {
+      method: 'POST', body: JSON.stringify({ userId: currentUser.id, date: r.date, time: r.time }),
+    });
+    toast(t('reschedDone', formatDateFR(r.date), r.time), 'success');
+    closeReschedule();
+    await loadAll();
+  } catch (e) {
+    const code = e?.data?.code;
+    const msg = code === 'too_late' ? t('reschedTooLate', t('cutoffLabel', cancelCutoff()))
+      : code === 'max' ? t('reschedMax')
+      : code === 'sub_range' ? t('reschedSubRange', shortDate(e.data.endsAt))
+      : code === 'taken' || code === 'priority' ? t('slotTaken')
+      : e?.network ? t('serverDown') : t('bookingError');
+    toast(msg, 'error');
+    await loadAll();
+    if (resched) { r.time = null; renderReschedule(); }
+  }
+}
+
+/* ── Prolonger son abonnement de 14 jours (une fois) ── */
+async function extendSub(x) {
+  const newEnd = new Date(x.endsAt + 'T12:00:00');
+  newEnd.setDate(newEnd.getDate() + (x.extendDays || 14));
+  if (!confirm(t('extendConfirm', x.extendDays || 14, shortDate(startOfDayISO(newEnd))))) return;
+  try {
+    const r = await api('/api/subscriptions/extend', { method: 'POST', body: JSON.stringify({ id: x.id, userId: currentUser.id }) });
+    toast(t('extendDone', shortDate(r.subscription.endsAt)), 'success');
+    await loadAll();
+  } catch {
+    toast(t('bookingError'), 'error');
+  }
+}
+
 /* ── Créneaux prioritaires (abonnés) ── */
 function isPrioritySlot(time) {
   return (settings.priority?.slots || []).includes(time) && activePlans().some((p) => p.priority);
@@ -997,6 +1109,8 @@ function renderMySpace() {
         ${status}
         ${showCode ? `<div class="sub-code small">${t('subCodeLabel')} : <strong>${esc(x.code)}</strong></div>` : ''}
         ${x.status === 'pending' && !x.clientPaidAt ? `<button type="button" class="btn btn-primary btn-sm js-sub-pay" data-id="${esc(x.id)}">${t('showDetails')}</button>` : ''}
+        ${x.status === 'active' && !x.extendedAt ? `<button type="button" class="btn btn-secondary btn-sm js-sub-extend" data-id="${esc(x.id)}">${esc(t('extendBtn', x.extendDays || 14))}</button>` : ''}
+        ${x.extendedAt ? `<div class="small muted-note">${esc(t('extendedNote'))}</div>` : ''}
       </div>`);
   });
 
@@ -1028,6 +1142,9 @@ function renderMySpace() {
 
   card.hidden = parts.length === 0;
   $('mySpaceBody').innerHTML = parts.join('');
+  $('mySpaceBody').querySelectorAll('.js-sub-extend').forEach((btn) => {
+    btn.addEventListener('click', () => extendSub(me.subscriptions.find((x) => x.id === btn.dataset.id)));
+  });
   $('mySpaceBody').querySelectorAll('.js-sub-pay').forEach((btn) => {
     btn.addEventListener('click', () => {
       const sub = me.subscriptions.find((x) => x.id === btn.dataset.id);
@@ -1685,6 +1802,7 @@ function checkCancelButton() {
         </div>
         <div class="mb-actions">
           ${showDetails ? `<button type="button" class="btn btn-primary btn-sm js-details">${t('showDetails')}</button>` : ''}
+          ${canReschedule(b) ? `<button type="button" class="btn btn-secondary btn-sm js-resched">${t('reschedule')}</button>` : ''}
           <button type="button" class="btn btn-ghost btn-sm js-cancel">${t('cancelShort')}</button>
         </div>
       </div>`;
@@ -1694,6 +1812,7 @@ function checkCancelButton() {
     const b = mine.find((x) => x.id === el.dataset.id);
     el.querySelector('.js-details')?.addEventListener('click', () => showDepositModal(b));
     el.querySelector('.js-cancel')?.addEventListener('click', () => handleCancel(b.id));
+    el.querySelector('.js-resched')?.addEventListener('click', () => openReschedule(b));
   });
 }
 
@@ -2265,9 +2384,9 @@ function renderSubsAdmin() {
     div.innerHTML = `
       <div>${subLine(x)}
         <div class="sub-progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
-        <div class="small">Reste <strong>${x.remaining}/${x.visits}</strong> · jusqu'au ${formatDateAdmin(x.endsAt)}${x.linkedDevices ? '' : ' · <span class="sub-warn">pas encore relié au téléphone du client (donnez-lui le code)</span>'}</div>
+        <div class="small">Reste <strong>${x.remaining}/${x.visits}</strong> · jusqu'au ${formatDateAdmin(x.endsAt)}${x.extendedAt ? ' · <span class="cbadge">prolongé +14 j</span>' : ''}${x.linkedDevices ? '' : ' · <span class="sub-warn">pas encore relié au téléphone du client (donnez-lui le code)</span>'}</div>
       </div>
-      <div class="sub-admin-actions"><button type="button" class="btn btn-ghost btn-sm js-cancel">Annuler</button></div>`;
+      <div class="sub-admin-actions"><button type="button" class="btn btn-ghost btn-sm js-cancel">Résilier</button></div>`;
     div.querySelector('.js-cancel').addEventListener('click', () => adminCancelSub(x));
     $('subsActive').appendChild(div);
   });
@@ -2317,13 +2436,15 @@ async function adminActivateSub(x) {
 }
 
 async function adminCancelSub(x) {
+  const unit = Number(x.unitPrice) || 0;
+  const refund = x.paidAt ? Math.max(0, x.price - x.used * unit) : 0;
   const msg = x.status === 'active'
-    ? `Annuler l'abonnement « ${x.planName} » de ${x.name || x.phone} ?\nIl lui reste ${x.remaining} visite(s). Le remboursement éventuel se fait de votre côté.`
+    ? `Résilier l'abonnement « ${x.planName} » de ${x.name || x.phone} ?\n\nÀ rembourser au client : ${money(refund)}\n(${money(x.price)} payés − ${x.used} coupe(s) × ${money(unit)} au prix normal)\n\nLe remboursement se fait de votre côté (virement SBP).`
     : `Annuler la commande d'abonnement de ${x.name || x.phone} ?`;
   if (!confirmAction(msg)) return;
   try {
-    await api('/api/admin/subscriptions/' + encodeURIComponent(x.id) + '/cancel', { method: 'POST' });
-    toast('Abonnement annulé.', 'success');
+    const r = await api('/api/admin/subscriptions/' + encodeURIComponent(x.id) + '/cancel', { method: 'POST' });
+    toast(r.refund ? `Abonnement résilié. À rembourser : ${money(r.refund)}.` : 'Abonnement annulé.', 'success');
     await loadAdminSubs();
     if (activePanel === 'clients') renderClients();
   } catch (e) {
@@ -2821,6 +2942,7 @@ function refreshLanguage() {
   renderPlans();
   renderMySpace();
   if (!$('subModal').hidden) renderSubModal();
+  if (!$('reschedModal').hidden) renderReschedule();
   if (!$('promoModal').hidden) openPromo(true);
   renderPolicy();
   renderShowcase();
@@ -2958,6 +3080,8 @@ async function init() {
   $('addPlanBtn')?.addEventListener('click', addPlanRow);
   $('saleSubBtn')?.addEventListener('click', adminSellSub);
   $('subCloseBtn')?.addEventListener('click', closeSubModal);
+  $('reschedCloseBtn')?.addEventListener('click', closeReschedule);
+  $('reschedModal')?.addEventListener('click', (e) => { if (e.target.id === 'reschedModal') closeReschedule(); });
   $('promoLater')?.addEventListener('click', closePromo);
   $('promoClose')?.addEventListener('click', closePromo);
   $('promoModal')?.addEventListener('click', (e) => { if (e.target.id === 'promoModal') closePromo(); });

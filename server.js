@@ -329,6 +329,7 @@ app.get('/api/bookings', (req, res) => {
           price: b.price ?? null, discount: b.discount ? { type: b.discount.type, amount: b.discount.amount, percent: b.discount.percent || null } : null, total: b.total ?? null,
           creditUsed: b.creditUsed || 0, depositCredit: b.depositCredit || 0,
           subscription: b.subscriptionId ? (b.subscriptionName || true) : null,
+          rescheduledCount: (b.rescheduled || []).length,
         }
         : { date: b.date, time: b.time, status: b.status }))
   );
@@ -739,6 +740,48 @@ app.post('/api/cancel-pending', (req, res) => {
   res.json({ ok: true });
 });
 
+/* Reporter sa réservation (au moins `cancelCutoffMin` avant) : même prestation, même acompte / même abonnement,
+   nouvelle date et heure vérifiées comme une nouvelle réservation. 2 reports au plus par réservation. */
+const MAX_RESCHEDULES = 2;
+app.post('/api/bookings/:id/reschedule', (req, res) => {
+  const body = req.body || {};
+  const userId = clean(body.userId, 100);
+  const date = clean(body.date, 10);
+  const time = clean(body.time, 5);
+  const store = purgeExpiredPending(readStore());
+  const booking = store.bookings.find((b) => b.id === req.params.id);
+  if (!booking || !ownsBooking(booking, userId) || !['confirmed', 'pending'].includes(booking.status)) {
+    return res.status(404).json({ error: 'Réservation introuvable' });
+  }
+  const cutoff = Number(store.settings.cancelCutoffMin ?? 60);
+  if (minutesUntil(booking.date, booking.time) < cutoff) return res.status(409).json({ error: 'Trop tard pour reporter', code: 'too_late' });
+  if ((booking.rescheduled || []).length >= MAX_RESCHEDULES) return res.status(409).json({ error: 'Nombre de reports atteint', code: 'max' });
+  if (!DATE_RE.test(date) || !/^\d{2}:\d{2}$/.test(time)) return res.status(400).json({ error: 'Date ou heure invalide' });
+  if (date === booking.date && time === booking.time) return res.status(400).json({ error: 'Même créneau', code: 'same' });
+  if (minutesUntil(date, time) < 15) return res.status(409).json({ error: 'Créneau passé', code: 'past' });
+  if (schedule.closureOn(date, store.closures) || !schedule.isOpenDay(date, store.settings) || !schedule.isValidSlotTime(time, store.settings)) {
+    return res.status(409).json({ error: 'Salon fermé à ce moment', code: 'closed' });
+  }
+  if (isDayBlocked(store, date) || isSlotBlocked(store, date, time)) return res.status(409).json({ error: 'Créneau indisponible', code: 'taken' });
+  if (store.bookings.some((b) => b.id !== booking.id && b.date === date && b.time === time && b.status !== 'cancelled')) {
+    return res.status(409).json({ error: 'Créneau déjà pris', code: 'taken' });
+  }
+  if (isPriorityLocked(store, date, time) && !subsLib.hasPriority(store, { phone: booking.phone, userId, date, today: salonDateISO() })) {
+    return res.status(409).json({ error: 'Créneau réservé aux abonnés', code: 'priority' });
+  }
+  if (booking.subscriptionId) {
+    const sub = store.subscriptions.find((x) => x.id === booking.subscriptionId);
+    if (sub && !(sub.startsAt <= date && date <= sub.endsAt)) return res.status(409).json({ error: 'Hors de la validité de l\'abonnement', code: 'sub_range', endsAt: sub.endsAt });
+  }
+  const from = { date: booking.date, time: booking.time, at: new Date().toISOString() };
+  booking.rescheduled = [...(booking.rescheduled || []), from];
+  booking.date = date;
+  booking.time = time;
+  writeStore(store);
+  alerts.rescheduled(booking, from, store.settings);
+  res.json({ booking: { id: booking.id, date, time, status: booking.status }, reschedulesLeft: MAX_RESCHEDULES - booking.rescheduled.length });
+});
+
 app.post('/api/cancel-booking', async (req, res) => {
   const { bookingId, userId } = req.body || {};
   const store = readStore();
@@ -1065,6 +1108,19 @@ app.post('/api/subscriptions/mark-paid', (req, res) => {
   res.json({ subscription: subsLib.view(sub, store.bookings, salonDateISO()) });
 });
 
+/* Prolonger son abonnement de 14 jours, une seule fois (depuis l'appareil relié). */
+app.post('/api/subscriptions/extend', (req, res) => {
+  const { id, userId } = req.body || {};
+  const store = readStore();
+  const sub = store.subscriptions.find((x) => x.id === id);
+  if (!sub || !userId || !(sub.userIds || []).includes(String(userId))) return res.status(404).json({ error: 'Abonnement introuvable' });
+  const r = subsLib.extend(sub, salonDateISO(), store.bookings);
+  if (r.error) return res.status(409).json({ error: r.error === 'already' ? 'Déjà prolongé une fois' : 'Abonnement inactif', code: r.error });
+  writeStore(store);
+  alerts.subscriptionExtended(sub, store.settings);
+  res.json({ subscription: subsLib.view(sub, store.bookings, salonDateISO()) });
+});
+
 /* Utiliser son abonnement sur un autre téléphone : numéro + code personnel. */
 app.post('/api/subscriptions/link', (req, res) => {
   const ip = req.socket?.remoteAddress || 'ip';
@@ -1138,9 +1194,12 @@ app.post('/api/admin/subscriptions/:id/cancel', requireAdmin, (req, res) => {
   const store = readStore();
   const sub = store.subscriptions.find((x) => x.id === req.params.id);
   if (!sub) return res.status(404).json({ error: 'Abonnement introuvable.' });
-  sub.cancelledAt = sub.cancelledAt || new Date().toISOString();
+  if (!sub.cancelledAt) {
+    sub.refundAmount = subsLib.refundOf(sub, store.bookings, store.settings.services || []);
+    sub.cancelledAt = new Date().toISOString();
+  }
   writeStore(store);
-  res.json({ ok: true });
+  res.json({ ok: true, refund: sub.refundAmount || 0 });
 });
 
 /* ---------- Galerie « Наши работы » (admin) ---------- */

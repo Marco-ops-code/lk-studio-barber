@@ -1398,3 +1398,22 @@ body.is-admin .label-client { display: none; }
 .modal-overlay > .modal { margin: auto 0; flex: none; }
 .tl-dot.in .ico { color: #1a1408; }
 .demo-chip { font-size: .9rem; white-space: nowrap; }
+
+/* ── Report d'une réservation ── */
+.resched-modal { max-width: 440px; }
+.resched-label { font-weight: 700; margin: 14px 0 8px; text-align: left; }
+.resched-days { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.resched-day { flex: none; scroll-snap-align: center; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--glass-line);
+  background: transparent; color: var(--text); font-weight: 600; white-space: nowrap; cursor: pointer; text-transform: capitalize; }
+.resched-day.on { background: linear-gradient(135deg, #e3c262, #d4af37); color: #1a1408; border-color: transparent; }
+.resched-day:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.resched-times { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.resched-modal .muted-note { margin: 12px 0; text-align: left; }
+.mb-actions { flex-wrap: wrap; }
+
+.resched-day { text-transform: none; }
+/* « Моя запись » : actions sur leur propre ligne ; le bouton principal (Реквизиты) en pleine largeur, Перенести / Отменить côte à côte */
+.mb-item { flex-wrap: wrap; }
+.mb-item .mb-actions { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.mb-item .mb-actions .btn { flex: 1 1 0; min-width: 0; min-height: 44px; white-space: nowrap; }
+.mb-item .mb-actions .btn-primary { flex-basis: 100%; }

@@ -840,6 +840,16 @@
     </div>
   </div>
 
+  <!-- Report d'une réservation : nouveau jour puis nouvelle heure -->
+  <div id="reschedModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="reschedTitle" hidden>
+    <div class="modal confirm-modal resched-modal animate-scale">
+      <h2 id="reschedTitle" class="confirm-title" data-i18n="reschedTitle">Перенести запись</h2>
+      <p class="small confirm-sub" id="reschedSub"></p>
+      <div id="reschedBody"></div>
+      <button id="reschedCloseBtn" class="btn btn-secondary btn-block deposit-close" type="button" data-i18n="close">Закрыть</button>
+    </div>
+  </div>
+
   <!-- Fenêtre « LK Club » : mise en avant de l'abonnement (une fois par semaine au plus) -->
   <div id="promoModal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Абонемент" hidden>
     <div class="modal promo-modal animate-scale" tabindex="-1">
