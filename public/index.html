@@ -66,6 +66,11 @@
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           <span class="label-client" data-i18n="navReserve">Запись</span><span class="label-admin">Site client</span>
         </button>
+        <!-- Clients : accès direct aux photos du salon (visible seulement s'il y a des photos) -->
+        <button class="nav-btn" id="navGallery" data-scroll="gallerySection" type="button" hidden>
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>
+          <span data-i18n="navGallery">Галерея</span>
+        </button>
         <button class="nav-btn" data-panel="dashboard" data-admin type="button">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
           <span>Tableau de bord</span>
@@ -108,8 +113,8 @@
           </button>
           <!-- Mobile (clients) : logo + nom du salon à la place d'un titre coupé -->
           <a class="topbar-brand" href="/" aria-label="LK Studio BarberShop">
-            <img src="/assets/mark-gold.png" alt="" class="logo-for-dark" width="38" height="34" />
-            <img src="/assets/mark-tricolor-v2.png" alt="" class="logo-for-light" width="38" height="34" />
+            <img src="/assets/logo-full-gold.webp" alt="" class="logo-for-dark" width="54" height="45" />
+            <img src="/assets/logo-full-tricolor.webp" alt="" class="logo-for-light" width="54" height="45" />
             <span>LK Studio</span>
           </a>
           <div class="topbar-titles">

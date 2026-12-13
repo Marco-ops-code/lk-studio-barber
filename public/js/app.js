@@ -226,6 +226,23 @@ function syncNavButtons(name) {
   });
 }
 
+/* Onglet « Галерея » : ouvre la page client et descend jusqu'aux photos */
+function goToGallery() {
+  if (activePanel !== 'reserve') showPanel('reserve'); else closeSidebar();
+  syncNavButtons('');
+  $('navGallery')?.classList.add('active');
+  setTimeout(() => {
+    const sec = $('gallerySection');
+    if (!sec || sec.hidden) return;
+    const top = sec.getBoundingClientRect().top + window.scrollY - 90;
+    window.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, 60);
+}
+document.addEventListener('DOMContentLoaded', () => $('navGallery')?.addEventListener('click', goToGallery));
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('.nav-btn[data-panel]')) $('navGallery')?.classList.remove('active');
+});
+
 function showPanel(name) {
   activePanel = name;
   if (typeof updateStickyCta === 'function') setTimeout(updateStickyCta, 0);
@@ -783,6 +800,7 @@ function renderShowcase() {
   // Galerie
   const gallery = settings.gallery || [];
   $('gallerySection').hidden = gallery.length === 0;
+  if ($('navGallery')) $('navGallery').hidden = gallery.length === 0;
   $('galleryGrid').innerHTML = gallery.map((g) => `
     <button type="button" class="gallery-item" data-src="/gallery/${esc(g.file)}">
       <img src="/gallery/${esc(g.file)}" alt="${esc(g.alt || t('photoAlt'))}" loading="lazy" decoding="async" />

@@ -1589,3 +1589,8 @@ html.intro-on, html.intro-on body { overflow: hidden; }
 @media (max-width: 360px) { .lkc-chip { display: none; } .lkc-brand strong { font-size: .74rem; letter-spacing: .14em; } .lkc-brand small { font-size: .5rem; letter-spacing: .26em; } .lkc-kind { font-size: .56rem; } }
 
 .lkc-send { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+
+/* Logo complet dans la barre du haut (mobile client) */
+.topbar-brand img { height: 44px; width: auto; }
+body.is-scrolled .topbar-brand img { height: 36px; width: auto; }
+.nav-btn[hidden] { display: none !important; }
