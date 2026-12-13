@@ -1238,6 +1238,7 @@ function renderMySpace() {
       </div>`);
   });
 
+  const cards = []; // cartes (fidélité, ami, balance) : rangées en grille
   const L = me.loyalty;
   if (L?.enabled) {
     const ready = L.rewardsAvailable > 0;
@@ -1248,7 +1249,7 @@ function renderMySpace() {
       return `<span class="lkc-stamp ${on ? 'on' : ''}" style="--r:${on ? tilt[i % tilt.length] : 0}deg">${on ? icon('scissors', 15) : `<b>${i + 1}</b>`}</span>`;
     }).join('');
     const since = H.since ? `${H.since.slice(5, 7)}/${H.since.slice(2, 4)}` : '';
-    parts.push(`
+    cards.push(`
       <div class="lkc-wrap">
         <button type="button" class="lkc ${ready ? 'is-ready' : ''}" aria-pressed="false" aria-label="${esc(t('loyaltyTitle'))} — ${L.stamps}/${L.every}. ${esc(t('cardFlip'))}">
           <span class="lkc-inner">
@@ -1286,7 +1287,7 @@ function renderMySpace() {
   const H = me.holder || {};
   if (R?.enabled) {
     const ready = R.available > 0;
-    parts.push(`
+    cards.push(`
       <div class="lkc-wrap">
         <div class="lkc lkc-flat lkc-friend ${ready ? 'is-ready' : ''}" role="group" aria-label="${esc(t('friendTitle'))}">
           <span class="lkc-face"><span class="lkc-wm" aria-hidden="true"></span>
@@ -1310,7 +1311,7 @@ function renderMySpace() {
   }
 
   if (me.credit > 0) {
-    parts.push(`
+    cards.push(`
       <div class="lkc-wrap">
         <div class="lkc lkc-flat lkc-credit" role="group" aria-label="${esc(t('creditTitle'))}">
           <span class="lkc-face"><span class="lkc-wm" aria-hidden="true"></span>
@@ -1329,8 +1330,20 @@ function renderMySpace() {
       </div>`);
   }
 
+  if (cards.length) parts.push(`<div class="lkc-grid ${cards.length > 1 ? 'is-multi' : ''}">${cards.join('')}</div>`);
+  if (cards.length > 1) parts.push(`<div class="lkc-dots" aria-hidden="true">${cards.map((_, i) => `<span class="${i ? '' : 'on'}"></span>`).join('')}</div>`);
+
   card.hidden = parts.length === 0;
   $('mySpaceBody').innerHTML = parts.join('');
+  // Téléphone : points qui suivent la carte visible dans la rangée
+  const grid = $('mySpaceBody').querySelector('.lkc-grid.is-multi');
+  const dots = $('mySpaceBody').querySelectorAll('.lkc-dots span');
+  if (grid && dots.length) grid.addEventListener('scroll', () => {
+    const items = grid.querySelectorAll('.lkc-wrap'); const gl = grid.getBoundingClientRect().left;
+    let best = 0, bestD = Infinity;
+    items.forEach((el, i) => { const d = Math.abs(el.getBoundingClientRect().left - gl - 16); if (d < bestD) { bestD = d; best = i; } });
+    dots.forEach((d, i) => d.classList.toggle('on', i === best));
+  }, { passive: true });
   $('mySpaceBody').querySelectorAll('.js-invite').forEach((btn) => btn.addEventListener('click', () => sendInvite(me, btn)));
   $('mySpaceBody').querySelectorAll('.js-card-send').forEach((btn) => btn.addEventListener('click', () => sendLoyaltyCard(me, btn)));
   // Carte de fidélité : retournement au toucher, léger relief qui suit le doigt / la souris
