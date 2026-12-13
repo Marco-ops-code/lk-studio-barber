@@ -36,8 +36,18 @@
   <link rel="stylesheet" href="/css/premium.css" />
 </head>
 <body>
+  <!-- Intro : le logo se dessine (1 fois par visite, voir js/intro.js) -->
+  <div id="introSplash" class="intro" hidden aria-hidden="true">
+    <video id="introVideo" class="intro-video" muted playsinline preload="auto" width="720" height="720"
+      poster="/assets/intro-logo-poster.webp" disablepictureinpicture disableremoteplayback>
+      <source src="/assets/intro-logo.mp4" type="video/mp4" />
+    </video>
+    <button id="introSkip" class="intro-skip" type="button">Пропустить</button>
+  </div>
+  <script src="/js/intro.js"></script>
+
   <div id="appLoader" class="app-loader" aria-hidden="true">
-    <img src="/assets/logo-gold.webp" alt="LK Studio" class="loader-logo logo-for-dark" width="140" height="132" />
+    <img src="/assets/logo-full-gold.webp" alt="LK Studio" class="loader-logo logo-for-dark" width="160" height="134" />
     <img src="/assets/logo-tricolor.png" alt="LK Studio" class="loader-logo logo-for-light" width="140" height="134" />
     <div class="loader-bar"><span></span></div>
   </div>
@@ -46,7 +56,7 @@
     <!-- Sidebar desktop -->
     <aside class="sidebar" id="sidebar">
       <div class="brand-block">
-        <img src="/assets/logo-gold.webp" alt="LK Studio BarberShop" class="brand-logo logo-for-dark" width="200" height="188" />
+        <img src="/assets/logo-full-gold.webp" alt="LK Studio BarberShop" class="brand-logo logo-for-dark" width="200" height="167" />
         <img src="/assets/logo-tricolor.png" alt="LK Studio BarberShop" class="brand-logo logo-for-light" width="200" height="192" />
       </div>
 
