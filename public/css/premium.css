@@ -1417,3 +1417,15 @@ body.is-admin .label-client { display: none; }
 .mb-item .mb-actions { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 .mb-item .mb-actions .btn { flex: 1 1 0; min-width: 0; min-height: 44px; white-space: nowrap; }
 .mb-item .mb-actions .btn-primary { flex-basis: 100%; }
+
+/* ══ Thème sombre épuré ══
+   On garde le noir profond, la photo floutée et un halo doré (l'impact) ;
+   on retire le grain et les halos multiples (le bruit visuel). */
+[data-theme="dark"] body {
+  background: radial-gradient(70% 45% at 50% -10%, rgba(212, 175, 55, 0.10), transparent 70%), var(--ambient-base);
+}
+[data-theme="dark"] body::before { display: none; }
+[data-theme="dark"] body::after {
+  background: radial-gradient(45% 35% at 20% 8%, rgba(212, 175, 55, 0.16), transparent 70%);
+}
+[data-theme="dark"] { --ambient-photo: 0.15; }
