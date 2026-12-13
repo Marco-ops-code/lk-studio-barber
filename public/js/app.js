@@ -115,7 +115,7 @@ function toggleTheme() {
 
 function updateThemeMeta(theme) {
   const fav = document.getElementById('favicon');
-  if (fav) fav.href = theme === 'light' ? '/assets/favicon-light-64.png?v=3' : '/assets/favicon-dark-64.png?v=3';
+  if (fav) fav.href = theme === 'light' ? '/assets/favicon-light-64.png?v=4' : '/assets/favicon-dark-64.png?v=4';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = theme === 'dark' ? '#0a0a0a' : '#f4f4f5';
 }
