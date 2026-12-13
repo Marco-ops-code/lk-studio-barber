@@ -162,6 +162,21 @@ async function sendLoyaltyCard(me, btn) {
     if (e?.name !== 'AbortError') { console.error('[carte]', e); toast(t('cardSendError'), 'error'); }
   } finally { btn.disabled = false; }
 }
+/* « Приведи друга » : envoie le lien d'invitation (code prérempli) par le menu de partage du téléphone */
+async function sendInvite(me, btn) {
+  const code = me.holder?.refCode; if (!code) return;
+  const url = `${location.origin}/?ref=${encodeURIComponent(code)}&book=1`;
+  const text = t('friendShareText', me.referral?.percent ?? 15, code);
+  try {
+    if (navigator.share) { await navigator.share({ title: 'LK Studio', text, url }); return; }
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    toast(t('friendCopied'), 'success');
+  } catch (e) {
+    if (e?.name === 'AbortError') return;
+    try { await navigator.clipboard.writeText(`${text} ${url}`); toast(t('friendCopied'), 'success'); }
+    catch { window.prompt(t('friendCopyManual'), `${text} ${url}`); }
+  }
+}
 function withText(waUrl, text) {
   try { const u = new URL(waUrl); u.searchParams.set('text', text); return u.toString(); } catch { return waUrl; }
 }
@@ -657,7 +672,7 @@ async function wizardNext() {
     if (!raw) errors.push(['phoneInput', 'phoneToast']);
     else if (!normalizePhone(raw)) errors.push(['phoneInput', 'phoneInvalid']);
     if (emailRaw && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailRaw)) errors.push(['emailInput', 'emailInvalid']);
-    if (refRaw && !normalizePhone(refRaw)) errors.push(['referrerInput', 'referrerInvalid']);
+    if (refRaw && !referrerValue(refRaw)) errors.push(['referrerInput', 'referrerInvalid']);
     if (!$('consentInput')?.checked) errors.push(['consentInput', 'consentRequired']);
     if (errors.length) {
       errors.forEach(([id, key]) => showFieldError(id, t(key)));
@@ -672,7 +687,7 @@ async function wizardNext() {
         body: JSON.stringify({
           phone: normalizePhone(raw),
           serviceId: selectedService.id,
-          referrerPhone: refRaw ? normalizePhone(refRaw) : '',
+          referrerPhone: refRaw ? referrerValue(refRaw) : '',
           userId: currentUser.id,
           date: selectedDate ? startOfDayISO(selectedDate) : '',
         }),
@@ -1263,20 +1278,55 @@ function renderMySpace() {
   }
 
   const R = me.referral;
+  const H = me.holder || {};
   if (R?.enabled) {
+    const ready = R.available > 0;
     parts.push(`
-      <div class="bonus-block">
-        <div class="bonus-title">${icon('users', 18)} ${esc(R.available > 0 ? t('referralReady', R.percent, R.available) : t('offerReferralTitle', R.percent))}</div>
-        ${R.available > 0 ? '' : `<div class="small">${esc(t('referralInvite', R.percent))}</div>`}
+      <div class="lkc-wrap">
+        <div class="lkc lkc-flat lkc-friend ${ready ? 'is-ready' : ''}" role="group" aria-label="${esc(t('friendTitle'))}">
+          <span class="lkc-face">
+            <span class="lkc-top">
+              <span class="lkc-brand"><img src="/assets/mark-gold.webp" alt="" width="34" height="31" /><span><strong>LK STUDIO</strong><small>BARBERSHOP</small></span></span>
+              <span class="lkc-kind">${esc(t('friendTitle'))}</span>
+            </span>
+            <span class="lkc-friend-mid">
+              <span class="lkc-big">−${R.percent}%</span>
+              <span class="lkc-friend-txt">${esc(ready ? t('referralReady', R.percent, R.available) : t('friendBoth', R.percent))}</span>
+            </span>
+            <span class="lkc-bottom">
+              <span><small>${esc(t('friendCode'))}</small><strong class="lkc-code">${esc(H.refCode || '—')}</strong></span>
+              <span class="lkc-no"><small>${esc(t('friendInvited'))}</small><strong>${R.earned || 0}</strong></span>
+            </span>
+          </span>
+        </div>
+        ${H.refCode ? `<button type="button" class="btn btn-secondary btn-sm lkc-send js-invite">${icon('share', 16)} ${esc(t('friendSend'))}</button>` : ''}
+        <div class="small lkc-status">${esc(t('friendHow', R.percent))}</div>
       </div>`);
   }
 
   if (me.credit > 0) {
-    parts.push(`<div class="bonus-block"><div class="bonus-title">${icon('wallet', 18)} ${esc(t('creditLine', money(me.credit)))}</div></div>`);
+    parts.push(`
+      <div class="lkc-wrap">
+        <div class="lkc lkc-flat lkc-credit" role="group" aria-label="${esc(t('creditTitle'))}">
+          <span class="lkc-face">
+            <span class="lkc-top">
+              <span class="lkc-brand"><img src="/assets/mark-gold.webp" alt="" width="34" height="31" /><span><strong>LK STUDIO</strong><small>BARBERSHOP</small></span></span>
+              <span class="lkc-kind">${esc(t('creditTitle'))}</span>
+            </span>
+            <span class="lkc-credit-mid"><small>${esc(t('creditBalance'))}</small><span class="lkc-big">${esc(money(me.credit))}</span></span>
+            <span class="lkc-bottom">
+              <span><small>${esc(t('cardHolder'))}</small><strong>${esc((H.name || t('cardMember')).toUpperCase())}</strong></span>
+              <span class="lkc-no"><small>&nbsp;</small><strong>${esc(H.phoneMasked || '')}</strong></span>
+            </span>
+          </span>
+        </div>
+        <div class="small lkc-status">${esc(t('creditLine', money(me.credit)))}</div>
+      </div>`);
   }
 
   card.hidden = parts.length === 0;
   $('mySpaceBody').innerHTML = parts.join('');
+  $('mySpaceBody').querySelectorAll('.js-invite').forEach((btn) => btn.addEventListener('click', () => sendInvite(me, btn)));
   $('mySpaceBody').querySelectorAll('.js-card-send').forEach((btn) => btn.addEventListener('click', () => sendLoyaltyCard(me, btn)));
   // Carte de fidélité : retournement au toucher, léger relief qui suit le doigt / la souris
   $('mySpaceBody').querySelectorAll('.lkc').forEach((card) => {
@@ -1540,8 +1590,23 @@ function updatePaymentModeHint() {
 }
 
 /* Liens d'entrée : ?lang=en|fr|ru (langue) et ?book=1 (aller direct à la réservation, ex. depuis la page 404). */
+/* Champ « ami qui vous a invité » : numéro de téléphone ou code d'invitation LK-XXXXX */
+function referrerValue(raw) {
+  const v = String(raw || '').trim();
+  const m = v.toUpperCase().replace(/\s+/g, '').match(/^LK-?([A-Z2-9]{5})$/);
+  if (m) return 'LK-' + m[1];
+  return normalizePhone(v) || '';
+}
+
 function handleEntryLinks() {
   const params = new URLSearchParams(window.location.search);
+  // Lien d'invitation ?ref=LK-XXXXX : le code est prérempli dans le formulaire de réservation
+  const ref = referrerValue(params.get('ref'));
+  if (params.has('ref')) {
+    params.delete('ref');
+    if (ref && ref.startsWith('LK-') && $('referrerInput')) $('referrerInput').value = ref;
+    window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params : '') + window.location.hash);
+  }
   const lang = params.get('lang');
   let changed = false;
   if (lang && window.LKi18n.langs.includes(lang) && lang !== window.LKi18n.getLang()) window.LKi18n.setLang(lang);
@@ -1789,7 +1854,7 @@ async function handlePay() {
         name,
         email,
         serviceId: selectedService?.id || null,
-        referrerPhone: normalizePhone($('referrerInput')?.value) || '',
+        referrerPhone: referrerValue($('referrerInput')?.value) || '',
         consent: Boolean($('consentInput')?.checked),
       }),
     });
