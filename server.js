@@ -85,6 +85,10 @@ function readStore() {
   if (!data.subscriptions) data.subscriptions = [];
   // Première fois : formule LK Club proposée + créneaux prioritaires du soir (18:00–21:00, ouverts à tous 24 h avant)
   if (!Array.isArray(data.settings.plans)) data.settings.plans = subsLib.defaultPlans(data.settings.services || []);
+  // Ancienne formule par défaut jamais modifiée (2 coupes / 30 j / 1 600 ₽) → nouvelle LK Club (3 coupes / 60 j / 2 400 ₽)
+  data.settings.plans.forEach((p) => {
+    if (p.id === 'plan-lk-club' && p.visits === 2 && p.days === 30 && p.price === 1600) Object.assign(p, { visits: 3, days: 60, price: 2400 });
+  });
   if (!data.settings.priority) data.settings.priority = { slots: ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00'], releaseHours: 24 };
   // Délai pour payer l'acompte SBP : passe une seule fois à 10 min ; ensuite, le choix fait dans l'admin est respecté
   if (!data.settings.depositHold10) { data.settings.depositHoldMin = 10; data.settings.depositHold10 = true; }

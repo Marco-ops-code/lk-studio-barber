@@ -914,7 +914,7 @@ function openPromo(fromClick) {
     <p class="small promo-rules">${esc(t('plansRules', t('cutoffLabel', cancelCutoff())))}</p>`;
   $('promoCta').addEventListener('click', () => {
     closePromo();
-    openSubModal({ view: 'order', plan: p });
+    openSubModal({ view: 'demo', plan: p, weeks: 3 });
   });
   $('promoModal').hidden = false;
   setTimeout(() => document.querySelector('#promoModal .promo-modal')?.focus(), 60);
@@ -969,7 +969,7 @@ function renderPlans() {
       </div>`;
   }).join('');
   $('plansGrid').querySelectorAll('.js-plan').forEach((btn) => {
-    btn.addEventListener('click', () => openSubModal({ view: 'order', plan: activePlans().find((x) => x.id === btn.dataset.id) }));
+    btn.addEventListener('click', () => openSubModal({ view: 'demo', plan: activePlans().find((x) => x.id === btn.dataset.id), weeks: 3 }));
   });
 }
 
@@ -1042,6 +1042,21 @@ function knownPhone() {
   return own?.phone || $('phoneInput')?.value || '';
 }
 
+/* Démonstration : combien de coupes en `days` jours au rythme choisi, et ce que l'abonnement change.
+   Honnête : si le client n'aurait pas le temps d'utiliser ses coupes, on le lui dit. */
+function planScenario(plan, weeks) {
+  const unit = plan.visits ? Math.round(planRegularPrice(plan) / plan.visits) : 0;
+  const visitsDays = [];
+  for (let d = 0; d < plan.days; d += weeks * 7) visitsDays.push(d);
+  const n = visitsDays.length;
+  const covered = Math.min(n, plan.visits);
+  const extra = n - covered;
+  const lost = plan.visits - covered;
+  const normal = n * unit;
+  const total = plan.price + extra * unit;
+  return { unit, visitsDays, n, covered, extra, lost, normal, total, saving: normal - total };
+}
+
 function openSubModal(state) {
   subModalState = state;
   renderSubModal();
@@ -1056,6 +1071,53 @@ function renderSubModal() {
   const st = subModalState;
   if (!st) return;
   const body = $('subBody');
+  if (st.view === 'demo') {
+    const p = st.plan;
+    const sc = planScenario(p, st.weeks);
+    $('subTitle').textContent = t('demoTitle', p.name);
+    $('subSub').textContent = '';
+    $('subSub').hidden = true;
+    const dots = sc.visitsDays.map((day, k) => {
+      const kind = k < sc.covered ? 'in' : 'extra';
+      return `<span class="tl-dot ${kind}" style="left:${(day / (p.days - 1)) * 100}%;--i:${k}" title="${esc(t('demoDay', day + 1))}">${icon('scissors', 12)}</span>`;
+    }).join('') + Array.from({ length: sc.lost }, (_, k) => `<span class="tl-dot lost" style="left:${100 - (sc.lost - k) * 7}%;--i:${sc.visitsDays.length + k}"></span>`).join('');
+    const verdict = sc.lost > 0
+      ? `<div class="demo-verdict is-no">${esc(t('demoNotForYou', sc.covered, p.visits))}</div>`
+      : `<div class="demo-verdict is-yes">${esc(t('demoYouSave', money(sc.saving)))}</div>`;
+    body.innerHTML = `
+      <div class="demo">
+        <ol class="demo-steps">
+          <li><span class="demo-n">1</span><span>${esc(t('demoStep1', money(p.price)))}</span></li>
+          <li><span class="demo-n">2</span><span>${esc(t('demoStep2'))}</span></li>
+          <li><span class="demo-n">3</span><span>${esc(t('demoStep3', p.visits, p.days))}</span></li>
+        </ol>
+        <div class="demo-q">${esc(t('demoQ'))}</div>
+        <div class="demo-chips" role="radiogroup" aria-label="${esc(t('demoQ'))}">
+          ${[2, 3, 4, 5].map((w) => `<button type="button" role="radio" aria-checked="${w === st.weeks}" class="demo-chip ${w === st.weeks ? 'on' : ''}" data-w="${w}">${esc(t('demoEvery', w))}</button>`).join('')}
+        </div>
+        <div class="demo-timeline" aria-hidden="true">
+          <div class="tl-track"></div>${dots}
+          <span class="tl-label start">${esc(t('demoDay', 1))}</span><span class="tl-label end">${esc(t('demoDay', p.days))}</span>
+        </div>
+        <div class="demo-legend small"><span class="lg in"></span>${esc(t('demoLegendIn'))} ${sc.extra ? `<span class="lg extra"></span>${esc(t('demoLegendExtra'))}` : ''} ${sc.lost ? `<span class="lg lost"></span>${esc(t('demoLegendLost'))}` : ''}</div>
+        <div class="recap recap-full demo-compare">
+          <div class="recap-row"><span>${esc(t('demoCuts', p.days))}</span><strong>${sc.n}</strong></div>
+          <div class="recap-row"><span>${esc(t('demoWithout'))}</span><strong>${money(sc.normal)}</strong></div>
+          <div class="recap-row recap-highlight"><span>${esc(t('demoWith'))}</span><strong>${money(sc.total)}</strong></div>
+          ${sc.extra ? `<p class="small demo-extra">${esc(t('demoExtraNote', sc.extra, money(sc.unit)))}</p>` : ''}
+        </div>
+        ${verdict}
+        <p class="small sub-rules">${esc(t('plansRules', t('cutoffLabel', cancelCutoff())))}</p>
+        <button type="button" class="btn ${sc.lost ? 'btn-secondary' : 'btn-primary'} btn-block" id="demoGo">${esc(sc.lost ? t('demoGoAnyway') : t('demoGo'))}</button>
+      </div>`;
+    body.querySelectorAll('.demo-chip').forEach((b) => b.addEventListener('click', () => {
+      subModalState.weeks = Number(b.dataset.w);
+      renderSubModal();
+      body.querySelector(`.demo-chip[data-w="${b.dataset.w}"]`)?.focus();
+    }));
+    $('demoGo').addEventListener('click', () => { subModalState = { view: 'order', plan: p }; renderSubModal(); });
+    return;
+  }
   if (st.view === 'order') {
     const p = st.plan;
     $('subTitle').textContent = t('subOrderTitle');

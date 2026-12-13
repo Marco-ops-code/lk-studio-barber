@@ -1356,3 +1356,45 @@ body.is-admin .label-client { display: none; }
 .priority-legend { flex-wrap: nowrap; align-items: flex-start; }
 .priority-legend .ico { margin-top: 2px; }
 .promo-modal:focus { outline: none; }
+
+/* ── Démonstration de l'abonnement ── */
+.demo { display: flex; flex-direction: column; gap: 14px; text-align: left; }
+.demo-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.demo-steps li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; animation: demoIn .45s both; }
+.demo-steps li:nth-child(2) { animation-delay: .12s; } .demo-steps li:nth-child(3) { animation-delay: .24s; }
+.demo-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: .85rem; color: #1a1408; background: linear-gradient(135deg, #e3c262, #d4af37); }
+.demo-q { font-weight: 700; margin-top: 4px; }
+.demo-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.demo-chip { min-height: 44px; padding: 0 4px; border-radius: 12px; border: 1px solid var(--glass-line); background: transparent;
+  color: var(--text); font-weight: 600; font-size: .82rem; cursor: pointer; }
+.demo-chip.on { background: linear-gradient(135deg, #e3c262, #d4af37); color: #1a1408; border-color: transparent; }
+.demo-chip:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.demo-timeline { position: relative; height: 58px; margin: 6px 14px 0; }
+.tl-track { position: absolute; left: 0; right: 0; top: 16px; height: 4px; border-radius: 4px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 70%, transparent), color-mix(in srgb, var(--primary) 20%, transparent)); }
+.tl-dot { position: absolute; top: 4px; width: 28px; height: 28px; margin-left: -14px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; animation: dotIn .4s both; animation-delay: calc(.35s + var(--i) * .18s); }
+.tl-dot.in { background: linear-gradient(135deg, #f0d77a, #d4af37 60%, #b8902a); color: #1a1408; box-shadow: 0 4px 10px -4px rgba(0,0,0,.6); }
+.tl-dot.extra { background: var(--surface-2, #2a2a2a); color: var(--text); border: 2px solid var(--glass-line); }
+.tl-dot.lost { border: 2px dashed var(--warning); background: transparent; }
+.tl-label { position: absolute; top: 40px; font-size: .72rem; color: var(--text-muted, inherit); }
+.tl-label.start { left: -10px; } .tl-label.end { right: -10px; }
+.demo-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--text-muted, inherit); }
+.lg { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.lg.in { background: #d4af37; } .lg.extra { border: 2px solid var(--glass-line); } .lg.lost { border: 2px dashed var(--warning); }
+.demo-extra { margin: 6px 0 0; color: var(--text-muted, inherit); }
+.demo-verdict { padding: 12px 14px; border-radius: 14px; font-weight: 700; line-height: 1.4; animation: demoIn .4s both .9s; }
+.demo-verdict.is-yes { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+.demo-verdict.is-no { color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+@keyframes demoIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes dotIn { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .demo-steps li, .tl-dot, .demo-verdict { animation: none; } }
+
+/* Fenêtres plus hautes que l'écran (petits téléphones) : le fond défile, la fenêtre reste centrée
+   quand elle tient, et son haut comme son bas restent atteignables quand elle ne tient pas. */
+.modal-overlay { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; align-items: flex-start;
+  padding-top: max(20px, env(safe-area-inset-top)); padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+.modal-overlay > .modal { margin: auto 0; flex: none; }
+.tl-dot.in .ico { color: #1a1408; }
+.demo-chip { font-size: .9rem; white-space: nowrap; }
