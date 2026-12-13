@@ -10,9 +10,11 @@ const notifications = require('./lib/notifications');
 const schedule = require('./lib/schedule');
 const { salonDateISO, salonTimeHM, minutesUntil, normalizePhone } = require('./lib/locale');
 const offersLib = require('./lib/offers');
+const subsLib = require('./lib/subscriptions');
 const telegram = require('./lib/telegram');
 const alerts = require('./lib/alerts');
 const legal = require('./lib/legal');
+const { notFoundPage, NOT_FOUND_LANGS } = require('./lib/notfound');
 const { seedDataFile, dataFile } = require('./lib/paths');
 
 const PORT = process.env.PORT || 3000;
@@ -79,6 +81,20 @@ function readStore() {
   const raw = fs.readFileSync(DATA_FILE, 'utf8');
   const data = JSON.parse(raw);
   if (!data.blockedSlots) data.blockedSlots = [];
+  if (!data.closures) data.closures = [];
+  if (!data.subscriptions) data.subscriptions = [];
+  // Première fois : formule LK Club proposée + créneaux prioritaires du soir (18:00–21:00, ouverts à tous 24 h avant)
+  if (!Array.isArray(data.settings.plans)) data.settings.plans = subsLib.defaultPlans(data.settings.services || []);
+  // Ancienne formule par défaut jamais modifiée (2 coupes / 30 j / 1 600 ₽) → nouvelle LK Club (3 coupes / 60 j / 2 400 ₽)
+  data.settings.plans.forEach((p) => {
+    if (p.id === 'plan-lk-club' && p.visits === 2 && p.days === 30 && p.price === 1600) Object.assign(p, { visits: 3, days: 60, price: 2400 });
+  });
+  if (!data.settings.priority) data.settings.priority = { slots: ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00'], releaseHours: 24 };
+  // Délai pour payer l'acompte SBP : passe une seule fois à 10 min ; ensuite, le choix fait dans l'admin est respecté
+  if (!data.settings.depositHold10) { data.settings.depositHoldMin = 10; data.settings.depositHold10 = true; }
+  // Horaires : format « HH:MM » (demi-heures possibles), repris des anciennes heures entières si besoin
+  if (!data.settings.openingTime) data.settings.openingTime = schedule.toHM((Number(data.settings.openingHour ?? 9)) * 60);
+  if (!data.settings.closingTime) data.settings.closingTime = schedule.toHM((Number(data.settings.closingHour ?? 19)) * 60);
   if (!data.clientNotes) data.clientNotes = {};
   if (!data.settings.services) data.settings.services = [];
   // Valeurs d'exemple livrées avec le site : jamais affichées (pages légales, contacts).
@@ -110,6 +126,18 @@ function purgeExpiredPending(store) {
   if (store.bookings.length !== before) writeStore(store);
   expired.forEach((b) => alerts.expired(b, store.settings)); // alerte « créneau libéré »
   return store;
+}
+
+/* Fermetures en cours ou à venir, pour le site public : jamais le motif (peut être médical), seulement le message choisi. */
+function publicClosures(store) {
+  return (store.closures || []).filter((c) => c.to >= salonDateISO()).map((c) => ({ from: c.from, to: c.to, message: c.message || '' }));
+}
+
+function isPriorityLocked(store, date, time) {
+  const pr = subsLib.normalizePriority(store.settings.priority);
+  if (!pr.slots.includes(time)) return false;
+  if (!subsLib.getPlans(store.settings).some((p) => p.active && p.priority)) return false; // aucune formule prioritaire : créneaux ouverts
+  return minutesUntil(date, time) > pr.releaseHours * 60;
 }
 
 function isDayBlocked(store, date) {
@@ -166,6 +194,27 @@ const jsonSmall = express.json();
 const jsonPhoto = express.json({ limit: '4mb' });
 app.use((req, res, next) => (req.path === '/api/admin/gallery' ? jsonPhoto : jsonSmall)(req, res, next));
 // Polices : fichiers qui ne changent jamais -> gardés 1 an en cache par le navigateur
+/* Page d'accueil : les balises d'aperçu (Telegram, WhatsApp, VK) exigent l'adresse complète du site.
+   PUBLIC_URL (ex. https://lk-studio.ru) en priorité ; sinon l'adresse demandée, nettoyée. */
+const INDEX_FILE = path.join(__dirname, 'public', 'index.html');
+let indexTemplate = null;
+function siteUrl(req) {
+  const env = String(process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  if (/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(env)) return env;
+  const host = String(req.headers.host || '').toLowerCase();
+  if (!/^[a-z0-9.-]+(:\d+)?$/.test(host)) return '';
+  // Derrière nginx (https), le protocole d'origine arrive dans X-Forwarded-Proto (trust proxy activé)
+  const fwd = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const https = fwd === 'https' || (!fwd && req.socket && req.socket.encrypted);
+  return `${https ? 'https' : 'http'}://${host}`;
+}
+function sendIndex(req, res) {
+  if (!indexTemplate || process.env.NODE_ENV !== 'production') indexTemplate = fs.readFileSync(INDEX_FILE, 'utf8');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.end(indexTemplate.replace(/__SITE_URL__/g, siteUrl(req)));
+}
+app.get('/', sendIndex);
+app.get('/index.html', sendIndex);
 app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '365d', immutable: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -201,7 +250,10 @@ app.get('/api/settings', (_req, res) => {
     stripePublishableKey: payments.getPublishableKey(),
     paymentMode: paymentMode(),
     offers: offersLib.getOffers(store.settings),
+    plans: subsLib.getPlans(store.settings),
+    priority: subsLib.normalizePriority(store.settings.priority),
     scheduleLabel: schedule.cycleLabel(store.settings),
+    closures: publicClosures(store),
   });
 });
 
@@ -222,6 +274,16 @@ app.post('/api/offers/preview', (req, res) => {
   if (!offer) return res.status(400).json({ error: 'Prestation inconnue' });
 
   const knownDevice = store.bookings.some((b) => b.phone === phone && ownsBooking(b, userId));
+  const date = DATE_RE.test(clean(body.date, 10)) ? clean(body.date, 10) : salonDateISO();
+  const sub = userId ? subsLib.findUsable(store, { phone, userId, serviceId, date, today: salonDateISO() }) : null;
+  if (sub) {
+    const v = subsLib.view(sub, store.bookings, salonDateISO());
+    return res.json({
+      price: offer.price, discount: null, total: 0, deposit: 0, credit: offer.credit, creditUsed: 0, payAtSalon: 0,
+      referral: null, progress: knownDevice ? offer.progress : null,
+      subscription: { planName: v.planName, remaining: v.remaining, visits: v.visits, endsAt: v.endsAt },
+    });
+  }
   res.json({
     price: offer.price,
     discount: offer.discount ? { type: offer.discount.type, percent: offer.discount.percent || null, amount: offer.discount.amount } : null,
@@ -236,6 +298,11 @@ app.post('/api/offers/preview', (req, res) => {
 });
 
 app.get('/api/blocked-slots', (_req, res) => {
+  // La raison d'un blocage reste privée (admin seulement)
+  res.json(readStore().blockedSlots.map(({ id, date, time }) => ({ id, date, time })));
+});
+
+app.get('/api/admin/blocked-slots', requireAdmin, (_req, res) => {
   res.json(readStore().blockedSlots);
 });
 
@@ -261,6 +328,8 @@ app.get('/api/bookings', (req, res) => {
           pendingUntil: b.pendingUntil || null, clientPaidAt: b.clientPaidAt || null,
           price: b.price ?? null, discount: b.discount ? { type: b.discount.type, amount: b.discount.amount, percent: b.discount.percent || null } : null, total: b.total ?? null,
           creditUsed: b.creditUsed || 0, depositCredit: b.depositCredit || 0,
+          subscription: b.subscriptionId ? (b.subscriptionName || true) : null,
+          rescheduledCount: (b.rescheduled || []).length,
         }
         : { date: b.date, time: b.time, status: b.status }))
   );
@@ -367,14 +436,27 @@ app.get('/api/admin/clients', requireAdmin, (_req, res) => {
       serviceId: b.serviceId || null,
       serviceName: b.serviceName || null,
       paymentMethod: b.paymentMethod || null,
+      subscription: b.subscriptionName || null,
+      discount: b.discount?.type || null,
     });
     if (!c.lastVisit || b.date > c.lastVisit) c.lastVisit = b.date;
   }
 
+  const today = salonDateISO();
+  for (const sub of store.subscriptions) {
+    if (sub.cancelledAt || String(sub.phone).startsWith('supprimé-') || map.has(sub.phone)) continue;
+    map.set(sub.phone, { phone: sub.phone, name: sub.name || '', email: '', visits: 0, lastVisit: null, notes: store.clientNotes[sub.phone] || '', history: [] });
+  }
   const clients = [...map.values()]
     .map((c) => ({
       ...c,
       history: c.history.sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time)),
+      fidelity: offersLib.loyaltyStatus(store, c.phone, today),
+      subscriptions: store.subscriptions
+        .filter((sub) => sub.phone === c.phone)
+        .map((sub) => subsLib.view(sub, store.bookings, today, { admin: true }))
+        .filter((v) => v.status !== 'cancelled' && v.status !== 'unpaid')
+        .sort((a, b) => (b.endsAt || b.createdAt).localeCompare(a.endsAt || a.createdAt)),
     }))
     .sort((a, b) => (b.lastVisit || '').localeCompare(a.lastVisit || ''));
 
@@ -461,10 +543,22 @@ app.post('/api/create-booking-intent', async (req, res) => {
   if (isSlotBlocked(store, date, time)) {
     return res.status(409).json({ error: 'Créneau indisponible' });
   }
+  // Le serveur applique lui-même les règles du salon (pas seulement le navigateur)
+  if (schedule.closureOn(date, store.closures)) {
+    return res.status(409).json({ error: 'Salon fermé ce jour-là', code: 'closed' });
+  }
+  if (!schedule.isOpenDay(date, store.settings) || !schedule.isValidSlotTime(time, store.settings)) {
+    return res.status(409).json({ error: 'Hors des horaires du salon', code: 'closed' });
+  }
 
   // Prix et réduction toujours calculés par le serveur (jamais repris du navigateur).
   const offer = offersLib.computeOffer(store, { phone, serviceId, referrerPhone, today: salonDateISO() });
   if (!offer) return res.status(400).json({ error: 'Prestation inconnue' });
+
+  // Créneau prioritaire encore réservé aux abonnés
+  if (isPriorityLocked(store, date, time) && !subsLib.hasPriority(store, { phone, userId, date, today: salonDateISO() })) {
+    return res.status(409).json({ error: 'Créneau réservé aux abonnés', code: 'priority' });
+  }
 
   const conflict = store.bookings.find(
     (b) => b.date === date && b.time === time && b.status !== 'cancelled'
@@ -474,10 +568,30 @@ app.post('/api/create-booking-intent', async (req, res) => {
   }
 
   const bookingId = uuidv4();
+
+  // Abonnement actif (depuis cet appareil) : réservation confirmée tout de suite, sans acompte.
+  const sub = subsLib.findUsable(store, { phone, userId, serviceId: offer.serviceId, date, today: salonDateISO() });
+  if (sub) {
+    const booking = {
+      id: bookingId, date, time, userId, phone, name, email,
+      serviceId: offer.serviceId, serviceName: offer.serviceName, price: offer.price,
+      discount: null, total: 0, creditUsed: 0, subscriptionId: sub.id, subscriptionName: sub.planName,
+      consentAt: new Date().toISOString(), consentVersion: legal.CONSENT_VERSION,
+      status: 'confirmed', paymentMethod: 'subscription', paidAmount: 0,
+      createdAt: new Date().toISOString(), confirmedAt: new Date().toISOString(),
+    };
+    store.bookings.push(booking);
+    writeStore(store);
+    if (store.settings.notificationsEnabled !== false) notifications.notifyBooking('confirmation', booking, store.settings);
+    alerts.subscriptionBooking(booking, subsLib.view(sub, store.bookings, salonDateISO()), store.settings);
+    const v = subsLib.view(sub, store.bookings, salonDateISO());
+    return res.json({ bookingId, paymentMode: 'subscription', booking, subscription: { planName: v.planName, remaining: v.remaining, endsAt: v.endsAt } });
+  }
+
   const mode = paymentMode();
-  // Virement SBP : le client a plus de temps pour payer (réglable dans l'admin, 60 min par défaut).
+  // Virement SBP : délai court pour ne pas bloquer le créneau d'un autre client (réglable dans l'admin, 10 min par défaut).
   const holdSec = mode === 'manual'
-    ? Math.max(10, Number(store.settings.depositHoldMin) || 60) * 60
+    ? Math.min(60, Math.max(5, Number(store.settings.depositHoldMin) || 10)) * 60
     : store.settings.pendingTimeoutSec;
   const pendingUntil = new Date(Date.now() + holdSec * 1000).toISOString();
 
@@ -626,6 +740,48 @@ app.post('/api/cancel-pending', (req, res) => {
   res.json({ ok: true });
 });
 
+/* Reporter sa réservation (au moins `cancelCutoffMin` avant) : même prestation, même acompte / même abonnement,
+   nouvelle date et heure vérifiées comme une nouvelle réservation. 2 reports au plus par réservation. */
+const MAX_RESCHEDULES = 2;
+app.post('/api/bookings/:id/reschedule', (req, res) => {
+  const body = req.body || {};
+  const userId = clean(body.userId, 100);
+  const date = clean(body.date, 10);
+  const time = clean(body.time, 5);
+  const store = purgeExpiredPending(readStore());
+  const booking = store.bookings.find((b) => b.id === req.params.id);
+  if (!booking || !ownsBooking(booking, userId) || !['confirmed', 'pending'].includes(booking.status)) {
+    return res.status(404).json({ error: 'Réservation introuvable' });
+  }
+  const cutoff = Number(store.settings.cancelCutoffMin ?? 60);
+  if (minutesUntil(booking.date, booking.time) < cutoff) return res.status(409).json({ error: 'Trop tard pour reporter', code: 'too_late' });
+  if ((booking.rescheduled || []).length >= MAX_RESCHEDULES) return res.status(409).json({ error: 'Nombre de reports atteint', code: 'max' });
+  if (!DATE_RE.test(date) || !/^\d{2}:\d{2}$/.test(time)) return res.status(400).json({ error: 'Date ou heure invalide' });
+  if (date === booking.date && time === booking.time) return res.status(400).json({ error: 'Même créneau', code: 'same' });
+  if (minutesUntil(date, time) < 15) return res.status(409).json({ error: 'Créneau passé', code: 'past' });
+  if (schedule.closureOn(date, store.closures) || !schedule.isOpenDay(date, store.settings) || !schedule.isValidSlotTime(time, store.settings)) {
+    return res.status(409).json({ error: 'Salon fermé à ce moment', code: 'closed' });
+  }
+  if (isDayBlocked(store, date) || isSlotBlocked(store, date, time)) return res.status(409).json({ error: 'Créneau indisponible', code: 'taken' });
+  if (store.bookings.some((b) => b.id !== booking.id && b.date === date && b.time === time && b.status !== 'cancelled')) {
+    return res.status(409).json({ error: 'Créneau déjà pris', code: 'taken' });
+  }
+  if (isPriorityLocked(store, date, time) && !subsLib.hasPriority(store, { phone: booking.phone, userId, date, today: salonDateISO() })) {
+    return res.status(409).json({ error: 'Créneau réservé aux abonnés', code: 'priority' });
+  }
+  if (booking.subscriptionId) {
+    const sub = store.subscriptions.find((x) => x.id === booking.subscriptionId);
+    if (sub && !(sub.startsAt <= date && date <= sub.endsAt)) return res.status(409).json({ error: 'Hors de la validité de l\'abonnement', code: 'sub_range', endsAt: sub.endsAt });
+  }
+  const from = { date: booking.date, time: booking.time, at: new Date().toISOString() };
+  booking.rescheduled = [...(booking.rescheduled || []), from];
+  booking.date = date;
+  booking.time = time;
+  writeStore(store);
+  alerts.rescheduled(booking, from, store.settings);
+  res.json({ booking: { id: booking.id, date, time, status: booking.status }, reschedulesLeft: MAX_RESCHEDULES - booking.rescheduled.length });
+});
+
 app.post('/api/cancel-booking', async (req, res) => {
   const { bookingId, userId } = req.body || {};
   const store = readStore();
@@ -649,6 +805,12 @@ app.post('/api/cancel-booking', async (req, res) => {
   booking.depositCredit = paid && inTime ? (Number(booking.paidAmount) || Number(store.settings.depositAmount) || 0) : 0;
   booking.creditForfeited = !inTime && Boolean(booking.creditUsed);
   booking.depositLost = paid && !inTime ? (Number(booking.paidAmount) || Number(store.settings.depositAmount) || 0) : 0;
+  if (booking.subscriptionId) {
+    // Abonnement : pas d'acompte. À temps → visite rendue ; trop tard → visite perdue.
+    booking.depositCredit = 0;
+    booking.depositLost = 0;
+    booking.subscriptionForfeited = !inTime;
+  }
   writeStore(store);
 
   if (store.settings.notificationsEnabled !== false) {
@@ -662,6 +824,7 @@ app.post('/api/cancel-booking', async (req, res) => {
     inTime,
     creditKept: booking.depositCredit + (inTime ? Number(booking.creditUsed) || 0 : 0),
     depositLost: booking.depositLost,
+    subscription: booking.subscriptionId ? { visitReturned: inTime } : null,
   });
 });
 
@@ -704,12 +867,27 @@ app.post('/api/admin/logout', (req, res) => {
 app.put('/api/admin/settings', requireAdmin, (req, res) => {
   const allowed = [
     'workDays', 'offDays', 'cycleAnchor', 'patternInterval',
-    'openingHour', 'closingHour', 'slotIntervalMin',
+    'openingHour', 'closingHour', 'openingTime', 'closingTime', 'slotIntervalMin',
     'pendingTimeoutSec', 'depositAmount', 'adminComment', 'salonPhone',
     'salonAddress', 'services', 'notificationsEnabled',
     'sbpPhone', 'sbpBank', 'sbpRecipient', 'depositHoldMin', 'cancelCutoffMin',
-    'operatorName', 'operatorStatus', 'operatorInn', 'privacyContact', 'operatorEmail',
+    'operatorName', 'operatorStatus', 'operatorInn', 'privacyContact', 'operatorEmail', 'operatorOgrnip',
   ];
+  // Vendeur (pied de page, ЗоЗПП ст. 9) : ИНН 12 chiffres pour un particulier, ОГРНИП 15 chiffres
+  if (req.body.operatorInn !== undefined) {
+    const inn = String(req.body.operatorInn || '').replace(/\s/g, '');
+    if (inn && !/^(\d{10}|\d{12})$/.test(inn)) return res.status(400).json({ error: 'ИНН invalide : 12 chiffres pour un particulier (самозанятый ou ИП).' });
+    req.body.operatorInn = inn;
+  }
+  if (req.body.operatorOgrnip !== undefined) {
+    const og = String(req.body.operatorOgrnip || '').replace(/\s/g, '');
+    if (og && !/^\d{15}$/.test(og)) return res.status(400).json({ error: 'ОГРНИП invalide : 15 chiffres.' });
+    req.body.operatorOgrnip = og;
+  }
+  if (req.body.operatorStatus !== undefined) {
+    req.body.operatorStatus = ['', 'самозанятый', 'ИП'].includes(req.body.operatorStatus) ? req.body.operatorStatus : '';
+  }
+  if (req.body.operatorName !== undefined) req.body.operatorName = String(req.body.operatorName || '').trim().slice(0, 120);
   if (req.body.operatorEmail !== undefined) {
     const email = String(req.body.operatorEmail || '').trim();
     if (email && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) {
@@ -717,9 +895,22 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     }
     req.body.operatorEmail = email;
   }
+  // Horaires : « HH:MM », ouverture avant fermeture
+  if (req.body.openingTime !== undefined || req.body.closingTime !== undefined) {
+    const o = schedule.toMin(req.body.openingTime);
+    const c = schedule.toMin(req.body.closingTime);
+    if (o === null || c === null || c - o < 60) {
+      return res.status(400).json({ error: 'Horaires invalides : la fermeture doit être au moins 1 h après l\'ouverture.' });
+    }
+    req.body.openingHour = Math.floor(o / 60); // compatibilité
+    req.body.closingHour = Math.ceil(c / 60);
+  }
   const store = readStore();
   for (const key of allowed) {
     if (req.body[key] !== undefined) store.settings[key] = req.body[key];
+  }
+  if (req.body.depositHoldMin !== undefined) {
+    store.settings.depositHoldMin = Math.min(60, Math.max(5, parseInt(req.body.depositHoldMin, 10) || 10));
   }
   // Vitrine : textes limités, liens uniquement en https (pas de javascript: ou autre)
   const httpsOnly = (v) => (typeof v === 'string' && /^https:\/\/[^\s"'<>]+$/.test(v.trim()) ? v.trim().slice(0, 300) : '');
@@ -733,6 +924,12 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     store.settings.socials = {
       telegram: httpsOnly(so.telegram), vk: httpsOnly(so.vk), whatsapp: httpsOnly(so.whatsapp),
     };
+  }
+  if (req.body.priority && typeof req.body.priority === 'object') {
+    store.settings.priority = subsLib.normalizePriority(req.body.priority);
+  }
+  if (Array.isArray(req.body.plans)) {
+    store.settings.plans = subsLib.normalizePlans(req.body.plans, store.settings.services || []);
   }
   if (req.body.offers && typeof req.body.offers === 'object') {
     const o = req.body.offers;
@@ -751,7 +948,10 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     stripePublishableKey: payments.getPublishableKey(),
     paymentMode: paymentMode(),
     offers: offersLib.getOffers(store.settings),
+    plans: subsLib.getPlans(store.settings),
+    priority: subsLib.normalizePriority(store.settings.priority),
     scheduleLabel: schedule.cycleLabel(store.settings),
+    closures: publicClosures(store),
   });
 });
 
@@ -766,6 +966,44 @@ app.post('/api/admin/bookings/:id/confirm', requireAdmin, (req, res) => {
     paidAmount: store.settings.depositAmount || 0,
   });
   res.json({ ok: true, booking });
+});
+
+/* ── Fermetures exceptionnelles (maladie, travaux, congés…) ── */
+const CLOSURE_REASONS = ['maladie', 'travaux', 'conges', 'autre'];
+app.get('/api/admin/closures', requireAdmin, (_req, res) => {
+  const store = readStore();
+  res.json(store.closures.filter((c) => c.to >= salonDateISO()).sort((a, b) => a.from.localeCompare(b.from)));
+});
+app.post('/api/admin/closures', requireAdmin, (req, res) => {
+  const b = req.body || {};
+  const from = clean(b.from, 10);
+  const to = clean(b.to, 10) || from;
+  if (!DATE_RE.test(from) || !DATE_RE.test(to)) return res.status(400).json({ error: 'Dates invalides.' });
+  if (to < from) return res.status(400).json({ error: 'La date de fin est avant la date de début.' });
+  if (to < salonDateISO()) return res.status(400).json({ error: 'Cette période est déjà passée.' });
+  const store = readStore();
+  const entry = {
+    id: uuidv4(), from, to,
+    reason: CLOSURE_REASONS.includes(b.reason) ? b.reason : 'autre',
+    message: clean(b.message, 200),
+    createdAt: new Date().toISOString(),
+  };
+  store.closures.push(entry);
+  writeStore(store);
+  // Rendez-vous déjà pris pendant la fermeture : à prévenir (rien n'est annulé automatiquement)
+  const affected = store.bookings
+    .filter((x) => x.status !== 'cancelled' && x.date >= from && x.date <= to)
+    .sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time))
+    .map(({ id, date, time, name, phone, status }) => ({ id, date, time, name, phone, status }));
+  res.json({ closure: entry, affected });
+});
+app.delete('/api/admin/closures/:id', requireAdmin, (req, res) => {
+  const store = readStore();
+  const before = store.closures.length;
+  store.closures = store.closures.filter((c) => c.id !== req.params.id);
+  if (store.closures.length === before) return res.status(404).json({ error: 'Fermeture introuvable.' });
+  writeStore(store);
+  res.json({ ok: true });
 });
 
 app.post('/api/admin/blocked-slots', requireAdmin, (req, res) => {
@@ -805,11 +1043,163 @@ app.delete('/api/admin/bookings/:id', requireAdmin, async (req, res) => {
   booking.cancelledAt = new Date().toISOString();
   booking.cancelledBy = 'salon';
   booking.cancelledInTime = true;
-  booking.depositCredit = paid ? (Number(booking.paidAmount) || Number(store.settings.depositAmount) || 0) : 0;
+  booking.depositCredit = paid && !booking.subscriptionId ? (Number(booking.paidAmount) || Number(store.settings.depositAmount) || 0) : 0;
   booking.creditForfeited = false;
+  booking.subscriptionForfeited = false; // annulée par le salon : la visite est rendue
   writeStore(store);
   notifications.notifyBooking('cancellation', booking, store.settings);
   res.json({ ok: true, creditKept: booking.depositCredit + (Number(booking.creditUsed) || 0) });
+});
+
+/* ---------- Abonnements (« Абонемент ») et carte de fidélité ---------- */
+const subLinkAttempts = new Map(); // ip -> { n, until } : limite les essais de code
+function subLinkBlocked(ip) {
+  const e = subLinkAttempts.get(ip);
+  return e && e.until > Date.now() && e.n >= 8;
+}
+function subLinkFail(ip) {
+  const e = subLinkAttempts.get(ip);
+  if (!e || e.until < Date.now()) subLinkAttempts.set(ip, { n: 1, until: Date.now() + 15 * 60e3 });
+  else e.n++;
+}
+
+/* Le client commande un abonnement : en attente du virement SBP (24 h), l'admin confirme la réception. */
+app.post('/api/subscriptions', (req, res) => {
+  const body = req.body || {};
+  const userId = clean(body.userId, 100);
+  const phone = normalizePhone(clean(body.phone, 30));
+  const name = clean(body.name, 80);
+  const planId = clean(body.planId, 40);
+  if (userId.length < 8 || !phone) return res.status(400).json({ error: 'Téléphone requis', field: 'phone' });
+  if (body.consent !== true) return res.status(400).json({ error: 'Consentement requis', field: 'consent' });
+  const store = readStore();
+  const plan = subsLib.getPlans(store.settings).find((p) => p.id === planId && p.active);
+  if (!plan) return res.status(404).json({ error: 'Formule indisponible' });
+  const today = salonDateISO();
+  // Une seule commande en attente par téléphone : on renvoie celle qui existe déjà
+  const open = store.subscriptions.find((x) => x.phone === phone && subsLib.statusOf(x, store.bookings, today) === 'pending');
+  if (open) {
+    if (!(open.userIds || []).includes(userId)) return res.status(409).json({ error: 'Une commande est déjà en attente pour ce numéro.', code: 'pending_exists' });
+    return res.json({ subscription: subsLib.view(open, store.bookings, today), sbp: sbpInfo(store) });
+  }
+  const sub = subsLib.create(store, plan, { phone, name, userId, source: 'site' });
+  sub.consentAt = new Date().toISOString();
+  sub.consentVersion = legal.CONSENT_VERSION;
+  store.subscriptions.push(sub);
+  writeStore(store);
+  alerts.subscriptionOrder(sub, store.settings);
+  res.json({ subscription: subsLib.view(sub, store.bookings, today), sbp: sbpInfo(store) });
+});
+
+function sbpInfo(store) {
+  return { phone: store.settings.sbpPhone || '', bank: store.settings.sbpBank || '', recipient: store.settings.sbpRecipient || '' };
+}
+
+app.post('/api/subscriptions/mark-paid', (req, res) => {
+  const { id, userId } = req.body || {};
+  const store = readStore();
+  const sub = store.subscriptions.find((x) => x.id === id);
+  if (!sub || !userId || !(sub.userIds || []).includes(String(userId))) return res.status(404).json({ error: 'Abonnement introuvable' });
+  if (!sub.paidAt && !sub.clientPaidAt && !sub.cancelledAt) {
+    sub.clientPaidAt = new Date().toISOString();
+    writeStore(store);
+    alerts.subscriptionClientPaid(sub, store.settings);
+  }
+  res.json({ subscription: subsLib.view(sub, store.bookings, salonDateISO()) });
+});
+
+/* Prolonger son abonnement de 14 jours, une seule fois (depuis l'appareil relié). */
+app.post('/api/subscriptions/extend', (req, res) => {
+  const { id, userId } = req.body || {};
+  const store = readStore();
+  const sub = store.subscriptions.find((x) => x.id === id);
+  if (!sub || !userId || !(sub.userIds || []).includes(String(userId))) return res.status(404).json({ error: 'Abonnement introuvable' });
+  const r = subsLib.extend(sub, salonDateISO(), store.bookings);
+  if (r.error) return res.status(409).json({ error: r.error === 'already' ? 'Déjà prolongé une fois' : 'Abonnement inactif', code: r.error });
+  writeStore(store);
+  alerts.subscriptionExtended(sub, store.settings);
+  res.json({ subscription: subsLib.view(sub, store.bookings, salonDateISO()) });
+});
+
+/* Utiliser son abonnement sur un autre téléphone : numéro + code personnel. */
+app.post('/api/subscriptions/link', (req, res) => {
+  const ip = req.socket?.remoteAddress || 'ip';
+  if (subLinkBlocked(ip)) return res.status(429).json({ error: 'Trop d\'essais. Réessayez dans 15 minutes.' });
+  const body = req.body || {};
+  const userId = clean(body.userId, 100);
+  const phone = normalizePhone(clean(body.phone, 30));
+  const code = clean(body.code, 20).toUpperCase().replace(/\s/g, '').replace(/^LK-?/, 'LK-');
+  const store = readStore();
+  const sub = userId.length >= 8 && phone && store.subscriptions.find((x) => x.code === code && x.phone === phone && !x.cancelledAt);
+  if (!sub) { subLinkFail(ip); return res.status(404).json({ error: 'Code ou numéro incorrect', code: 'bad_code' }); }
+  sub.userIds = [...new Set([...(sub.userIds || []), userId])].slice(-5);
+  writeStore(store);
+  res.json({ subscription: subsLib.view(sub, store.bookings, salonDateISO()) });
+});
+
+/* Espace du client (son appareil) : carte de fidélité, bonus, avoir, abonnements.
+   Retrouvé uniquement par l'identifiant privé de l'appareil — jamais par un numéro saisi. */
+app.get('/api/me', (req, res) => {
+  const userId = clean(req.query.userId, 100);
+  if (userId.length < 8) return res.json({ known: false });
+  const store = purgeExpiredPending(readStore());
+  const today = salonDateISO();
+  const own = [
+    ...store.bookings.filter((b) => ownsBooking(b, userId)).map((b) => ({ phone: b.phone, at: b.createdAt || '' })),
+    ...store.subscriptions.filter((x) => (x.userIds || []).includes(userId)).map((x) => ({ phone: x.phone, at: x.createdAt || '' })),
+  ].filter((x) => x.phone && !String(x.phone).startsWith('supprimé-')).sort((a, b) => b.at.localeCompare(a.at));
+  if (!own.length) return res.json({ known: false });
+  const phone = own[0].phone;
+  const subscriptions = store.subscriptions
+    .filter((x) => x.phone === phone && (x.userIds || []).includes(userId))
+    .map((x) => subsLib.view(x, store.bookings, today))
+    .filter((v) => ['pending', 'active'].includes(v.status) || (v.endsAt && v.endsAt >= subsLib.addDays(today, -30)));
+  res.json({ known: true, ...offersLib.loyaltyStatus(store, phone, today), subscriptions, priority: subsLib.hasPriority(store, { phone, userId, today }) });
+});
+
+app.get('/api/admin/subscriptions', requireAdmin, (_req, res) => {
+  const store = readStore();
+  const today = salonDateISO();
+  res.json(store.subscriptions
+    .map((x) => subsLib.view(x, store.bookings, today, { admin: true }))
+    .filter((v) => v.status !== 'unpaid' || v.createdAt >= subsLib.addDays(today, -7) + 'T')
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')));
+});
+
+/* Vente au salon (payé sur place) : actif tout de suite ; le client le relie à son téléphone avec le code. */
+app.post('/api/admin/subscriptions', requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const phone = normalizePhone(clean(body.phone, 30));
+  if (!phone) return res.status(400).json({ error: 'Numéro de téléphone invalide.' });
+  const store = readStore();
+  const plan = subsLib.getPlans(store.settings).find((p) => p.id === clean(body.planId, 40));
+  if (!plan) return res.status(404).json({ error: 'Formule introuvable.' });
+  const sub = subsLib.create(store, plan, { phone, name: clean(body.name, 80), userId: '', source: 'salon' });
+  subsLib.activate(sub, salonDateISO());
+  store.subscriptions.push(sub);
+  writeStore(store);
+  res.json(subsLib.view(sub, store.bookings, salonDateISO(), { admin: true }));
+});
+
+app.post('/api/admin/subscriptions/:id/activate', requireAdmin, (req, res) => {
+  const store = readStore();
+  const sub = store.subscriptions.find((x) => x.id === req.params.id);
+  if (!sub || sub.cancelledAt) return res.status(404).json({ error: 'Abonnement introuvable.' });
+  if (!sub.paidAt) subsLib.activate(sub, salonDateISO());
+  writeStore(store);
+  res.json(subsLib.view(sub, store.bookings, salonDateISO(), { admin: true }));
+});
+
+app.post('/api/admin/subscriptions/:id/cancel', requireAdmin, (req, res) => {
+  const store = readStore();
+  const sub = store.subscriptions.find((x) => x.id === req.params.id);
+  if (!sub) return res.status(404).json({ error: 'Abonnement introuvable.' });
+  if (!sub.cancelledAt) {
+    sub.refundAmount = subsLib.refundOf(sub, store.bookings, store.settings.services || []);
+    sub.cancelledAt = new Date().toISOString();
+  }
+  writeStore(store);
+  res.json({ ok: true, refund: sub.refundAmount || 0 });
 });
 
 /* ---------- Galerie « Наши работы » (admin) ---------- */
@@ -866,6 +1256,9 @@ app.delete('/api/admin/clients/:phone', requireAdmin, (req, res) => {
   const store = readStore();
   const anon = 'supprimé-' + crypto.createHash('sha256').update(phone).digest('hex').slice(0, 8);
   let count = 0;
+  for (const sub of store.subscriptions) {
+    if (sub.phone === phone) { sub.phone = anon; sub.name = ''; sub.userIds = []; }
+  }
   for (const b of store.bookings) {
     if (b.phone === phone) {
       b.phone = anon;
@@ -883,8 +1276,23 @@ app.delete('/api/admin/clients/:phone', requireAdmin, (req, res) => {
   res.json({ ok: true, count });
 });
 
-app.get('*', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+/* Adresse inconnue : vraie réponse 404 (plus la page d'accueil en 200, mauvaise pour Yandex/Google). */
+app.use((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  res.statusCode = 404;
+  if (url.pathname.startsWith('/api/') || (req.method !== 'GET' && req.method !== 'HEAD')) {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.end(JSON.stringify({ error: 'Route introuvable' }));
+  }
+  // Fichier manquant (image, script…) : réponse courte, pas de page HTML
+  if (/\.[a-z0-9]{2,5}$/i.test(url.pathname)) {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    return res.end('Not found');
+  }
+  const q = url.searchParams.get('lang');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(notFoundPage(readStore().settings, NOT_FOUND_LANGS.includes(q) ? q : 'ru'));
 });
 
 app.listen(PORT, () => {

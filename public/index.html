@@ -7,6 +7,25 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>LK Studio BarberShop — мужские стрижки и борода в Волгограде, онлайн-запись</title>
   <meta name="description" content="LK Studio BarberShop, Волгоград, ул. Пушкина, 14: мужские стрижки и борода от 600 ₽. Онлайн-запись в пару кликов." />
+  <!-- Aperçu des liens partagés (Telegram, WhatsApp, VK…) : __SITE_URL__ est remplacé par le serveur -->
+  <link rel="canonical" href="__SITE_URL__/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="LK Studio BarberShop" />
+  <meta property="og:title" content="LK Studio BarberShop — мужские стрижки и борода в Волгограде" />
+  <meta property="og:description" content="От 600 ₽. Онлайн-запись за минуту, ул. Пушкина, 14." />
+  <meta property="og:url" content="__SITE_URL__/" />
+  <meta property="og:image" content="__SITE_URL__/assets/og-image.jpg" />
+  <meta property="og:image:secure_url" content="__SITE_URL__/assets/og-image.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Логотип LK Studio BarberShop — мужские стрижки и борода в Волгограде" />
+  <meta property="og:locale" content="ru_RU" />
+  <meta property="og:locale:alternate" content="en_GB" />
+  <meta property="og:locale:alternate" content="fr_FR" />
+  <meta property="vk:image" content="__SITE_URL__/assets/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="__SITE_URL__/assets/og-image.jpg" />
   <link rel="icon" href="/assets/favicon-48.png" type="image/png" sizes="48x48" />
   <link rel="icon" href="/assets/icon-512.png" type="image/png" sizes="512x512" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
@@ -17,8 +36,18 @@
   <link rel="stylesheet" href="/css/premium.css" />
 </head>
 <body>
+  <!-- Intro : le logo se dessine (1 fois par visite, voir js/intro.js) -->
+  <div id="introSplash" class="intro" hidden aria-hidden="true">
+    <video id="introVideo" class="intro-video" muted playsinline preload="auto" width="720" height="720"
+      poster="/assets/intro-logo-poster.webp" disablepictureinpicture disableremoteplayback>
+      <source src="/assets/intro-logo.mp4" type="video/mp4" />
+    </video>
+    <button id="introSkip" class="intro-skip" type="button">Пропустить</button>
+  </div>
+  <script src="/js/intro.js"></script>
+
   <div id="appLoader" class="app-loader" aria-hidden="true">
-    <img src="/assets/logo-gold.webp" alt="LK Studio" class="loader-logo logo-for-dark" width="140" height="132" />
+    <img src="/assets/logo-full-gold.webp" alt="LK Studio" class="loader-logo logo-for-dark" width="160" height="134" />
     <img src="/assets/logo-tricolor.png" alt="LK Studio" class="loader-logo logo-for-light" width="140" height="134" />
     <div class="loader-bar"><span></span></div>
   </div>
@@ -27,14 +56,14 @@
     <!-- Sidebar desktop -->
     <aside class="sidebar" id="sidebar">
       <div class="brand-block">
-        <img src="/assets/logo-gold.webp" alt="LK Studio BarberShop" class="brand-logo logo-for-dark" width="200" height="188" />
+        <img src="/assets/logo-full-gold.webp" alt="LK Studio BarberShop" class="brand-logo logo-for-dark" width="200" height="167" />
         <img src="/assets/logo-tricolor.png" alt="LK Studio BarberShop" class="brand-logo logo-for-light" width="200" height="192" />
       </div>
 
       <nav class="sidebar-nav" aria-label="Navigation principale">
         <button class="nav-btn active" data-panel="reserve" type="button">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          <span data-i18n="navReserve">Запись</span>
+          <span class="label-client" data-i18n="navReserve">Запись</span><span class="label-admin">Site client</span>
         </button>
         <button class="nav-btn" data-panel="dashboard" data-admin type="button">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
@@ -126,6 +155,7 @@
               <p class="hero-kicker" data-i18n="eyebrow">Точность · Стиль · Уверенность</p>
               <h2 class="hero-title" id="heroTitle" data-i18n="heroTitle">Мужские стрижки и борода в Волгограде</h2>
               <p id="heroSub" class="hero-sub"></p>
+              <p class="closure-notice" id="closureNotice" role="status" hidden></p>
               <ul class="hero-facts" id="heroFacts">
                 <li id="heroNextSlot" hidden></li>
                 <li id="scheduleHint"></li>
@@ -145,6 +175,12 @@
           <div class="card my-booking animate-in" id="myBookingCard" hidden>
             <h3 class="card-title" id="myBookingTitle" data-i18n="myBooking">Моя запись</h3>
             <div id="myBookingList" class="my-booking-list"></div>
+          </div>
+
+          <!-- « Мои бонусы » : abonnement, carte de fidélité à tampons, bonus parrainage, avoir (client connu sur cet appareil) -->
+          <div class="card my-space animate-in" id="mySpaceCard" hidden>
+            <h3 class="card-title" data-i18n="mySpaceTitle">Мои бонусы</h3>
+            <div id="mySpaceBody"></div>
           </div>
 
           <!-- Indicateur d'étapes -->
@@ -209,6 +245,7 @@
                   <p id="selectedLabel" class="small">—</p>
                 </div>
                 <div class="slots" id="slotsContainer"></div>
+                <p class="small priority-legend" id="priorityLegend" hidden></p>
                 <p id="slotsEmpty" class="slots-empty small" data-i18n="chooseDateFirst">Выберите дату, чтобы увидеть свободное время.</p>
               </div>
 
@@ -232,7 +269,7 @@
                   </div>
                   <div class="form-group" id="referrerGroup">
                     <label for="referrerInput"><span data-i18n="referrer">Номер друга, который вас пригласил</span> <span class="optional" data-i18n="optional">(необязательно)</span></label>
-                    <input id="referrerInput" type="tel" placeholder="+7 900 000-00-00" data-i18n-placeholder="referrerPh" inputmode="tel" maxlength="30" />
+                    <input id="referrerInput" type="tel" autocomplete="off" placeholder="+7 900 000-00-00" data-i18n-placeholder="referrerPh" inputmode="tel" maxlength="30" />
                   </div>
                   <!-- Consentement 152-ФЗ : case non cochée par défaut, document séparé -->
                   <label class="consent-check" for="consentInput">
@@ -285,6 +322,14 @@
             <h3 class="card-title" data-i18n="offersTitle">Наши предложения</h3>
             <div id="offersGrid" class="offers-grid"></div>
             <p class="small offers-note" data-i18n="offersNote"></p>
+          </div>
+
+          <!-- Abonnements (« Абонементы ») : formules créées dans l'admin -->
+          <div class="card animate-in plans-section" id="plansSection" hidden>
+            <h3 class="card-title" data-i18n="plansTitle">Абонементы</h3>
+            <div id="plansGrid" class="plans-grid"></div>
+            <p class="small plans-note" data-i18n="plansNote"></p>
+            <button type="button" class="link-btn plans-link" id="linkSubBtn" data-i18n="haveSub">У меня уже есть абонемент</button>
           </div>
 
           <!-- Vitrine : galerie, barbier, contacts (remplis depuis l'admin) -->
@@ -357,29 +402,40 @@
         <!-- AGENDA -->
         <section id="panel-agenda" class="panel">
           <div class="card animate-in">
-            <div class="card-header row-between">
-              <div class="card-title">Toutes les réservations</div>
-              <div class="row">
-                <button id="exportAgenda" class="btn btn-secondary btn-sm" type="button">Exporter CSV</button>
-                <span id="agendaCount" class="badge">0</span>
-              </div>
+            <div class="agenda-head">
+              <div class="card-title">Réservations <span id="agendaCount" class="count-pill count-neutral">0</span></div>
+              <button id="exportAgenda" class="btn btn-secondary btn-sm" type="button">Exporter (CSV)</button>
             </div>
-            <div class="table-wrap desktop-only">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Date</th><th>Heure</th><th>Client</th><th>Téléphone</th><th>Statut</th><th></th>
-                  </tr>
-                </thead>
-                <tbody id="agendaBody"></tbody>
-              </table>
+            <!-- Filtres : la vue la plus utile d'abord (à venir), puis ce qui demande une action -->
+            <div class="agenda-filters" role="group" aria-label="Afficher">
+              <button type="button" class="agenda-filter" data-filter="upcoming" aria-pressed="true">À venir <span class="n"></span></button>
+              <button type="button" class="agenda-filter" data-filter="pending" aria-pressed="false">À confirmer <span class="n"></span></button>
+              <button type="button" class="agenda-filter" data-filter="past" aria-pressed="false">Passées <span class="n"></span></button>
             </div>
-            <div id="agendaCards" class="agenda-cards mobile-only"></div>
+            <div id="agendaList" class="agenda-list" aria-live="polite"></div>
           </div>
         </section>
 
         <!-- CLIENTS -->
         <section id="panel-clients" class="panel">
+          <div class="card animate-in subs-admin" id="subsAdminCard" hidden>
+            <div class="card-header row-between">
+              <div class="card-title">Abonnements</div>
+              <span id="subsAdminCount" class="badge">0</span>
+            </div>
+            <div id="subsPending"></div>
+            <div id="subsActive"></div>
+            <details class="sale-sub" id="saleSubBox">
+              <summary>Vendre un abonnement au salon (payé sur place)</summary>
+              <div class="settings-grid" style="margin-top:12px">
+                <div class="form-group"><label for="saleSubPlan">Formule</label><select id="saleSubPlan"></select></div>
+                <div class="form-group"><label for="saleSubPhone">Téléphone du client</label><input id="saleSubPhone" type="tel" inputmode="tel" placeholder="+7 900 123-45-67" /></div>
+                <div class="form-group"><label for="saleSubName">Nom <span class="optional">(facultatif)</span></label><input id="saleSubName" type="text" maxlength="80" /></div>
+              </div>
+              <button type="button" id="saleSubBtn" class="btn btn-primary btn-sm">Créer l'abonnement</button>
+              <p class="small" style="margin-top:8px">Un code (ex. LK-7Q4M2X) est créé : le client le saisit sur le site (« У меня уже есть абонемент ») pour l'utiliser depuis son téléphone.</p>
+            </details>
+          </div>
           <div class="card animate-in">
             <div class="card-header row-between">
               <div class="card-title">Fichier clients</div>
@@ -396,6 +452,7 @@
               <button id="closeClientDetail" class="btn btn-ghost btn-sm" type="button">Fermer</button>
             </div>
             <p class="small" id="clientDetailPhone"></p>
+            <div id="clientFidelity" class="client-fidelity"></div>
             <div class="form-group" style="margin-top:12px">
               <label for="clientNotes">Notes internes</label>
               <textarea id="clientNotes" rows="3" placeholder="Préférences, allergies, style habituel…"></textarea>
@@ -423,11 +480,55 @@
               </div>
               <div class="form-group">
                 <label for="setOpen">Ouverture</label>
-                <input id="setOpen" type="number" min="6" max="12" />
+                <select id="setOpen">
+                  <option value="06:00">06:00</option>
+                  <option value="06:30">06:30</option>
+                  <option value="07:00">07:00</option>
+                  <option value="07:30">07:30</option>
+                  <option value="08:00">08:00</option>
+                  <option value="08:30">08:30</option>
+                  <option value="09:00">09:00</option>
+                  <option value="09:30">09:30</option>
+                  <option value="10:00">10:00</option>
+                  <option value="10:30">10:30</option>
+                  <option value="11:00">11:00</option>
+                  <option value="11:30">11:30</option>
+                  <option value="12:00">12:00</option>
+                  <option value="12:30">12:30</option>
+                  <option value="13:00">13:00</option>
+                  <option value="13:30">13:30</option>
+                  <option value="14:00">14:00</option>
+                  <option value="14:30">14:30</option>
+                </select>
               </div>
               <div class="form-group">
-                <label for="setClose">Fermeture</label>
-                <input id="setClose" type="number" min="14" max="23" />
+                <label for="setClose">Fermeture <span class="optional">(fin du dernier RDV)</span></label>
+                <select id="setClose">
+                  <option value="12:00">12:00</option>
+                  <option value="12:30">12:30</option>
+                  <option value="13:00">13:00</option>
+                  <option value="13:30">13:30</option>
+                  <option value="14:00">14:00</option>
+                  <option value="14:30">14:30</option>
+                  <option value="15:00">15:00</option>
+                  <option value="15:30">15:30</option>
+                  <option value="16:00">16:00</option>
+                  <option value="16:30">16:30</option>
+                  <option value="17:00">17:00</option>
+                  <option value="17:30">17:30</option>
+                  <option value="18:00">18:00</option>
+                  <option value="18:30">18:30</option>
+                  <option value="19:00">19:00</option>
+                  <option value="19:30">19:30</option>
+                  <option value="20:00">20:00</option>
+                  <option value="20:30">20:30</option>
+                  <option value="21:00">21:00</option>
+                  <option value="21:30">21:30</option>
+                  <option value="22:00">22:00</option>
+                  <option value="22:30">22:30</option>
+                  <option value="23:00">23:00</option>
+                  <option value="23:30">23:30</option>
+                </select>
               </div>
               <div class="form-group">
                 <label for="setSlot">Créneaux (min)</label>
@@ -481,6 +582,25 @@
               <input id="offReferralPercent" type="number" min="0" max="100" step="5" class="offer-num" /> <span class="small">%</span>
             </div>
           </div>
+          <div class="card animate-in" id="plansEditorCard" style="--delay:0.075s">
+            <div class="card-title">Abonnements — formules</div>
+            <p class="small" style="margin-bottom:14px">Ex. 4 coupes en 30 jours à prix fixe. Le client commande sur le site et paie par SBP ; vous l'activez dans Clients dès réception. Une réservation par abonnement est confirmée tout de suite, sans acompte. Annulée moins d'1 h avant : la visite est décomptée.</p>
+            <div id="plansEditor" class="plans-editor"></div>
+            <button type="button" id="addPlanBtn" class="btn btn-secondary btn-sm" style="margin-top:12px">+ Ajouter une formule</button>
+            <div class="card-title" style="margin-top:22px;font-size:1rem">Créneaux prioritaires (abonnés)</div>
+            <p class="small" style="margin-bottom:10px">Heures réservées aux abonnés d'une formule « Réservation prioritaire ». Les autres clients les voient « для абонентов » et peuvent les prendre seulement dans les dernières heures avant le rendez-vous.</p>
+            <div id="priorityEditor" class="priority-editor"></div>
+            <div class="form-group" style="margin-top:12px;max-width:340px">
+              <label for="priorityRelease">Ouvert à tous les clients</label>
+              <select id="priorityRelease">
+                <option value="0">Jamais (toujours réservé aux abonnés)</option>
+                <option value="6">6 h avant</option>
+                <option value="12">12 h avant</option>
+                <option value="24">24 h avant</option>
+                <option value="48">48 h avant</option>
+              </select>
+            </div>
+          </div>
           <div class="card animate-in" style="--delay:0.08s">
             <div class="card-title">Acompte par virement SBP</div>
             <p class="small" style="margin-bottom:14px">Affiché au client après sa réservation. Vous confirmez dans l'Agenda quand l'argent est reçu.</p>
@@ -498,8 +618,17 @@
                 <input id="setSbpRecipient" type="text" placeholder="Марк-Онель В." maxlength="60" />
               </div>
               <div class="form-group">
-                <label for="setDepositHold">Délai pour payer (min)</label>
-                <input id="setDepositHold" type="number" min="10" max="1440" step="10" />
+                <label for="setDepositHold">Délai pour payer l'acompte</label>
+                <select id="setDepositHold">
+                  <option value="5">5 min</option>
+                  <option value="10">10 min (conseillé)</option>
+                  <option value="15">15 min</option>
+                  <option value="20">20 min</option>
+                  <option value="30">30 min</option>
+                  <option value="45">45 min</option>
+                  <option value="60">1 h</option>
+                </select>
+                <small class="small" style="display:block;margin-top:6px">Passé ce délai sans paiement, le créneau redevient libre pour les autres clients.</small>
               </div>
               <div class="form-group">
                 <label for="setCancelCutoff">Annulation sans perte jusqu'à (min avant)</label>
@@ -556,11 +685,19 @@
               </div>
               <div class="form-group">
                 <label for="setOperatorStatus">Statut</label>
-                <input id="setOperatorStatus" type="text" placeholder="самозанятый / ИП" maxlength="60" />
+                <select id="setOperatorStatus">
+                  <option value="">— à choisir —</option>
+                  <option value="самозанятый">Самозанятый (НПД)</option>
+                  <option value="ИП">ИП (индивидуальный предприниматель)</option>
+                </select>
               </div>
               <div class="form-group">
                 <label for="setOperatorInn">INN (ИНН)</label>
-                <input id="setOperatorInn" type="text" inputmode="numeric" maxlength="12" />
+                <input id="setOperatorInn" type="text" inputmode="numeric" maxlength="12" placeholder="12 chiffres" />
+              </div>
+              <div class="form-group" id="ogrnipGroup">
+                <label for="setOperatorOgrnip">ОГРНИП <span class="optional">(seulement pour un ИП)</span></label>
+                <input id="setOperatorOgrnip" type="text" inputmode="numeric" maxlength="15" placeholder="15 chiffres" />
               </div>
               <div class="form-group">
                 <label for="setOperatorEmail">E-mail de contact</label>
@@ -572,6 +709,38 @@
               </div>
             </div>
           </div>
+          <div class="card closures-card animate-in" id="closuresCard" style="--delay:0.08s">
+            <div class="card-title">Fermetures exceptionnelles</div>
+            <p class="small" style="margin-bottom:14px">Maladie, travaux, congés… Les clients ne peuvent plus réserver ces jours-là. Le motif reste privé : ils voient seulement « Салон закрыт » et votre message.</p>
+            <button id="closeTodayBtn" class="btn btn-secondary" type="button">Fermer aujourd'hui</button>
+            <div class="settings-grid" style="margin-top:14px">
+              <div class="form-group">
+                <label for="closureFrom">Du</label>
+                <input id="closureFrom" type="date" />
+              </div>
+              <div class="form-group">
+                <label for="closureTo">Au <span class="optional">(inclus)</span></label>
+                <input id="closureTo" type="date" />
+              </div>
+              <div class="form-group">
+                <label for="closureReason">Motif <span class="optional">(privé)</span></label>
+                <select id="closureReason">
+                  <option value="maladie">Maladie</option>
+                  <option value="travaux">Travaux / rénovation</option>
+                  <option value="conges">Congés</option>
+                  <option value="autre">Autre</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="closureMessage">Message aux clients <span class="optional">(facultatif, en russe)</span></label>
+                <input id="closureMessage" type="text" maxlength="200" placeholder="Например: откроемся после ремонта" />
+              </div>
+            </div>
+            <button id="addClosureBtn" class="btn btn-primary" type="button">Fermer le salon sur cette période</button>
+            <div id="closureAffected" class="closure-affected" hidden></div>
+            <div id="closuresList" class="blocked-list" style="margin-top:16px"></div>
+          </div>
+
           <div class="card animate-in" style="--delay:0.1s">
             <div class="card-title">Bloquer des créneaux</div>
             <p class="small" style="margin-bottom:14px">Fermez une journée entière ou un créneau précis (congés, pause…).</p>
@@ -612,6 +781,7 @@
         </section>
         <!-- Liens légaux (152-ФЗ) -->
         <p class="legal-footer small">
+          <span class="seller-line" id="sellerLine" hidden></span>
           <span data-i18n-html="legalFooter"><a href="/privacy" target="_blank" rel="noopener">Политика конфиденциальности</a> · <a href="/soglasie" target="_blank" rel="noopener">Согласие на обработку данных</a></span>
           <span class="staff-sep">·</span> <button type="button" class="link-btn" id="footerStaffLogin" data-i18n="adminLogin">Вход для персонала</button>
         </p>
@@ -620,6 +790,10 @@
 
     <!-- Navigation mobile bas -->
     <!-- Mobile : bouton « Записаться » toujours à portée de pouce (clients) -->
+    <!-- Retour en haut (apparaît après un écran de défilement) -->
+    <button type="button" id="toTopBtn" class="to-top" aria-label="Наверх" data-i18n-aria="toTop" aria-hidden="true" tabindex="-1">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
     <div class="sticky-cta" id="stickyCta">
       <button id="stickyBookBtn" class="btn btn-primary btn-block sticky-cta-btn" type="button">
         <span data-i18n="bookNow">Записаться</span>
@@ -630,19 +804,23 @@
     <nav class="bottom-nav" id="bottomNav" aria-label="Navigation mobile">
       <button class="bottom-nav-btn active" data-panel="reserve" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <span data-i18n="navReserve">Запись</span>
+        <span class="label-client" data-i18n="navReserve">Запись</span><span class="label-admin">Site</span>
       </button>
       <button class="bottom-nav-btn" data-panel="dashboard" data-admin type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
-        <span>Dashboard</span>
+        <span>Tableau</span>
       </button>
       <button class="bottom-nav-btn" data-panel="agenda" data-admin type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
         <span>Agenda</span>
       </button>
+      <button class="bottom-nav-btn" data-panel="clients" data-admin type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Clients</span>
+      </button>
       <button class="bottom-nav-btn" data-panel="settings" data-admin type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Réglages</span>
+        <span>Paramètres</span>
       </button>
     </nav>
   </div>
@@ -673,6 +851,35 @@
       <p class="small cancel-policy" id="depositPolicy"></p>
       <button id="depositPaidBtn" class="btn btn-primary btn-block" type="button" data-i18n="iPaid">Я перевёл(а) предоплату</button>
       <button id="depositCloseBtn" class="btn btn-secondary btn-block deposit-close" type="button" data-i18n="close">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- Report d'une réservation : nouveau jour puis nouvelle heure -->
+  <div id="reschedModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="reschedTitle" hidden>
+    <div class="modal confirm-modal resched-modal animate-scale">
+      <h2 id="reschedTitle" class="confirm-title" data-i18n="reschedTitle">Перенести запись</h2>
+      <p class="small confirm-sub" id="reschedSub"></p>
+      <div id="reschedBody"></div>
+      <button id="reschedCloseBtn" class="btn btn-secondary btn-block deposit-close" type="button" data-i18n="close">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- Fenêtre « LK Club » : mise en avant de l'abonnement (une fois par semaine au plus) -->
+  <div id="promoModal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Абонемент" hidden>
+    <div class="modal promo-modal animate-scale" tabindex="-1">
+      <button type="button" class="promo-x" id="promoClose" aria-label="Закрыть" data-i18n-aria="close">×</button>
+      <div id="promoBody"></div>
+      <button type="button" class="btn btn-ghost btn-block" id="promoLater" data-i18n="promoLater">Не сейчас</button>
+    </div>
+  </div>
+
+  <!-- Modal abonnement : commande → paiement SBP, ou relier un abonnement existant -->
+  <div id="subModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="subTitle" hidden>
+    <div class="modal confirm-modal sub-modal animate-scale">
+      <h2 id="subTitle" class="confirm-title"></h2>
+      <p class="small confirm-sub" id="subSub"></p>
+      <div id="subBody"></div>
+      <button id="subCloseBtn" class="btn btn-secondary btn-block deposit-close" type="button" data-i18n="close">Закрыть</button>
     </div>
   </div>
 
@@ -707,5 +914,6 @@
 
   <script src="/js/i18n.js"></script>
   <script src="/js/app.js"></script>
+  <script src="/js/effects.js" defer></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
     "offDays": 2,
     "cycleAnchor": null,
     "openingHour": 9,
-    "closingHour": 19,
+    "closingHour": 22,
     "slotIntervalMin": 30,
     "pendingTimeoutSec": 900,
     "depositAmount": 300,
@@ -65,7 +65,7 @@
     "sbpPhone": "+7 996 509-44-86",
     "sbpBank": "Сбербанк или Т-Банк",
     "sbpRecipient": "Марк-Онель В.",
-    "depositHoldMin": 60,
+    "depositHoldMin": 10,
     "offers": {
       "firstVisit": {
         "enabled": true,
@@ -82,7 +82,7 @@
       }
     },
     "cancelCutoffMin": 60,
-    "operatorName": "",
+    "operatorName": "Волсмус Марк-Онель",
     "operatorStatus": "",
     "operatorEmail": "marconelvolcimus079@gmail.com",
     "operatorInn": "",
@@ -96,6 +96,22 @@
       "vk": "",
       "whatsapp": ""
     },
-    "gallery": []
-  }
+    "gallery": [],
+    "openingTime": "09:30",
+    "closingTime": "21:30",
+    "depositHold10": true,
+    "priority": {
+      "slots": [
+        "18:00",
+        "18:30",
+        "19:00",
+        "19:30",
+        "20:00",
+        "20:30",
+        "21:00"
+      ],
+      "releaseHours": 24
+    }
+  },
+  "closures": []
 }

@@ -57,6 +57,7 @@ if [ ! -f "$APP_DIR/.env" ]; then
 PORT=$PORT
 NODE_ENV=production
 APP_URL=https://$DOMAIN
+PUBLIC_URL=https://$DOMAIN
 SALON_TZ=Europe/Moscow
 ADMIN_PASSWORD=$ADMIN_PW
 TELEGRAM_BOT_TOKEN=$TG_TOKEN

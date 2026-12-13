@@ -151,7 +151,7 @@ function showPanel(name) {
   closeSidebar();
 
   const titles = {
-    reserve: t('pageReserve'),
+    reserve: currentUser.isAdmin ? 'Site client' : t('pageReserve'),
     dashboard: 'Tableau de bord',
     agenda: 'Agenda',
     clients: 'Clients',
@@ -201,6 +201,7 @@ function updateStickyCta() {
   if (!bar) return;
   const show = !currentUser.isAdmin && activePanel === 'reserve' && !ctaVisibility.hero && !ctaVisibility.booking;
   bar.classList.toggle('show', show);
+  document.body.classList.toggle('cta-up', show);
 }
 
 function watchCtaVisibility() {
@@ -224,33 +225,47 @@ function handleNavClick(btn) {
 }
 
 /* ── Data ── */
-function showConnectionError(msg) {
-  toast(msg, 'error');
+/* Bandeau de coupure : un seul message (plus de bulle en double), adapté à la cause,
+   avec nouvel essai automatique et rechargement dès que la connexion revient. */
+let reconnectTimer = null;
+function isLocalDev() {
+  return window.location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
+}
+function showConnectionError(msg, kind = 'server') {
   const banner = $('connectionBanner');
-  if (banner) {
-    banner.hidden = false;
-    banner.querySelector('.banner-text').textContent = msg;
-    const hint = banner.querySelector('.banner-hint');
-    if (hint) {
-      const via = window.location.protocol === 'file:'
-        ? 'Fichier HTML ouvert directement.'
-        : `Page ouverte sur le port ${window.location.port || '?'}.`;
-      hint.textContent = `${via} Utilisez ${APP_URL} après npm start.`;
-    }
+  if (!banner) { toast(msg, 'error'); return; }
+  banner.hidden = false;
+  banner.dataset.kind = kind;
+  banner.querySelector('.banner-text').textContent = msg;
+  const hint = banner.querySelector('.banner-hint');
+  if (hint) {
+    // Aide technique seulement sur l'ordinateur du salon (site lancé en local), jamais pour un client
+    hint.textContent = isLocalDev() && kind === 'server'
+      ? (window.location.protocol === 'file:' ? 'Fichier HTML ouvert directement. ' : '')
+        + `Serveur arrêté ? Lancez npm start, puis ouvrez ${APP_URL}.`
+      : t('autoRetry');
   }
+  // Nouvel essai automatique toutes les 20 s tant que la page est ouverte
+  clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(() => loadAll(), 20000);
 }
 
 function hideConnectionBanner() {
   const banner = $('connectionBanner');
-  if (banner) banner.hidden = true;
+  clearTimeout(reconnectTimer);
+  if (banner && !banner.hidden) {
+    banner.hidden = true;
+    toast(t('backOnline'), 'success'); // la connexion vient de revenir
+  }
 }
 
 async function loadAll() {
   try {
-    const [sRes, bRes, blRes] = await Promise.allSettled([
+    const [sRes, bRes, blRes, meRes] = await Promise.allSettled([
       api('/api/settings'),
       api('/api/bookings?userId=' + encodeURIComponent(currentUser.id)),
       api('/api/blocked-slots'),
+      api('/api/me?userId=' + encodeURIComponent(currentUser.id)),
     ]);
 
     if (sRes.status === 'rejected') throw sRes.reason;
@@ -258,6 +273,7 @@ async function loadAll() {
     settings = sRes.value;
     bookings = bRes.status === 'fulfilled' ? bRes.value : [];
     blockedSlots = blRes.status === 'fulfilled' && Array.isArray(blRes.value) ? blRes.value : [];
+    me = meRes.status === 'fulfilled' ? meRes.value : null;
 
     hideConnectionBanner();
     updateDepositDisplay();
@@ -266,19 +282,21 @@ async function loadAll() {
     updatePaymentModeHint();
     renderServices();
     renderOffers();
+    renderPlans();
+    renderMySpace();
+    schedulePromo();
     renderPolicy();
     renderShowcase();
     renderFromPrice();
     renderHero();
+    renderSellerLine();
     updateStatusBadges();
     if (activePanel === 'reserve') renderCalendar();
     checkCancelButton();
   } catch (err) {
-    const local = window.location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
-    const msg = err?.network && local
-      ? 'Serveur arrêté — lancez npm start, puis ouvrez http://localhost:3000'
-      : t('serverDown');
-    showConnectionError(msg);
+    // Téléphone sans internet (cas le plus fréquent) ≠ serveur du salon indisponible
+    if (navigator.onLine === false) showConnectionError(t('noInternet'), 'offline');
+    else showConnectionError(t('serverDown'), 'server');
   }
 }
 
@@ -308,6 +326,8 @@ const ICONS = {
   award: '<circle cx="12" cy="9" r="5.5"/><path d="m8.5 13.5-1.5 7 5-2.5 5 2.5-1.5-7"/>',
   users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.5 2.2 4.5 5"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  ticket: '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+  wallet: '<rect x="3.5" y="6" width="17" height="13" rx="2"/><path d="M3.5 10h17M16 14.5h1.5"/>',
 };
 function icon(name, size = 18) {
   return `<svg class="ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -342,8 +362,28 @@ function startOfDayISO(d) {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 }
 
+/* ── Horaires à la demi-heure (« 09:30 »–« 21:30 ») ── */
+const hmToMin = (hm) => { const m = /^(\d{2}):(\d{2})$/.exec(hm || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const minToHm = (min) => String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+function openMin() { return hmToMin(settings.openingTime) ?? (Number(settings.openingHour ?? 9) * 60); }
+function closeMin() { return hmToMin(settings.closingTime) ?? (Number(settings.closingHour ?? 19) * 60); }
+/* Heures de début possibles d'une journée : de l'ouverture jusqu'avant la fermeture, au pas des créneaux */
+function slotTimes() {
+  const step = Math.max(10, Number(settings.slotIntervalMin) || 30);
+  const out = [];
+  for (let t = openMin(); t < closeMin(); t += step) out.push(minToHm(t));
+  return out;
+}
+function hoursLabel() { return `${minToHm(openMin())}–${minToHm(closeMin())}`; }
+
+/* Fermeture exceptionnelle (maladie, travaux, congés…) couvrant ce jour ? */
+function closureOn(isoDate) {
+  return (settings.closures || []).find((c) => c.from <= isoDate && isoDate <= c.to) || null;
+}
+
 function isOpenDay(isoDate) {
   if (isDayBlocked(isoDate)) return false;
+  if (closureOn(isoDate)) return false;
   const work = settings.workDays ?? 2;
   const off = settings.offDays ?? 2;
   const cycle = work + off;
@@ -365,8 +405,7 @@ function updateScheduleHints() {
   const hint = $('scheduleHint');
   const calHint = $('calendarScheduleHint');
   if (hint) {
-    const hm = (h) => String(h).padStart(2, '0') + ':00';
-    const hours = `${hm(settings.openingHour ?? 9)}–${hm(settings.closingHour ?? 19)}`;
+    const hours = hoursLabel();
     const today = startOfDayISO(new Date());
     hint.innerHTML = icon('clock') + `<span>${esc(isOpenDay(today) ? t('heroOpenToday', hours) : t('heroClosedToday', hours))}</span>`;
   }
@@ -456,6 +495,47 @@ function setBookingStep(step) {
   }
 }
 
+/* ── Erreurs de formulaire : sous le champ, bordure rouge, lues par les lecteurs d'écran ── */
+function fieldBox(id) {
+  const input = $(id);
+  return input?.type === 'checkbox' ? input?.closest('.consent-check') : input?.closest('.form-group');
+}
+function showFieldError(id, message, kind = 'error') {
+  const input = $(id);
+  const box = fieldBox(id);
+  if (!input || !box) return;
+  let msg = box.querySelector('.field-error');
+  if (!msg) {
+    msg = document.createElement('p');
+    msg.className = 'field-error';
+    msg.id = id + 'Error';
+    box.appendChild(msg);
+  }
+  msg.textContent = message;
+  msg.classList.toggle('is-info', kind === 'info');
+  msg.setAttribute('role', kind === 'info' ? 'status' : 'alert');
+  box.classList.toggle('is-error', kind !== 'info');
+  if (kind !== 'info') input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-describedby', msg.id);
+}
+function clearFieldError(id) {
+  const input = $(id);
+  const box = fieldBox(id);
+  if (!input || !box) return;
+  box.querySelector('.field-error')?.remove();
+  box.classList.remove('is-error');
+  input.removeAttribute('aria-invalid');
+  input.removeAttribute('aria-describedby');
+}
+function clearFieldErrors() {
+  ['phoneInput', 'emailInput', 'referrerInput', 'consentInput'].forEach(clearFieldError);
+}
+function focusField(id) {
+  const box = fieldBox(id);
+  box?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => $(id)?.focus({ preventScroll: true }), 250);
+}
+
 async function wizardNext() {
   if (bookingStep === 2) {
     if (!selectedTime) return toast(t('pickSlotToast'), 'error');
@@ -467,13 +547,20 @@ async function wizardNext() {
       return;
     }
     const raw = $('phoneInput').value.trim();
-    if (!raw) return toast(t('phoneToast'), 'error');
-    if (!normalizePhone(raw)) return toast(t('phoneInvalid'), 'error');
     const refRaw = $('referrerInput')?.value.trim() || '';
-    if (refRaw && !normalizePhone(refRaw)) return toast(t('referrerInvalid'), 'error');
-    if (!$('consentInput')?.checked) {
-      $('consentInput')?.closest('.consent-check')?.classList.add('is-error');
-      return toast(t('consentRequired'), 'error');
+    const emailRaw = $('emailInput')?.value.trim() || '';
+    // Toutes les erreurs d'un coup, chacune sous son champ ; le curseur va sur la première.
+    clearFieldErrors();
+    const errors = [];
+    if (!raw) errors.push(['phoneInput', 'phoneToast']);
+    else if (!normalizePhone(raw)) errors.push(['phoneInput', 'phoneInvalid']);
+    if (emailRaw && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailRaw)) errors.push(['emailInput', 'emailInvalid']);
+    if (refRaw && !normalizePhone(refRaw)) errors.push(['referrerInput', 'referrerInvalid']);
+    if (!$('consentInput')?.checked) errors.push(['consentInput', 'consentRequired']);
+    if (errors.length) {
+      errors.forEach(([id, key]) => showFieldError(id, t(key)));
+      focusField(errors[0][0]);
+      return;
     }
 
     $('wizardNext').disabled = true;
@@ -485,6 +572,7 @@ async function wizardNext() {
           serviceId: selectedService.id,
           referrerPhone: refRaw ? normalizePhone(refRaw) : '',
           userId: currentUser.id,
+          date: selectedDate ? startOfDayISO(selectedDate) : '',
         }),
       });
     } catch {
@@ -493,8 +581,9 @@ async function wizardNext() {
       $('wizardNext').disabled = false;
     }
     if (lastPreview?.referral && lastPreview.referral !== 'applied') {
+      // Information (pas bloquante) : affichée sous le champ du parrain, visible au retour sur l'étape
       const msg = { unknown: 'referralUnknown', not_new: 'referralNotNew', self: 'referralSelf' }[lastPreview.referral];
-      if (msg) toast(t(msg), 'info');
+      if (msg) { showFieldError('referrerInput', t(msg), 'info'); toast(t(msg), 'info'); }
     }
 
     updateSumService();
@@ -545,6 +634,26 @@ function renderPricing() {
     if (progress) progress.hidden = true;
     return;
   }
+  const depositRow = $('sumDeposit')?.closest('.recap-row');
+  if (p.subscription) {
+    box.innerHTML = `
+      <div class="recap-row"><span>${t('price')}</span><strong>${money(p.price)}</strong></div>
+      <div class="recap-row recap-discount"><span>${esc(t('subRow', p.subscription.planName))}</span><strong>−${money(p.price)}</strong></div>
+      <div class="recap-row recap-total"><span>${t('total')}</span><strong>${money(0)}</strong></div>`;
+    if (depositRow) depositRow.hidden = true;
+    $('sumCreditRow').hidden = true;
+    $('sumRestRow').hidden = true;
+    if (progress) {
+      progress.hidden = false;
+      progress.textContent = t('subAfter', p.subscription.remaining - 1, shortDate(p.subscription.endsAt));
+    }
+    if ($('sumPolicy')) $('sumPolicy').textContent = t('subPolicy', t('cutoffLabel', cancelCutoff()));
+    if ($('payBtn')) $('payBtn').textContent = t('payBySubBtn');
+    return;
+  }
+  if (depositRow) depositRow.hidden = false;
+  updatePaymentModeHint();
+  renderPolicy();
   const rows = [`<div class="recap-row"><span>${t('price')}</span><strong>${money(p.price)}</strong></div>`];
   if (p.discount) {
     rows.push(`<div class="recap-row recap-discount"><span>${esc(discountLabel(p.discount))}</span><strong>−${money(p.discount.amount)}</strong></div>`);
@@ -607,14 +716,15 @@ function renderShowcase() {
   // Contacts
   const rows = [];
   const address = realSetting(settings.salonAddress);
-  if (address) rows.push(`<div class="contact-row"><span>${icon('pin')}${t('addressLabel')}</span><strong>${esc(address)}</strong></div>`);
+  if (address) rows.push(`<div class="contact-row"><span>${icon('pin')}${t('addressLabel')}</span><strong>${esc(address).replace(/,\s+(\d)/g, ',\u00A0$1')}</strong></div>`);
   const phone = realSetting(settings.salonPhone);
   const tel = normalizePhone(phone);
   if (phone) {
     rows.push(`<div class="contact-row"><span>${icon('phone')}${t('phone')}</span><strong>${tel ? `<a href="tel:${tel}">${esc(phone)}</a>` : esc(phone)}</strong></div>`);
   }
-  const hours = `${String(settings.openingHour ?? 9).padStart(2, '0')}:00–${String(settings.closingHour ?? 19).padStart(2, '0')}:00`;
-  rows.push(`<div class="contact-row"><span>${icon('clock')}${t('hoursLabel')}</span><strong>${hours} · ${esc(t('scheduleLabel', settings.workDays ?? 2, settings.offDays ?? 2))}</strong></div>`);
+  const hours = hoursLabel();
+  // Heures sur la 1re ligne, rythme de travail en dessous (plus de bloc de 3 lignes coupé n'importe où)
+  rows.push(`<div class="contact-row contact-row-hours"><span>${icon('clock')}${t('hoursLabel')}</span><strong><span class="contact-hours">${hours}</span><span class="contact-sub">${esc(t('scheduleLabel', settings.workDays ?? 2, settings.offDays ?? 2))}</span></strong></div>`);
 
   const buttons = [];
   const mapUrl = settings.mapUrl || (address ? 'https://yandex.ru/maps/?text=' + encodeURIComponent('LK Studio ' + address) : '');
@@ -727,6 +837,517 @@ function renderOffers() {
     </div>`).join('');
 }
 
+
+
+/* ── Report d'une réservation (« Перенести ») ──
+   Au moins `cancelCutoff` avant, 2 fois au plus. Même prestation, même acompte / abonnement. */
+const MAX_RESCHEDULES = 2;
+let resched = null; // { booking, date, time, endsAt }
+
+function minutesUntilSlot(date, time) {
+  return (new Date(`${date}T${time}:00`) - new Date()) / 60000;
+}
+function canReschedule(b) {
+  return minutesUntilSlot(b.date, b.time) >= cancelCutoff() && (b.rescheduledCount || 0) < MAX_RESCHEDULES;
+}
+function freeTimesOn(iso, exceptId) {
+  const now = new Date();
+  const isToday = iso === startOfDayISO(now);
+  const nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  return slotTimes().filter((time) => {
+    if (isToday && time <= nowHM) return false;
+    if (minutesUntilSlot(iso, time) < 15) return false;
+    if (isSlotBlocked(iso, time) || priorityLocked(iso, time)) return false;
+    return !bookings.some((x) => x.id !== exceptId && x.date === iso && x.time === time && x.status !== 'cancelled');
+  });
+}
+function reschedDays(b, endsAt) {
+  const out = [];
+  const d = new Date();
+  for (let i = 0; i < 45 && out.length < 21; i++, d.setDate(d.getDate() + 1)) {
+    const iso = startOfDayISO(d);
+    if (endsAt && iso > endsAt) break;
+    if (!isOpenDay(iso)) continue;
+    if (freeTimesOn(iso, b.id).length) out.push(iso);
+  }
+  return out;
+}
+function openReschedule(b) {
+  const sub = b.subscription ? (me?.subscriptions || []).find((x) => x.status === 'active') : null;
+  resched = { booking: b, date: null, time: null, endsAt: sub?.endsAt || null };
+  renderReschedule();
+  $('reschedModal').hidden = false;
+}
+function closeReschedule() {
+  $('reschedModal').hidden = true;
+  resched = null;
+}
+function renderReschedule() {
+  const r = resched;
+  if (!r) return;
+  const b = r.booking;
+  const days = reschedDays(b, r.endsAt);
+  if (!r.date || !days.includes(r.date)) r.date = days[0] || null;
+  const dayLabel = (iso) => { const x = new Date(iso + 'T12:00:00').toLocaleDateString(window.LKi18n.locale(), { weekday: 'short', day: 'numeric', month: 'short' }); return x.charAt(0).toUpperCase() + x.slice(1); };
+  const times = r.date ? freeTimesOn(r.date, b.id) : [];
+  if (r.time && !times.includes(r.time)) r.time = null;
+  const left = MAX_RESCHEDULES - (b.rescheduledCount || 0);
+  $('reschedSub').textContent = t('reschedSub', formatDateFR(b.date), b.time);
+  $('reschedBody').innerHTML = `
+    <div class="resched-label">${esc(t('reschedPickDay'))}${r.endsAt ? ` <span class="small">· ${esc(t('reschedUntil', shortDate(r.endsAt)))}</span>` : ''}</div>
+    ${days.length ? `<div class="resched-days" role="radiogroup" aria-label="${esc(t('reschedPickDay'))}">
+      ${days.map((iso) => `<button type="button" role="radio" aria-checked="${iso === r.date}" class="resched-day ${iso === r.date ? 'on' : ''}" data-d="${iso}">${esc(dayLabel(iso))}</button>`).join('')}
+    </div>` : `<p class="small">${esc(t('reschedNoDays'))}</p>`}
+    ${r.date ? `<div class="resched-label">${esc(t('reschedPickTime'))}</div>
+    <div class="slots resched-times">${times.map((tm) => `<button type="button" class="slot ${tm === r.time ? 'selected' : ''}" data-t="${tm}" ${tm === r.time ? 'aria-pressed="true"' : ''}>${tm}</button>`).join('')}</div>` : ''}
+    <p class="small muted-note">${esc(t('reschedRule', t('cutoffLabel', cancelCutoff()), left))}</p>
+    <button type="button" class="btn btn-primary btn-block" id="reschedGo" ${r.date && r.time ? '' : 'disabled'}>${esc(r.date && r.time ? t('reschedConfirm', dayLabel(r.date), r.time) : t('reschedChoose'))}</button>`;
+  $('reschedBody').querySelectorAll('.resched-day').forEach((el) => el.addEventListener('click', () => {
+    r.date = el.dataset.d; r.time = null; renderReschedule();
+    $('reschedBody').querySelector(`.resched-day[data-d="${r.date}"]`)?.focus();
+  }));
+  $('reschedBody').querySelectorAll('.resched-times .slot').forEach((el) => el.addEventListener('click', () => {
+    r.time = el.dataset.t; renderReschedule();
+    $('reschedBody').querySelector(`.resched-times .slot[data-t="${r.time}"]`)?.focus();
+  }));
+  $('reschedGo')?.addEventListener('click', submitReschedule);
+  $('reschedBody').querySelector('.resched-day.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+async function submitReschedule() {
+  const r = resched;
+  $('reschedGo').disabled = true;
+  try {
+    await api('/api/bookings/' + encodeURIComponent(r.booking.id) + '/reschedule', {
+      method: 'POST', body: JSON.stringify({ userId: currentUser.id, date: r.date, time: r.time }),
+    });
+    toast(t('reschedDone', formatDateFR(r.date), r.time), 'success');
+    closeReschedule();
+    await loadAll();
+  } catch (e) {
+    const code = e?.data?.code;
+    const msg = code === 'too_late' ? t('reschedTooLate', t('cutoffLabel', cancelCutoff()))
+      : code === 'max' ? t('reschedMax')
+      : code === 'sub_range' ? t('reschedSubRange', shortDate(e.data.endsAt))
+      : code === 'taken' || code === 'priority' ? t('slotTaken')
+      : e?.network ? t('serverDown') : t('bookingError');
+    toast(msg, 'error');
+    await loadAll();
+    if (resched) { r.time = null; renderReschedule(); }
+  }
+}
+
+/* ── Prolonger son abonnement de 14 jours (une fois) ── */
+async function extendSub(x) {
+  const newEnd = new Date(x.endsAt + 'T12:00:00');
+  newEnd.setDate(newEnd.getDate() + (x.extendDays || 14));
+  if (!confirm(t('extendConfirm', x.extendDays || 14, shortDate(startOfDayISO(newEnd))))) return;
+  try {
+    const r = await api('/api/subscriptions/extend', { method: 'POST', body: JSON.stringify({ id: x.id, userId: currentUser.id }) });
+    toast(t('extendDone', shortDate(r.subscription.endsAt)), 'success');
+    await loadAll();
+  } catch {
+    toast(t('bookingError'), 'error');
+  }
+}
+
+/* ── Créneaux prioritaires (abonnés) ── */
+function isPrioritySlot(time) {
+  return (settings.priority?.slots || []).includes(time) && activePlans().some((p) => p.priority);
+}
+function priorityLocked(iso, time) {
+  if (!isPrioritySlot(time) || me?.priority) return false;
+  const minutes = (new Date(`${iso}T${time}:00`) - new Date()) / 60000;
+  return minutes > (settings.priority?.releaseHours ?? 24) * 60;
+}
+function priorityPlanName() {
+  return (activePlans().find((p) => p.priority) || {}).name || 'LK Club';
+}
+
+/* ── Fenêtre « LK Club » : donne envie de s'abonner ──
+   Une fois par semaine au plus, après 8 s ou à mi-page, jamais pour un abonné ni pour l'admin. */
+const PROMO_KEY = 'lk_promo_seen';
+let promoTimer = null;
+function promoPlan() {
+  return activePlans().find((p) => p.promo) || null;
+}
+function promoAllowed() {
+  if (currentUser.isAdmin || !promoPlan()) return false;
+  try { if (localStorage.getItem(STORAGE.adminToken)) return false; } catch { /* ignore */ } // appareil du salon
+  if ((me?.subscriptions || []).some((x) => x.status === 'active' || x.status === 'pending')) return false;
+  let seen = 0;
+  try { seen = Number(localStorage.getItem(PROMO_KEY)) || 0; } catch { /* stockage indisponible */ }
+  return Date.now() - seen > 7 * 24 * 3600e3;
+}
+/* Ne jamais interrompre : réservation commencée, saisie en cours, ou une autre fenêtre ouverte. */
+function promoGoodMoment() {
+  if (selectedService || selectedDate || bookingStep > 1) return false;
+  const a = document.activeElement;
+  if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT')) return false;
+  return !anyModalOpen();
+}
+function anyModalOpen() {
+  return [...document.querySelectorAll('.modal-overlay')].some((m) => !m.hidden);
+}
+function schedulePromo() {
+  if (promoTimer || !promoAllowed()) return;
+  const show = () => {
+    window.removeEventListener('scroll', onScroll);
+    clearTimeout(promoTimer);
+    if (!promoAllowed()) return;
+    if (promoGoodMoment()) { openPromo(false); return; }
+    // Mauvais moment : on réessaie plus tard, sans jamais couper une réservation
+    promoTimer = setTimeout(show, 20000);
+  };
+  const onScroll = () => {
+    if (window.scrollY > (document.documentElement.scrollHeight - window.innerHeight) * 0.4) show();
+  };
+  promoTimer = setTimeout(show, 8000);
+  window.addEventListener('scroll', onScroll, { passive: true });
+}
+function openPromo(fromClick) {
+  const p = promoPlan() || activePlans().find((x) => x.priority);
+  if (!p) return;
+  if (!fromClick) { try { localStorage.setItem(PROMO_KEY, String(Date.now())); } catch { /* ignore */ } }
+  const regular = planRegularPrice(p);
+  const save = regular - p.price;
+  const svc = (settings.services || []).find((x) => p.serviceIds.includes(x.id));
+  const perks = [];
+  if (save > 0) perks.push([icon('wallet', 18), t('promoPerkSave', money(save))]);
+  if (p.priority) perks.push([icon('ticket', 18), t('promoPerkPriority')]);
+  perks.push([icon('check', 18), t('promoPerkNoDeposit')]);
+  $('promoBody').innerHTML = `
+    <div class="promo-card plan-card">
+      <div class="promo-kicker">${esc(t('promoKicker'))}</div>
+      <div class="plan-name promo-name">${esc(p.name)}</div>
+      <div class="promo-offer">${esc(t('promoLine', p.visits, svc ? serviceText(svc, 'name') : t('plansAll'), p.days))}</div>
+      <div class="promo-price"><span class="plan-price">${money(p.price)}</span>${save > 0 ? `<s class="promo-old">${money(regular)}</s>` : ''}</div>
+      <ul class="promo-perks">${perks.map(([ic, txt]) => `<li>${ic}<span>${esc(txt)}</span></li>`).join('')}</ul>
+      <button type="button" class="btn btn-primary btn-block" id="promoCta">${esc(t('promoCta'))}</button>
+    </div>
+    <p class="small promo-rules">${esc(t('plansRules', t('cutoffLabel', cancelCutoff())))}</p>`;
+  $('promoCta').addEventListener('click', () => {
+    closePromo();
+    openSubModal({ view: 'demo', plan: p, weeks: 3 });
+  });
+  $('promoModal').hidden = false;
+  setTimeout(() => document.querySelector('#promoModal .promo-modal')?.focus(), 60);
+}
+function closePromo() {
+  $('promoModal').hidden = true;
+  try { localStorage.setItem(PROMO_KEY, String(Date.now())); } catch { /* ignore */ }
+}
+
+/* ── Abonnements et « Мои бонусы » ── */
+let me = null;            // /api/me : carte de fidélité, bonus, avoir, abonnements de cet appareil
+let subModalState = null; // { view: 'order'|'pay'|'link', plan, sub, sbp }
+
+function shortDate(iso) {
+  return new Date(iso + 'T12:00:00').toLocaleDateString(window.LKi18n.locale(), { day: 'numeric', month: 'long' });
+}
+
+function activePlans() {
+  return (settings.plans || []).filter((p) => p.active);
+}
+
+/* Prix normal des visites incluses (la prestation la moins chère, pour ne jamais exagérer l'économie). */
+function planRegularPrice(plan) {
+  const svcs = (settings.services || []).filter((s) => !plan.serviceIds.length || plan.serviceIds.includes(s.id));
+  if (!svcs.length) return 0;
+  return Math.min(...svcs.map((s) => Number(s.price) || 0)) * plan.visits;
+}
+
+function renderPlans() {
+  const section = $('plansSection');
+  if (!section) return;
+  const plans = activePlans();
+  const hasSub = (me?.subscriptions || []).length > 0;
+  section.hidden = plans.length === 0 && !hasSub;
+  $('plansGrid').innerHTML = plans.map((p) => {
+    const save = planRegularPrice(p) - p.price;
+    const names = p.serviceIds.length
+      ? p.serviceIds.map((id) => (settings.services || []).find((s) => s.id === id)).filter(Boolean).map((s) => serviceText(s, 'name')).join(', ')
+      : t('plansAll');
+    return `
+      <div class="plan-card">
+        <div class="plan-head">
+          <div class="plan-name">${esc(p.name)}</div>
+          ${save > 0 ? `<span class="plan-save">${esc(t('plansSave', money(save)))}</span>` : ''}
+        </div>
+        <div class="plan-price">${money(p.price)}</div>
+        <div class="plan-meta small">${icon('calendar', 14)} ${esc(t('plansVisits', p.visits, p.days))}</div>
+        <div class="plan-meta small">${icon('scissors', 14)} ${esc(names)}</div>
+        ${p.priority ? `<div class="plan-meta small plan-perk">${icon('ticket', 14)} ${esc(t('plansPriority'))}</div>` : ''}
+        <div class="plan-meta small plan-per">${esc(t('plansPerVisit', money(Math.round(p.price / p.visits))))}</div>
+        <button type="button" class="btn btn-primary btn-block js-plan" data-id="${esc(p.id)}">${t('plansBuy')}</button>
+      </div>`;
+  }).join('');
+  $('plansGrid').querySelectorAll('.js-plan').forEach((btn) => {
+    btn.addEventListener('click', () => openSubModal({ view: 'demo', plan: activePlans().find((x) => x.id === btn.dataset.id), weeks: 3 }));
+  });
+}
+
+/* Carte « Мои бонусы » : abonnement(s), carte à tampons, bonus parrainage, avoir. */
+function renderMySpace() {
+  const card = $('mySpaceCard');
+  if (!card) return;
+  if (!me?.known) { card.hidden = true; return; }
+  const parts = [];
+
+  (me.subscriptions || []).forEach((x) => {
+    let status;
+    if (x.status === 'active') {
+      status = `<div class="sub-progress" aria-hidden="true"><span style="width:${Math.round((x.remaining / x.visits) * 100)}%"></span></div>
+      <div class="small">${esc(t('subRemaining', x.remaining, x.visits, shortDate(x.endsAt)))}</div>`;
+    } else if (x.status === 'pending') {
+      status = `<div class="small ${x.clientPaidAt ? 'sub-wait' : 'sub-todo'}">${esc(x.clientPaidAt ? t('subPaidWaiting') : t('subPendingPay', money(x.price)))}</div>`;
+    } else {
+      status = `<div class="small sub-off">${esc(x.status === 'used' ? t('subUsedUp') : t('subExpired'))}</div>`;
+    }
+    const showCode = x.status === 'pending' || x.status === 'active';
+    parts.push(`
+      <div class="bonus-block sub-block ${x.status === 'active' ? 'is-active' : ''}">
+        <div class="bonus-title">${icon('ticket', 18)} ${esc(t('subActive', x.planName))}</div>
+        ${status}
+        ${showCode ? `<div class="sub-code small">${t('subCodeLabel')} : <strong>${esc(x.code)}</strong></div>` : ''}
+        ${x.status === 'pending' && !x.clientPaidAt ? `<button type="button" class="btn btn-primary btn-sm js-sub-pay" data-id="${esc(x.id)}">${t('showDetails')}</button>` : ''}
+        ${x.status === 'active' && !x.extendedAt ? `<button type="button" class="btn btn-secondary btn-sm js-sub-extend" data-id="${esc(x.id)}">${esc(t('extendBtn', x.extendDays || 14))}</button>` : ''}
+        ${x.extendedAt ? `<div class="small muted-note">${esc(t('extendedNote'))}</div>` : ''}
+      </div>`);
+  });
+
+  const L = me.loyalty;
+  if (L?.enabled) {
+    const stamps = Array.from({ length: L.every }, (_, i) => `<span class="stamp ${i < L.stamps ? 'on' : ''}">${i < L.stamps ? icon('check', 14) : ''}</span>`).join('');
+    const ready = L.rewardsAvailable > 0;
+    parts.push(`
+      <div class="bonus-block">
+        <div class="bonus-title">${icon('award', 18)} ${t('loyaltyTitle')}</div>
+        <div class="stamps" role="img" aria-label="${L.stamps}/${L.every}">${stamps}<span class="stamp reward ${ready ? 'on' : ''}">−${L.percent}%</span></div>
+        <div class="small ${ready ? 'bonus-ready' : ''}">${esc(ready ? t('loyaltyReady', L.percent) : t('loyaltyLeft', L.every - L.stamps, L.percent))}</div>
+        ${(me.subscriptions || []).length ? `<div class="small muted-note">${t('loyaltySubNote')}</div>` : ''}
+      </div>`);
+  }
+
+  const R = me.referral;
+  if (R?.enabled) {
+    parts.push(`
+      <div class="bonus-block">
+        <div class="bonus-title">${icon('users', 18)} ${esc(R.available > 0 ? t('referralReady', R.percent, R.available) : t('offerReferralTitle', R.percent))}</div>
+        ${R.available > 0 ? '' : `<div class="small">${esc(t('referralInvite', R.percent))}</div>`}
+      </div>`);
+  }
+
+  if (me.credit > 0) {
+    parts.push(`<div class="bonus-block"><div class="bonus-title">${icon('wallet', 18)} ${esc(t('creditLine', money(me.credit)))}</div></div>`);
+  }
+
+  card.hidden = parts.length === 0;
+  $('mySpaceBody').innerHTML = parts.join('');
+  $('mySpaceBody').querySelectorAll('.js-sub-extend').forEach((btn) => {
+    btn.addEventListener('click', () => extendSub(me.subscriptions.find((x) => x.id === btn.dataset.id)));
+  });
+  $('mySpaceBody').querySelectorAll('.js-sub-pay').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sub = me.subscriptions.find((x) => x.id === btn.dataset.id);
+      openSubModal({ view: 'pay', sub, sbp: { phone: settings.sbpPhone, bank: settings.sbpBank, recipient: settings.sbpRecipient } });
+    });
+  });
+}
+
+/* Téléphone déjà connu sur cet appareil (dernière réservation), pour préremplir. */
+function knownPhone() {
+  const own = bookings.filter((b) => b.userId === currentUser.id && b.phone).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0];
+  return own?.phone || $('phoneInput')?.value || '';
+}
+
+/* Démonstration : combien de coupes en `days` jours au rythme choisi, et ce que l'abonnement change.
+   Honnête : si le client n'aurait pas le temps d'utiliser ses coupes, on le lui dit. */
+function planScenario(plan, weeks) {
+  const unit = plan.visits ? Math.round(planRegularPrice(plan) / plan.visits) : 0;
+  const visitsDays = [];
+  for (let d = 0; d < plan.days; d += weeks * 7) visitsDays.push(d);
+  const n = visitsDays.length;
+  const covered = Math.min(n, plan.visits);
+  const extra = n - covered;
+  const lost = plan.visits - covered;
+  const normal = n * unit;
+  const total = plan.price + extra * unit;
+  return { unit, visitsDays, n, covered, extra, lost, normal, total, saving: normal - total };
+}
+
+function openSubModal(state) {
+  subModalState = state;
+  renderSubModal();
+  $('subModal').hidden = false;
+}
+function closeSubModal() {
+  $('subModal').hidden = true;
+  subModalState = null;
+}
+
+function renderSubModal() {
+  const st = subModalState;
+  if (!st) return;
+  const body = $('subBody');
+  if (st.view === 'demo') {
+    const p = st.plan;
+    const sc = planScenario(p, st.weeks);
+    $('subTitle').textContent = t('demoTitle', p.name);
+    $('subSub').textContent = '';
+    $('subSub').hidden = true;
+    const dots = sc.visitsDays.map((day, k) => {
+      const kind = k < sc.covered ? 'in' : 'extra';
+      return `<span class="tl-dot ${kind}" style="left:${(day / (p.days - 1)) * 100}%;--i:${k}" title="${esc(t('demoDay', day + 1))}">${icon('scissors', 12)}</span>`;
+    }).join('') + Array.from({ length: sc.lost }, (_, k) => `<span class="tl-dot lost" style="left:${100 - (sc.lost - k) * 7}%;--i:${sc.visitsDays.length + k}"></span>`).join('');
+    const verdict = sc.lost > 0
+      ? `<div class="demo-verdict is-no">${esc(t('demoNotForYou', sc.covered, p.visits))}</div>`
+      : `<div class="demo-verdict is-yes">${esc(t('demoYouSave', money(sc.saving)))}</div>`;
+    body.innerHTML = `
+      <div class="demo">
+        <ol class="demo-steps">
+          <li><span class="demo-n">1</span><span>${esc(t('demoStep1', money(p.price)))}</span></li>
+          <li><span class="demo-n">2</span><span>${esc(t('demoStep2'))}</span></li>
+          <li><span class="demo-n">3</span><span>${esc(t('demoStep3', p.visits, p.days))}</span></li>
+        </ol>
+        <div class="demo-q">${esc(t('demoQ'))}</div>
+        <div class="demo-chips" role="radiogroup" aria-label="${esc(t('demoQ'))}">
+          ${[2, 3, 4, 5].map((w) => `<button type="button" role="radio" aria-checked="${w === st.weeks}" class="demo-chip ${w === st.weeks ? 'on' : ''}" data-w="${w}">${esc(t('demoEvery', w))}</button>`).join('')}
+        </div>
+        <div class="demo-timeline" aria-hidden="true">
+          <div class="tl-track"></div>${dots}
+          <span class="tl-label start">${esc(t('demoDay', 1))}</span><span class="tl-label end">${esc(t('demoDay', p.days))}</span>
+        </div>
+        <div class="demo-legend small"><span class="lg in"></span>${esc(t('demoLegendIn'))} ${sc.extra ? `<span class="lg extra"></span>${esc(t('demoLegendExtra'))}` : ''} ${sc.lost ? `<span class="lg lost"></span>${esc(t('demoLegendLost'))}` : ''}</div>
+        <div class="recap recap-full demo-compare">
+          <div class="recap-row"><span>${esc(t('demoCuts', p.days))}</span><strong>${sc.n}</strong></div>
+          <div class="recap-row"><span>${esc(t('demoWithout'))}</span><strong>${money(sc.normal)}</strong></div>
+          <div class="recap-row recap-highlight"><span>${esc(t('demoWith'))}</span><strong>${money(sc.total)}</strong></div>
+          ${sc.extra ? `<p class="small demo-extra">${esc(t('demoExtraNote', sc.extra, money(sc.unit)))}</p>` : ''}
+        </div>
+        ${verdict}
+        <p class="small sub-rules">${esc(t('plansRules', t('cutoffLabel', cancelCutoff())))}</p>
+        <button type="button" class="btn ${sc.lost ? 'btn-secondary' : 'btn-primary'} btn-block" id="demoGo">${esc(sc.lost ? t('demoGoAnyway') : t('demoGo'))}</button>
+      </div>`;
+    body.querySelectorAll('.demo-chip').forEach((b) => b.addEventListener('click', () => {
+      subModalState.weeks = Number(b.dataset.w);
+      renderSubModal();
+      body.querySelector(`.demo-chip[data-w="${b.dataset.w}"]`)?.focus();
+    }));
+    $('demoGo').addEventListener('click', () => { subModalState = { view: 'order', plan: p }; renderSubModal(); });
+    return;
+  }
+  if (st.view === 'order') {
+    const p = st.plan;
+    $('subTitle').textContent = t('subOrderTitle');
+    $('subSub').textContent = '';
+    $('subSub').hidden = true;
+    body.innerHTML = `
+      <div class="recap recap-full">
+        <div class="recap-row"><span>${esc(p.name)}</span><strong>${esc(t('plansVisits', p.visits, p.days))}</strong></div>
+        <div class="recap-row recap-highlight"><span>${t('subAmount')}</span><strong>${money(p.price)}</strong></div>
+      </div>
+      <div class="form-group"><label for="subName">${t('name')}</label><input id="subName" type="text" autocomplete="name" maxlength="80" value="${esc($('nameInput')?.value || '')}" /></div>
+      <div class="form-group"><label for="subPhone">${t('phone')} *</label><input id="subPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" value="${esc(knownPhone())}" placeholder="+7 900 123-45-67" /></div>
+      <p class="small sub-rules">${esc(t('plansRules', t('cutoffLabel', cancelCutoff())))}</p>
+      <label class="consent-check" for="subConsent"><input id="subConsent" type="checkbox" /><span>${t('consentLabel')}</span></label>
+      <button type="button" class="btn btn-primary btn-block" id="subOrderBtn">${esc(t('subOrderBtn', money(p.price)))}</button>`;
+    $('subOrderBtn').addEventListener('click', submitSubOrder);
+  } else if (st.view === 'pay') {
+    const x = st.sub;
+    const sbpPhone = (st.sbp?.phone || '').trim();
+    $('subTitle').textContent = t('subPayTitle');
+    $('subSub').textContent = t('subPaySub');
+    $('subSub').hidden = false;
+    body.innerHTML = `
+      <div class="recap recap-full">
+        <div class="recap-row"><span>${esc(x.planName)}</span><strong>${esc(t('plansVisits', x.visits, x.days))}</strong></div>
+        <div class="recap-row recap-highlight"><span>${t('subAmount')}</span><strong>${money(x.price)}</strong></div>
+        ${sbpPhone ? `<div class="recap-row sbp-row"><span>${t('sbpPhone')}</span><strong><span class="sbp-number">${esc(sbpPhone)}</span>
+          <button type="button" class="btn btn-ghost btn-sm sbp-copy" data-copy="${esc(normalizePhone(sbpPhone) || sbpPhone)}">${t('copy')}</button></strong></div>` : ''}
+        ${st.sbp?.bank ? `<div class="recap-row"><span>${t('bank')}</span><strong>${esc(st.sbp.bank)}</strong></div>` : ''}
+        ${st.sbp?.recipient ? `<div class="recap-row"><span>${t('recipient')}</span><strong>${esc(st.sbp.recipient)}</strong></div>` : ''}
+        <div class="recap-row"><span>${t('subCodeLabel')}</span><strong class="sub-code-value">${esc(x.code)}</strong></div>
+      </div>
+      <p class="small deposit-deadline ${x.clientPaidAt ? 'is-paid' : ''}">${esc(x.clientPaidAt ? t('subPaidWaiting') : t('subPayWithin'))}</p>
+      <p class="small muted-note">${esc(t('subCodeHint'))}</p>
+      ${x.clientPaidAt ? '' : `<button type="button" class="btn btn-primary btn-block" id="subPaidBtn">${t('subIPaid')}</button>`}`;
+    body.querySelector('.sbp-copy')?.addEventListener('click', (e) => copyText(e.currentTarget.dataset.copy));
+    $('subPaidBtn')?.addEventListener('click', submitSubPaid);
+  } else if (st.view === 'link') {
+    $('subTitle').textContent = t('subLinkTitle');
+    $('subSub').textContent = t('subLinkSub');
+    $('subSub').hidden = false;
+    body.innerHTML = `
+      <div class="form-group"><label for="linkPhone">${t('phone')}</label><input id="linkPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" value="${esc(knownPhone())}" placeholder="+7 900 123-45-67" /></div>
+      <div class="form-group"><label for="linkCode">${t('subCodeInput')}</label><input id="linkCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="LK-7Q4M2X" /></div>
+      <button type="button" class="btn btn-primary btn-block" id="subLinkBtn">${t('subLinkBtn')}</button>`;
+    $('subLinkBtn').addEventListener('click', submitSubLink);
+  }
+}
+
+async function submitSubOrder() {
+  const st = subModalState;
+  clearFieldErrors();
+  const phone = normalizePhone($('subPhone').value);
+  const errors = [];
+  if (!phone) errors.push(['subPhone', $('subPhone').value.trim() ? 'phoneInvalid' : 'phoneToast']);
+  if (!$('subConsent').checked) errors.push(['subConsent', 'consentRequired']);
+  if (errors.length) {
+    errors.forEach(([id, key]) => showFieldError(id, t(key)));
+    focusField(errors[0][0]);
+    return;
+  }
+  $('subOrderBtn').disabled = true;
+  try {
+    const r = await api('/api/subscriptions', {
+      method: 'POST',
+      body: JSON.stringify({ planId: st.plan.id, userId: currentUser.id, phone, name: $('subName').value.trim(), consent: true }),
+    });
+    toast(t('subOrdered'), 'success');
+    subModalState = { view: 'pay', sub: r.subscription, sbp: r.sbp };
+    renderSubModal();
+    loadAll();
+  } catch (e) {
+    $('subOrderBtn').disabled = false;
+    if (e?.data?.code === 'pending_exists') showFieldError('subPhone', t('subPendingExists'));
+    else toast(e?.network ? t('serverDown') : t('bookingError'), 'error');
+  }
+}
+
+async function submitSubPaid() {
+  const st = subModalState;
+  $('subPaidBtn').disabled = true;
+  try {
+    const r = await api('/api/subscriptions/mark-paid', { method: 'POST', body: JSON.stringify({ id: st.sub.id, userId: currentUser.id }) });
+    subModalState.sub = r.subscription;
+    renderSubModal();
+    loadAll();
+  } catch {
+    $('subPaidBtn').disabled = false;
+    toast(t('bookingError'), 'error');
+  }
+}
+
+async function submitSubLink() {
+  clearFieldErrors();
+  const phone = normalizePhone($('linkPhone').value);
+  const code = $('linkCode').value.trim();
+  if (!phone) { showFieldError('linkPhone', t('phoneInvalid')); focusField('linkPhone'); return; }
+  if (code.replace(/[^a-z0-9]/gi, '').length < 6) { showFieldError('linkCode', t('subBadCode')); focusField('linkCode'); return; }
+  $('subLinkBtn').disabled = true;
+  try {
+    await api('/api/subscriptions/link', { method: 'POST', body: JSON.stringify({ phone, code, userId: currentUser.id }) });
+    toast(t('subLinked'), 'success');
+    closeSubModal();
+    await loadAll();
+    $('mySpaceCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    $('subLinkBtn').disabled = false;
+    if (e?.status === 429) toast(t('subTooMany'), 'error');
+    else { showFieldError('linkCode', t('subBadCode')); focusField('linkCode'); }
+  }
+}
+
 function wizardBack() {
   if (bookingStep === 4) setBookingStep(3);
   else if (bookingStep === 3) setBookingStep(2);
@@ -763,6 +1384,20 @@ function updatePaymentModeHint() {
   } else {
     el.textContent = t('paySimulated');
     if ($('payBtn')) $('payBtn').textContent = t('paySimulatedBtn');
+  }
+}
+
+/* Liens d'entrée : ?lang=en|fr|ru (langue) et ?book=1 (aller direct à la réservation, ex. depuis la page 404). */
+function handleEntryLinks() {
+  const params = new URLSearchParams(window.location.search);
+  const lang = params.get('lang');
+  let changed = false;
+  if (lang && window.LKi18n.langs.includes(lang) && lang !== window.LKi18n.getLang()) window.LKi18n.setLang(lang);
+  if (lang !== null) { params.delete('lang'); changed = true; }
+  if (params.get('book') === '1') { params.delete('book'); changed = true; setTimeout(goToBooking, 300); }
+  if (changed) {
+    const q = params.toString();
+    window.history.replaceState({}, '', window.location.pathname + (q ? '?' + q : '') + window.location.hash);
   }
 }
 
@@ -827,6 +1462,7 @@ function renderCalendar() {
         if (mine) td.classList.add('has-booking');
         let state;
         if (d < today) state = 'past';
+        else if (closureOn(iso)) state = 'closure';
         else if (!isOpenDay(iso)) state = 'closed';
         else if (!firstFreeTimeOn(iso, taken)) state = 'full';
         else state = 'open';
@@ -846,8 +1482,10 @@ function renderCalendar() {
           td.classList.add('disabled', 'day-' + state);
           if (isDayBlocked(iso)) td.classList.add('blocked');
           td.innerHTML = `<span class="cal-num">${date}</span>`;
-          if (state !== 'past') td.title = state === 'full' ? t('calFull') : t('calClosed');
-          td.setAttribute('aria-label', `${fullLabel} — ${state === 'full' ? t('calFull') : state === 'closed' ? t('calClosed') : t('calPast')}`);
+          const why = { full: t('calFull'), closed: t('calClosed'), closure: t('calClosure'), past: t('calPast') }[state];
+          if (state !== 'past') td.title = why;
+          td.setAttribute('aria-label', `${fullLabel} — ${why}`);
+          if (state === 'closure') td.classList.add('day-closed');
         }
         date++;
       }
@@ -894,17 +1532,14 @@ function renderSlotsForDate(d) {
   const empty = $('slotsEmpty');
   container.innerHTML = '';
   const iso = startOfDayISO(d);
-  const open = settings.openingHour ?? 9;
-  const close = settings.closingHour ?? 19;
-  const step = settings.slotIntervalMin ?? 30;
   const now = new Date();
   const isToday = iso === startOfDayISO(now);
   const nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   let hasSlots = false;
+  let hasPriorityLocked = false;
+  let hasPriorityMine = false;
 
-  for (let h = open; h < close; h++) {
-    for (let m = 0; m < 60; m += step) {
-      const time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  for (const time of slotTimes()) {
       // Aujourd'hui : les heures déjà passées ne sont pas affichées (rien à barrer, liste plus courte)
       if (isToday && time <= nowHM) continue;
       // Vrai bouton : choix de l'heure possible au clavier et annoncé par les lecteurs d'écran
@@ -919,8 +1554,17 @@ function renderSlotsForDate(d) {
         el.classList.add('blocked-slot');
         el.title = t('unavailable');
         el.disabled = true;
+      } else if (!bookings.some((x) => x.date === iso && x.time === time && x.status !== 'cancelled') && priorityLocked(iso, time)) {
+        // Réservé aux abonnés (ouvert à tous quelques heures avant)
+        el.classList.add('priority-locked');
+        el.innerHTML = `${esc(time)}<span class="slot-note">${esc(t('prioritySlotNote'))}</span>`;
+        el.setAttribute('aria-label', `${time} — ${t('prioritySlotNote')}`);
+        el.title = t('priorityLockedTitle', priorityPlanName(), settings.priority.releaseHours);
+        el.addEventListener('click', () => openPromo(true));
+        hasPriorityLocked = true;
       } else {
         const b = bookings.find((x) => x.date === iso && x.time === time && x.status !== 'cancelled');
+        if (!b && isPrioritySlot(time) && me?.priority) { el.classList.add('priority-mine'); hasPriorityMine = true; }
         if (b) {
           if (b.status === 'confirmed') {
             if (b.userId === currentUser.id) markMine(el, time, t('slotMine'));
@@ -940,9 +1584,16 @@ function renderSlotsForDate(d) {
         }
       }
       container.appendChild(el);
-    }
   }
   container.style.display = hasSlots ? 'grid' : 'none';
+  const legend = $('priorityLegend');
+  if (legend) {
+    legend.hidden = !(hasPriorityLocked || hasPriorityMine);
+    legend.innerHTML = hasPriorityMine
+      ? `${icon('ticket', 14)}<span>${esc(t('priorityLegendMine'))}</span>`
+      : `${icon('ticket', 14)}<span>${esc(t('priorityLegend', priorityPlanName(), settings.priority?.releaseHours ?? 24))} <button type="button" class="link-btn js-promo">${esc(t('priorityLegendCta'))}</button></span>`;
+    legend.querySelector('.js-promo')?.addEventListener('click', () => openPromo(true));
+  }
   if (empty) {
     empty.hidden = hasSlots;
     // Journée entamée sans heure restante : message clair au lieu de « choisissez une date »
@@ -964,8 +1615,14 @@ async function handlePay() {
   const phone = normalizePhone($('phoneInput').value);
   const name = $('nameInput').value.trim();
   const email = $('emailInput')?.value.trim() || '';
-  if (!phone) return toast(t('phoneInvalid'), 'error');
-  if (!$('consentInput')?.checked) return toast(t('consentRequired'), 'error');
+  if (!phone || !$('consentInput')?.checked) {
+    // Garde-fou (déjà vérifié à l'étape « Данные ») : on y retourne, erreur sous le champ
+    setBookingStep(3);
+    if (!phone) showFieldError('phoneInput', t('phoneInvalid'));
+    if (!$('consentInput')?.checked) showFieldError('consentInput', t('consentRequired'));
+    focusField(!phone ? 'phoneInput' : 'consentInput');
+    return;
+  }
 
   $('payBtn').disabled = true;
 
@@ -984,6 +1641,12 @@ async function handlePay() {
         consent: Boolean($('consentInput')?.checked),
       }),
     });
+
+    if (data.paymentMode === 'subscription') {
+      await loadAll();
+      showConfirmationModal(data.booking, null, data.subscription);
+      return;
+    }
 
     if (data.stripeMode && data.checkoutUrl) {
       window.location.href = data.checkoutUrl;
@@ -1029,18 +1692,21 @@ async function handlePay() {
 
     await loadAll();
   } catch (e) {
-    const msg = e?.status === 409 ? t('slotTaken')
+    if (e?.data?.code === 'priority') { toast(t('priorityError'), 'error'); openPromo(true); }
+    const msg = e?.data?.code === 'priority' ? null
+      : e?.data?.code === 'closed' ? t('salonClosedDay')
+      : e?.status === 409 ? t('slotTaken')
       : e?.data?.error === 'Date passée' ? t('pastDate')
         : e?.status === 400 ? t('invalidForm')
           : e?.network ? t('serverDown') : t('bookingError');
-    toast(msg, 'error');
+    if (msg) toast(msg, 'error');
     $('payBtn').disabled = false;
     await loadAll();
     if (selectedDate) renderSlotsForDate(selectedDate);
   }
 }
 
-function showConfirmationModal(booking, deposit) {
+function showConfirmationModal(booking, deposit, subscription = null) {
   const recap = $('confirmRecap');
   const svc = (settings.services || []).find((s) => s.id === booking.serviceId);
   const serviceLabel = svc ? serviceText(svc, 'name') : booking.serviceName;
@@ -1049,7 +1715,10 @@ function showConfirmationModal(booking, deposit) {
     <div class="recap-row"><span>${t('date')}</span><strong>${esc(formatDateFR(booking.date))}</strong></div>
     <div class="recap-row"><span>${t('time')}</span><strong>${esc(booking.time)}</strong></div>
     <div class="recap-row"><span>${t('phone')}</span><strong>${esc(booking.phone)}</strong></div>
-    <div class="recap-row recap-highlight"><span>${t('depositPaid')}</span><strong>${money(deposit)}</strong></div>`;
+    ${subscription
+    ? `<div class="recap-row recap-highlight"><span>${t('paidWith')}</span><strong>${esc(t('subRow', subscription.planName))}</strong></div>
+       <div class="recap-row"><span>${t('subLeftLabel')}</span><strong>${subscription.remaining}</strong></div>`
+    : `<div class="recap-row recap-highlight"><span>${t('depositPaid')}</span><strong>${money(deposit)}</strong></div>`}`;
   $('confirmModal').hidden = false;
 }
 
@@ -1069,7 +1738,9 @@ async function handleCancel(id) {
   const inTime = minutesLeft >= cancelCutoff();
   const atStake = (mine.status === 'confirmed' ? Number(settings.depositAmount) || 0 : 0) + (Number(mine.creditUsed) || 0);
   let question = t('confirmCancel', formatDateFR(mine.date), mine.time);
-  if (atStake > 0) {
+  if (mine.subscription) {
+    question = inTime ? t('cancelSubInTime') : t('cancelSubLate', t('cutoffLabel', cancelCutoff()));
+  } else if (atStake > 0) {
     question = inTime ? t('cancelInTime', money(atStake)) : t('cancelLate', t('cutoffLabel', cancelCutoff()), money(atStake));
   }
   if (!confirmAction(question)) return;
@@ -1079,7 +1750,8 @@ async function handleCancel(id) {
       method: 'POST',
       body: JSON.stringify({ bookingId: mine.id, userId: currentUser.id }),
     });
-    if (r.creditKept > 0) toast(t('cancelledCredit', money(r.creditKept)), 'success');
+    if (r.subscription?.visitReturned) toast(t('cancelledSubReturned'), 'success');
+    else if (r.creditKept > 0) toast(t('cancelledCredit', money(r.creditKept)), 'success');
     else if (r.depositLost > 0) toast(t('cancelledLost'), 'info');
     else toast(t('cancelled'), 'success');
     await loadAll();
@@ -1118,7 +1790,7 @@ function checkCancelButton() {
     if (b.status === 'confirmed') status = `<span class="mb-status ok">${t('statusConfirmed')}</span>`;
     else if (b.clientPaidAt) status = `<span class="mb-status wait">${t('statusPaidReported')}</span>`;
     else status = `<span class="mb-status todo">${t('statusPending')}${b.pendingUntil ? ' · ' + t('payUntil', timeHM(b.pendingUntil)) : ''}</span>`;
-    const rest = b.total != null ? Math.max(0, b.total - deposit - (Number(b.creditUsed) || 0)) : null;
+    const rest = b.subscription ? null : b.total != null ? Math.max(0, b.total - deposit - (Number(b.creditUsed) || 0)) : null;
     const showDetails = b.status === 'pending' && settings.paymentMode === 'manual';
     return `
       <div class="mb-item" data-id="${esc(b.id)}">
@@ -1127,9 +1799,11 @@ function checkCancelButton() {
           ${name ? `<div class="mb-service">${esc(name)}</div>` : ''}
           ${status}
           ${rest != null ? `<div class="mb-rest small">${t('atSalonShort', money(rest))}</div>` : ''}
+          ${b.subscription ? `<div class="mb-rest small mb-sub">${icon('ticket', 14)} ${t('bySubscription')}</div>` : ''}
         </div>
         <div class="mb-actions">
           ${showDetails ? `<button type="button" class="btn btn-primary btn-sm js-details">${t('showDetails')}</button>` : ''}
+          ${canReschedule(b) ? `<button type="button" class="btn btn-secondary btn-sm js-resched">${t('reschedule')}</button>` : ''}
           <button type="button" class="btn btn-ghost btn-sm js-cancel">${t('cancelShort')}</button>
         </div>
       </div>`;
@@ -1139,6 +1813,7 @@ function checkCancelButton() {
     const b = mine.find((x) => x.id === el.dataset.id);
     el.querySelector('.js-details')?.addEventListener('click', () => showDepositModal(b));
     el.querySelector('.js-cancel')?.addEventListener('click', () => handleCancel(b.id));
+    el.querySelector('.js-resched')?.addEventListener('click', () => openReschedule(b));
   });
 }
 
@@ -1241,6 +1916,7 @@ async function handleMarkPaid() {
 /* ── Dashboard ── */
 async function renderDashboard() {
   if (!currentUser.isAdmin) return;
+  loadAdminSubs();
   try {
     const [stats, advanced] = await Promise.all([
       api('/api/stats'),
@@ -1304,65 +1980,118 @@ function renderAdvancedStats(data) {
 }
 
 /* ── Agenda ── */
+/* Agenda : filtres (à venir / à confirmer / passées), regroupé par jour, dates lisibles. */
+let agendaFilter = 'upcoming';
+
+function agendaDayLabel(iso) {
+  const today = startOfDayISO(new Date());
+  const t1 = new Date(); t1.setDate(t1.getDate() + 1);
+  const y1 = new Date(); y1.setDate(y1.getDate() - 1);
+  const d = new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (iso === today) return `Aujourd'hui · ${d}`;
+  if (iso === startOfDayISO(t1)) return `Demain · ${d}`;
+  if (iso === startOfDayISO(y1)) return `Hier · ${d}`;
+  return d.charAt(0).toUpperCase() + d.slice(1);
+}
+
+function isPastBooking(b) {
+  const now = new Date();
+  const today = startOfDayISO(now);
+  const hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  return b.date < today || (b.date === today && b.time < hm);
+}
+
 function renderAgenda() {
   if (!currentUser.isAdmin) return;
+  const active = bookings.filter((b) => b.status !== 'cancelled');
+  const groups = {
+    upcoming: active.filter((b) => !isPastBooking(b)),
+    pending: active.filter((b) => b.status === 'pending'),
+    past: active.filter((b) => isPastBooking(b)),
+  };
+  document.querySelectorAll('.agenda-filter').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.filter === agendaFilter));
+    btn.querySelector('.n').textContent = groups[btn.dataset.filter].length;
+    btn.classList.toggle('has-alert', btn.dataset.filter === 'pending' && groups.pending.length > 0);
+  });
+  // À venir et à confirmer : le plus proche d'abord ; passées : la plus récente d'abord
+  const list = [...groups[agendaFilter]].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  if (agendaFilter === 'past') list.reverse();
+  $('agendaCount').textContent = active.length;
 
-  const sorted = [...bookings]
-    .filter((b) => b.status !== 'cancelled')
-    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-
-  $('agendaCount').textContent = sorted.length;
-  const tbody = $('agendaBody');
-  tbody.innerHTML = '';
-  const cards = $('agendaCards');
-  cards.innerHTML = '';
-
-  if (!sorted.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="small" style="text-align:center;padding:24px">Aucune réservation.</td></tr>';
-    cards.innerHTML = '<p class="small" style="text-align:center;padding:16px">Aucune réservation.</p>';
+  const box = $('agendaList');
+  box.innerHTML = '';
+  if (!list.length) {
+    const empty = { upcoming: 'Aucun rendez-vous à venir.', pending: 'Aucun acompte à confirmer.', past: 'Aucun rendez-vous passé.' };
+    box.innerHTML = `<p class="agenda-empty">${empty[agendaFilter]}</p>`;
     return;
   }
-
-  sorted.forEach((b, i) => {
-    const statusLabel = b.status === 'confirmed'
-      ? 'Confirmé'
-      : (b.clientPaidAt ? 'Acompte signalé ✓' : 'Attente acompte');
+  const adminDiscount = { first_visit: '1re visite', loyalty: 'fidélité', referral: 'parrainé', referrer_reward: 'bonus parrain' };
+  let currentDay = null;
+  let dayBox = null;
+  list.forEach((b) => {
+    if (b.date !== currentDay) {
+      currentDay = b.date;
+      const count = list.filter((x) => x.date === b.date).length;
+      const h = document.createElement('h3');
+      h.className = 'agenda-day';
+      h.innerHTML = `<span>${esc(agendaDayLabel(b.date))}</span><span class="agenda-day-n">${count} RDV</span>`;
+      box.appendChild(h);
+      dayBox = document.createElement('div');
+      dayBox.className = 'agenda-day-list';
+      box.appendChild(dayBox);
+    }
+    const past = isPastBooking(b);
+    const statusLabel = b.status === 'confirmed' ? 'Confirmé' : (b.clientPaidAt ? 'Virement signalé' : 'Attente acompte');
     const pillClass = b.status === 'pending' && b.clientPaidAt ? 'pending paid-reported' : b.status;
-    const adminDiscount = {
-      first_visit: '1re visite', loyalty: 'fidélité', referral: 'parrainé', referrer_reward: 'bonus parrain',
-    }[b.discount?.type];
-    const priceInfo = (b.total != null
-      ? ` · ${money(b.total)}${adminDiscount ? ` (${adminDiscount} −${money(b.discount.amount)})` : ''}`
-      : '') + (b.creditUsed ? ` · avoir −${money(b.creditUsed)}` : '');
-    const service = (b.serviceName ? ` · ${esc(b.serviceName)}` : '') + priceInfo;
-    const confirmBtn = b.status === 'pending'
-      ? '<button class="btn btn-primary btn-sm js-confirm" type="button">Confirmer l\'acompte</button> '
-      : '';
-
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${esc(b.date)}</td><td>${esc(b.time)}</td>
-      <td>${esc(b.name || '—')}${service}</td><td>${esc(b.phone)}</td>
-      <td><span class="status-pill ${pillClass}">${statusLabel}</span></td>
-      <td class="agenda-actions">${confirmBtn}<button class="btn btn-danger btn-sm js-cancel" type="button">Annuler</button></td>`;
-    tr.querySelector('.js-cancel').addEventListener('click', () => adminCancelBooking(b.id));
-    tr.querySelector('.js-confirm')?.addEventListener('click', () => adminConfirmDeposit(b));
-    tbody.appendChild(tr);
-
-    const card = document.createElement('div');
-    card.className = 'agenda-card';
-    card.style.animationDelay = i * 0.04 + 's';
-    card.innerHTML = `
-      <div class="agenda-card-top">
-        <span class="agenda-card-date">${esc(b.date)} · ${esc(b.time)}</span>
-        <span class="status-pill ${pillClass}">${statusLabel}</span>
+    const disc = adminDiscount[b.discount?.type];
+    const price = b.subscriptionId ? `Abonnement « ${b.subscriptionName || ''} »` : b.total != null ? `${money(b.total)}${disc ? ` · ${disc} −${money(b.discount.amount)}` : ''}` : '';
+    const details = [b.serviceName ? esc(b.serviceName) : '', price ? esc(price) : '', b.creditUsed ? `avoir −${esc(money(b.creditUsed))}` : '']
+      .filter(Boolean).join(' · ');
+    const tel = normalizePhone(b.phone) || '';
+    const actions = past ? '' : `
+      <div class="agenda-actions">
+        ${b.status === 'pending' ? '<button class="btn btn-primary btn-sm js-confirm" type="button">Acompte reçu</button>' : ''}
+        <button class="btn btn-ghost btn-sm js-cancel" type="button">Annuler</button>
+      </div>`;
+    const item = document.createElement('article');
+    item.className = 'agenda-item' + (past ? ' is-past' : '');
+    item.innerHTML = `
+      <div class="agenda-time">${esc(b.time)}</div>
+      <div class="agenda-main">
+        <div class="agenda-who"><strong>${esc(b.name || 'Client')}</strong>
+          <a href="tel:${esc(tel)}" class="agenda-tel">${esc(b.phone)}</a></div>
+        ${details ? `<div class="agenda-details">${details}</div>` : ''}
       </div>
-      <div class="agenda-card-meta">${esc(b.name || 'Client')} — ${esc(b.phone)}${service}</div>
-      <div class="agenda-actions" style="margin-top:10px">${confirmBtn}<button class="btn btn-danger btn-sm js-cancel" type="button">Annuler</button></div>`;
-    card.querySelector('.js-cancel').addEventListener('click', () => adminCancelBooking(b.id));
-    card.querySelector('.js-confirm')?.addEventListener('click', () => adminConfirmDeposit(b));
-    cards.appendChild(card);
+      <span class="status-pill ${pillClass}">${statusLabel}</span>
+      ${actions}`;
+    item.querySelector('.js-cancel')?.addEventListener('click', () => adminCancelBooking(b.id));
+    item.querySelector('.js-confirm')?.addEventListener('click', () => adminConfirmDeposit(b));
+    dayBox.appendChild(item);
   });
+}
+
+/* ОГРНИП : seulement utile pour un ИП */
+function toggleOgrnip() {
+  const g = $('ogrnipGroup');
+  if (g) g.hidden = $('setOperatorStatus')?.value !== 'ИП';
+}
+
+/* Pied de page : qui rend le service (ЗоЗПП ст. 9) — n'affiche que ce qui est renseigné. */
+function renderSellerLine() {
+  const el = $('sellerLine');
+  if (!el) return;
+  const name = String(settings.operatorName || '').trim();
+  if (!name) { el.hidden = true; return; }
+  const status = settings.operatorStatus === 'ИП' ? 'ИП ' : '';
+  const parts = [
+    `${t('sellerLabel')} ${status}${name}${settings.operatorStatus === 'самозанятый' ? ' (' + t('selfEmployed') + ')' : ''}`,
+    settings.operatorInn ? `${t('innLabel')} ${settings.operatorInn}` : '',
+    settings.operatorStatus === 'ИП' && settings.operatorOgrnip ? `ОГРНИП ${settings.operatorOgrnip}` : '',
+    realSetting(settings.salonAddress),
+  ].filter(Boolean);
+  el.textContent = parts.join(' · ');
+  el.hidden = false;
 }
 
 /* Tableau de bord : ce qui manque pour des pages légales et des contacts complets. */
@@ -1375,6 +2104,7 @@ function renderSetupAlert() {
   if (!settings.operatorEmail) missing.push('E-mail de contact');
   if (!settings.operatorName) missing.push('Nom complet de l\'opérateur (en russe)');
   if (!settings.operatorStatus || !settings.operatorInn) missing.push('Statut (ИП / самозанятый) et ИНН');
+  if (settings.operatorStatus === 'ИП' && !settings.operatorOgrnip) missing.push('ОГРНИП (obligatoire pour un ИП)');
   box.hidden = !missing.length;
   $('setupAlertList').innerHTML = missing.map((m) => `<li>${esc(m)}</li>`).join('');
 }
@@ -1386,7 +2116,7 @@ function renderToConfirm() {
   const pending = bookings
     .filter((b) => b.status === 'pending')
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  card.hidden = !pending.length;
+  card.hidden = !pending.length && !adminSubs.some((x) => x.status === 'pending');
   $('toConfirmCount').textContent = pending.length;
   const list = $('toConfirmList');
   list.innerHTML = '';
@@ -1403,6 +2133,7 @@ function renderToConfirm() {
     div.querySelector('.js-confirm').addEventListener('click', () => adminConfirmDeposit(b));
     list.appendChild(div);
   });
+  renderToConfirmSubs();
 }
 
 async function adminConfirmDeposit(b) {
@@ -1434,6 +2165,7 @@ async function adminCancelBooking(id) {
 /* ── Clients ── */
 async function renderClients() {
   if (!currentUser.isAdmin) return;
+  loadAdminSubs();
   try {
     clients = await api('/api/admin/clients');
     $('clientsCount').textContent = clients.length;
@@ -1441,6 +2173,27 @@ async function renderClients() {
   } catch {
     $('clientsList').innerHTML = '<p class="small">Erreur chargement clients.</p>';
   }
+}
+
+/* « 2026-12-09 » → « 9 déc. » (année affichée seulement si ce n'est pas l'année en cours) */
+function clientDate(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return '—';
+  const d = new Date(iso.slice(0, 10) + 'T12:00:00');
+  const opts = { day: 'numeric', month: 'short' };
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+  return d.toLocaleDateString('fr-FR', opts);
+}
+
+function clientBadges(c) {
+  const b = [];
+  const sub = (c.subscriptions || []).find((x) => x.status === 'active');
+  if (sub) b.push(`<span class="cbadge cbadge-sub">${icon('ticket', 12)} Abonné · ${sub.remaining}/${sub.visits}</span>`);
+  else if ((c.subscriptions || []).some((x) => x.status === 'pending')) b.push(`<span class="cbadge cbadge-wait">${icon('ticket', 12)} Abonnement à payer</span>`);
+  const L = c.fidelity?.loyalty;
+  if (L?.enabled && L.rewardsAvailable) b.push(`<span class="cbadge cbadge-gift">${icon('gift', 12)} −${L.percent} % dispo</span>`);
+  else if (L?.enabled && L.stamps) b.push(`<span class="cbadge">${icon('award', 12)} ${L.stamps}/${L.every}</span>`);
+  if (c.fidelity?.referral?.available) b.push(`<span class="cbadge cbadge-gift">${icon('users', 12)} bonus parrain</span>`);
+  return b.length ? `<div class="client-badges">${b.join('')}</div>` : '';
 }
 
 function filterClients(query) {
@@ -1460,11 +2213,12 @@ function filterClients(query) {
     const row = document.createElement('div');
     row.className = 'client-row';
     row.innerHTML = `
-      <div>
-        <div class="client-row-name">${esc(c.name || 'Client')}</div>
-        <div class="client-row-meta">${esc(c.phone)} · Dernière visite : ${esc(c.lastVisit || '—')}</div>
+      <div class="client-row-main">
+        <div class="client-row-name" title="${esc(c.name || 'Client')}">${esc(c.name || 'Client')}</div>
+        <div class="client-row-meta"><span class="client-row-phone">${esc(c.phone)}</span><span>Dernière visite\u00A0: ${esc(clientDate(c.lastVisit))}</span></div>
+        ${clientBadges(c)}
       </div>
-      <span class="client-visits">${c.visits} visite${c.visits > 1 ? 's' : ''}</span>`;
+      <span class="client-visits">${c.visits}\u00A0visite${c.visits > 1 ? 's' : ''}</span>`;
     row.addEventListener('click', () => showClientDetail(c));
     list.appendChild(row);
   });
@@ -1477,15 +2231,278 @@ function showClientDetail(client) {
   $('clientDetailPhone').textContent = client.phone + ' · ' + client.visits + ' visite(s)' + (client.email ? ' · ' + client.email : '')
     + ' · ' + (client.consentAt ? 'consentement le ' + new Date(client.consentAt).toLocaleDateString('fr-FR') : 'pas de consentement enregistré');
   if ($('clientNotes')) $('clientNotes').value = client.notes || '';
+  renderClientFidelity(client);
 
   const hist = $('clientHistory');
   hist.innerHTML = client.history.map((h) => `
     <div class="history-item">
-      <span>${formatDateAdmin(h.date)} à ${esc(h.time)}${h.serviceName ? ' — ' + esc(h.serviceName) : ''}${h.paymentMethod ? ' (' + esc(h.paymentMethod) + ')' : ''}</span>
+      <span>${formatDateAdmin(h.date)} à ${esc(h.time)}${h.serviceName ? ' — ' + esc(h.serviceName) : ''}${h.subscription ? ' · abonnement' : h.discount ? ' · ' + esc(adminDiscount[h.discount] || 'réduction') : ''}</span>
       <span class="status-pill ${h.status}">${h.status === 'confirmed' ? 'Confirmé' : 'En attente'}</span>
     </div>`).join('');
 
   $('clientDetailCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ── Admin : formules d'abonnement (Paramètres) ── */
+function newPlanId() {
+  return 'plan-' + Array.from(window.crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function renderPlansEditor(plans) {
+  const box = $('plansEditor');
+  if (!box) return;
+  const services = settings.services || [];
+  box.innerHTML = plans.length ? '' : '<p class="small">Aucune formule. Les clients ne voient pas la rubrique « Абонементы » tant qu\'aucune formule active n\'existe.</p>';
+  plans.forEach((p) => {
+    const div = document.createElement('div');
+    div.className = 'plan-edit';
+    div.dataset.id = p.id || newPlanId();
+    div.innerHTML = `
+      <div class="plan-edit-head">
+        <input class="pe-name" type="text" maxlength="60" value="${esc(p.name || '')}" placeholder="Nom (en russe), ex. Стандарт" aria-label="Nom de la formule" />
+        <label class="toggle-switch"><input class="pe-active" type="checkbox" ${p.active !== false ? 'checked' : ''} /> <span>Visible</span></label>
+      </div>
+      <div class="plan-edit-flags">
+        <label class="toggle-switch"><input class="pe-priority" type="checkbox" ${p.priority ? 'checked' : ''} /> <span>Réservation prioritaire</span></label>
+        <label class="toggle-switch"><input class="pe-promo" type="checkbox" ${p.promo ? 'checked' : ''} /> <span>Mettre en avant (fenêtre)</span></label>
+      </div>
+      <div class="plan-edit-grid">
+        <label>Visites<input class="pe-visits" type="number" min="1" max="30" value="${p.visits ?? 4}" /></label>
+        <label>Durée (jours)<input class="pe-days" type="number" min="7" max="365" value="${p.days ?? 30}" /></label>
+        <label>Prix (₽)<input class="pe-price" type="number" min="0" step="100" value="${p.price ?? 0}" /></label>
+      </div>
+      <div class="small pe-label">Prestations incluses <span class="optional">(aucune cochée = toutes)</span></div>
+      <div class="plan-edit-services">
+        ${services.map((s) => `<label class="pe-svc"><input type="checkbox" value="${esc(s.id)}" ${(p.serviceIds || []).includes(s.id) ? 'checked' : ''} /> ${esc(s.name)} <span class="small">${money(s.price)}</span></label>`).join('')}
+      </div>
+      <div class="plan-edit-foot">
+        <span class="small pe-preview"></span>
+        <button type="button" class="btn btn-ghost btn-sm pe-remove">Supprimer</button>
+      </div>`;
+    const preview = () => {
+      const plan = collectPlan(div);
+      const regular = planRegularPrice(plan);
+      const per = plan.visits ? Math.round(plan.price / plan.visits) : 0;
+      div.querySelector('.pe-preview').textContent = `≈ ${money(per)} la visite` + (regular > plan.price ? ` · économie client ${money(regular - plan.price)}` : regular && plan.price >= regular ? ' · ⚠ pas moins cher que le prix normal' : '');
+    };
+    div.addEventListener('input', preview);
+    div.addEventListener('change', preview);
+    div.querySelector('.pe-remove').addEventListener('click', () => {
+      if (confirmAction(`Supprimer la formule « ${collectPlan(div).name || 'sans nom'} » ?\nLes abonnements déjà vendus restent valables. Pensez à enregistrer.`)) div.remove();
+    });
+    box.appendChild(div);
+    preview();
+  });
+}
+
+function collectPlan(div) {
+  return {
+    id: div.dataset.id,
+    name: div.querySelector('.pe-name').value.trim(),
+    visits: Number(div.querySelector('.pe-visits').value) || 1,
+    days: Number(div.querySelector('.pe-days').value) || 30,
+    price: Number(div.querySelector('.pe-price').value) || 0,
+    serviceIds: [...div.querySelectorAll('.pe-svc input:checked')].map((i) => i.value),
+    active: div.querySelector('.pe-active').checked,
+    priority: div.querySelector('.pe-priority').checked,
+    promo: div.querySelector('.pe-promo').checked,
+  };
+}
+
+/* Créneaux prioritaires : grille des heures du salon à cocher + délai d'ouverture à tous. */
+function renderPriorityEditor() {
+  const box = $('priorityEditor');
+  if (!box) return;
+  const pr = settings.priority || { slots: [], releaseHours: 24 };
+  box.innerHTML = slotTimes().map((tm) => `<label class="prio-chip"><input type="checkbox" value="${tm}" ${pr.slots.includes(tm) ? 'checked' : ''} /><span>${tm}</span></label>`).join('');
+  $('priorityRelease').value = String(pr.releaseHours ?? 24);
+}
+function collectPriority() {
+  return {
+    slots: [...document.querySelectorAll('#priorityEditor input:checked')].map((i) => i.value),
+    releaseHours: Number($('priorityRelease')?.value ?? 24),
+  };
+}
+
+function collectPlans() {
+  return [...document.querySelectorAll('#plansEditor .plan-edit')].map(collectPlan);
+}
+
+function addPlanRow() {
+  const plans = collectPlans();
+  const s1 = (settings.services || [])[0];
+  plans.push({ id: newPlanId(), name: '', visits: 4, days: 30, price: s1 ? Math.round((s1.price * 4 * 0.85) / 100) * 100 : 3000, serviceIds: s1 ? [s1.id] : [], active: true });
+  renderPlansEditor(plans);
+  document.querySelector('#plansEditor .plan-edit:last-child .pe-name')?.focus();
+}
+
+/* ── Admin : abonnements vendus (Clients + « À confirmer ») ── */
+let adminSubs = [];
+const SUB_STATUS = { pending: 'À payer', active: 'Actif', used: 'Terminé', expired: 'Expiré', unpaid: 'Non payé', cancelled: 'Annulé' };
+
+async function loadAdminSubs() {
+  if (!currentUser.isAdmin) return;
+  try { adminSubs = await api('/api/admin/subscriptions'); } catch { adminSubs = []; }
+  renderSubsAdmin();
+  renderToConfirmSubs();
+}
+
+function subLine(x) {
+  const tel = normalizePhone(x.phone) || '';
+  return `<div class="sub-who"><strong>${esc(x.name || 'Client')}</strong> · <a href="tel:${esc(tel)}">${esc(x.phone)}</a></div>
+    <div class="small">« ${esc(x.planName)} » · ${x.visits} visites / ${x.days} j · ${money(x.price)} · code <span class="mono">${esc(x.code)}</span></div>`;
+}
+
+function renderSubsAdmin() {
+  const card = $('subsAdminCard');
+  if (!card) return;
+  const plans = settings.plans || [];
+  card.hidden = !plans.length && !adminSubs.length;
+  const pending = adminSubs.filter((x) => x.status === 'pending');
+  const active = adminSubs.filter((x) => x.status === 'active').sort((a, b) => a.endsAt.localeCompare(b.endsAt));
+  $('subsAdminCount').textContent = active.length;
+  $('subsPending').innerHTML = pending.length ? `<h4 class="subs-h">À confirmer (${pending.length})</h4>` : '';
+  pending.forEach((x) => {
+    const div = document.createElement('div');
+    div.className = 'sub-admin-item is-pending';
+    div.innerHTML = `
+      <div>${subLine(x)}
+        <div class="small">${x.clientPaidAt ? '<span class="status-pill pending">Virement signalé</span>' : `Commandé le ${new Date(x.createdAt).toLocaleDateString('fr-FR')} · à payer avant ${new Date(x.payBy).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}</div>
+      </div>
+      <div class="sub-admin-actions">
+        <button type="button" class="btn btn-primary btn-sm js-act">Paiement reçu</button>
+        <button type="button" class="btn btn-ghost btn-sm js-cancel">Annuler</button>
+      </div>`;
+    div.querySelector('.js-act').addEventListener('click', () => adminActivateSub(x));
+    div.querySelector('.js-cancel').addEventListener('click', () => adminCancelSub(x));
+    $('subsPending').appendChild(div);
+  });
+  $('subsActive').innerHTML = `<h4 class="subs-h">En cours (${active.length})</h4>` + (active.length ? '' : '<p class="small">Aucun abonnement en cours.</p>');
+  active.forEach((x) => {
+    const div = document.createElement('div');
+    div.className = 'sub-admin-item';
+    const pct = Math.round((x.remaining / x.visits) * 100);
+    div.innerHTML = `
+      <div>${subLine(x)}
+        <div class="sub-progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
+        <div class="small">Reste <strong>${x.remaining}/${x.visits}</strong> · jusqu'au ${formatDateAdmin(x.endsAt)}${x.extendedAt ? ' · <span class="cbadge">prolongé +14 j</span>' : ''}${x.linkedDevices ? '' : ' · <span class="sub-warn">pas encore relié au téléphone du client (donnez-lui le code)</span>'}</div>
+      </div>
+      <div class="sub-admin-actions"><button type="button" class="btn btn-ghost btn-sm js-cancel">Résilier</button></div>`;
+    div.querySelector('.js-cancel').addEventListener('click', () => adminCancelSub(x));
+    $('subsActive').appendChild(div);
+  });
+  const sel = $('saleSubPlan');
+  if (sel) {
+    const cur = sel.value;
+    sel.innerHTML = plans.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} — ${p.visits} visites · ${money(p.price)}${p.active ? '' : ' (masquée)'}</option>`).join('');
+    if (cur) sel.value = cur;
+    $('saleSubBox').hidden = !plans.length;
+  }
+}
+
+/* Abonnements à confirmer aussi sur le Tableau de bord, avec les acomptes. */
+function renderToConfirmSubs() {
+  const list = $('toConfirmList');
+  const card = $('toConfirmCard');
+  if (!list || !card) return;
+  list.querySelectorAll('.to-confirm-sub').forEach((el) => el.remove());
+  const pending = adminSubs.filter((x) => x.status === 'pending');
+  pending.forEach((x) => {
+    const div = document.createElement('div');
+    div.className = 'upcoming-item to-confirm-item to-confirm-sub';
+    div.innerHTML = `
+      <div>
+        <strong>Abonnement « ${esc(x.planName)} » · ${money(x.price)}</strong> ${x.clientPaidAt ? '<span class="status-pill pending">Virement signalé</span>' : ''}
+        <div class="small">${esc(x.name || 'Client')} · <a href="tel:${esc(normalizePhone(x.phone) || '')}">${esc(x.phone)}</a></div>
+      </div>
+      <button class="btn btn-primary btn-sm" type="button">Paiement reçu</button>`;
+    div.querySelector('button').addEventListener('click', () => adminActivateSub(x));
+    list.appendChild(div);
+  });
+  const total = list.querySelectorAll('.to-confirm-item').length;
+  card.hidden = total === 0;
+  $('toConfirmCount').textContent = total;
+}
+
+async function adminActivateSub(x) {
+  if (!confirmAction(`Paiement de ${money(x.price)} bien reçu de ${x.name || 'ce client'} (${x.phone}) ?\nL'abonnement « ${x.planName} » sera actif ${x.days} jours à partir d'aujourd'hui.`)) return;
+  try {
+    await api('/api/admin/subscriptions/' + encodeURIComponent(x.id) + '/activate', { method: 'POST' });
+    toast('Abonnement activé.', 'success');
+    await loadAdminSubs();
+    if (activePanel === 'clients') renderClients();
+  } catch (e) {
+    toast(e.data?.error || 'Erreur.', 'error');
+  }
+}
+
+async function adminCancelSub(x) {
+  const unit = Number(x.unitPrice) || 0;
+  const refund = x.paidAt ? Math.max(0, x.price - x.used * unit) : 0;
+  const msg = x.status === 'active'
+    ? `Résilier l'abonnement « ${x.planName} » de ${x.name || x.phone} ?\n\nÀ rembourser au client : ${money(refund)}\n(${money(x.price)} payés − ${x.used} coupe(s) × ${money(unit)} au prix normal)\n\nLe remboursement se fait de votre côté (virement SBP).`
+    : `Annuler la commande d'abonnement de ${x.name || x.phone} ?`;
+  if (!confirmAction(msg)) return;
+  try {
+    const r = await api('/api/admin/subscriptions/' + encodeURIComponent(x.id) + '/cancel', { method: 'POST' });
+    toast(r.refund ? `Abonnement résilié. À rembourser : ${money(r.refund)}.` : 'Abonnement annulé.', 'success');
+    await loadAdminSubs();
+    if (activePanel === 'clients') renderClients();
+  } catch (e) {
+    toast(e.data?.error || 'Erreur.', 'error');
+  }
+}
+
+async function adminSellSub() {
+  const phone = normalizePhone($('saleSubPhone').value);
+  clearFieldErrors();
+  if (!phone) { showFieldError('saleSubPhone', 'Numéro de téléphone invalide.'); focusField('saleSubPhone'); return; }
+  const plan = (settings.plans || []).find((p) => p.id === $('saleSubPlan').value);
+  if (!plan) return;
+  if (!confirmAction(`Créer l'abonnement « ${plan.name} » (${money(plan.price)}, payé au salon) pour ${phone} ?\nIl sera actif tout de suite.`)) return;
+  try {
+    const x = await api('/api/admin/subscriptions', { method: 'POST', body: JSON.stringify({ planId: plan.id, phone, name: $('saleSubName').value.trim() }) });
+    $('saleSubPhone').value = '';
+    $('saleSubName').value = '';
+    toast(`Abonnement créé. Code à donner au client : ${x.code}`, 'success');
+    alert(`Abonnement créé ✔\n\nCode à donner au client : ${x.code}\n\nSur le site, il touche « У меня уже есть абонемент » et saisit son numéro + ce code.`);
+    await loadAdminSubs();
+    renderClients();
+  } catch (e) {
+    toast(e.data?.error || 'Erreur.', 'error');
+  }
+}
+
+/* Fiche client : carte de fidélité, parrainage, avoir, abonnements. */
+function renderClientFidelity(client) {
+  const box = $('clientFidelity');
+  if (!box) return;
+  const f = client.fidelity;
+  if (!f) { box.innerHTML = ''; return; }
+  const L = f.loyalty;
+  const stamps = Array.from({ length: L.every }, (_, i) => `<span class="stamp ${i < L.stamps ? 'on' : ''}">${i < L.stamps ? icon('check', 13) : ''}</span>`).join('');
+  const parts = [];
+  if (L.enabled) {
+    parts.push(`
+      <div class="bonus-block">
+        <div class="bonus-title">${icon('award', 18)} Fidélité</div>
+        <div class="stamps">${stamps}<span class="stamp reward ${L.rewardsAvailable ? 'on' : ''}">−${L.percent}%</span></div>
+        <div class="small">${L.rewardsAvailable ? `<strong class="bonus-ready">−${L.percent} % disponible</strong> (appliqué automatiquement à sa prochaine réservation)` : `Encore ${L.every - L.stamps} visite(s) avant −${L.percent} %`}
+          · ${L.totalVisits} visite(s) comptée(s) · ${L.rewardsUsed} réduction(s) utilisée(s)</div>
+      </div>`);
+  }
+  if (f.referral.enabled && (f.referral.earned || f.referral.used)) {
+    parts.push(`<div class="bonus-block"><div class="bonus-title">${icon('users', 18)} Parrainage</div>
+      <div class="small">${f.referral.earned} ami(s) parrainé(s) · ${f.referral.available} bonus −${f.referral.percent} % disponible(s) · ${f.referral.used} utilisé(s)</div></div>`);
+  }
+  if (f.credit > 0) parts.push(`<div class="bonus-block"><div class="bonus-title">${icon('wallet', 18)} Avoir : ${money(f.credit)}</div></div>`);
+  (client.subscriptions || []).forEach((x) => {
+    parts.push(`<div class="bonus-block sub-block ${x.status === 'active' ? 'is-active' : ''}">
+      <div class="bonus-title">${icon('ticket', 18)} Abonnement « ${esc(x.planName)} » <span class="status-pill ${x.status === 'active' ? 'confirmed' : 'pending'}">${SUB_STATUS[x.status] || x.status}</span></div>
+      <div class="small">${x.status === 'active' || x.status === 'used' || x.status === 'expired' ? `Reste ${x.remaining}/${x.visits}${x.endsAt ? ` · jusqu'au ${formatDateAdmin(x.endsAt)}` : ''}` : `${money(x.price)} à payer`} · code <span class="mono">${esc(x.code)}</span></div>
+    </div>`);
+  });
+  box.innerHTML = parts.join('');
 }
 
 /* Retrait du consentement (152-ФЗ) : efface nom, téléphone, email et notes du client. */
@@ -1540,8 +2557,11 @@ async function exportAgenda() {
 function renderSettings() {
   if (!currentUser.isAdmin) return;
   $('setWorkCycle').value = `${settings.workDays ?? 2}-${settings.offDays ?? 2}`;
-  $('setOpen').value = settings.openingHour ?? 9;
-  $('setClose').value = settings.closingHour ?? 19;
+  $('setOpen').value = minToHm(openMin());
+  renderPlansEditor(settings.plans || []);
+  renderPriorityEditor();
+  $('setClose').value = minToHm(closeMin());
+  loadClosures();
   $('setSlot').value = settings.slotIntervalMin ?? 30;
   $('setDeposit').value = settings.depositAmount ?? 0;
   $('adminComment').value = settings.adminComment || '';
@@ -1550,7 +2570,7 @@ function renderSettings() {
   $('setSbpPhone').value = settings.sbpPhone || '';
   $('setSbpBank').value = settings.sbpBank || '';
   $('setSbpRecipient').value = settings.sbpRecipient || '';
-  $('setDepositHold').value = settings.depositHoldMin ?? 60;
+  { const v = String(settings.depositHoldMin ?? 10); $('setDepositHold').value = [...$('setDepositHold').options].some((o) => o.value === v) ? v : '10'; }
   $('setCancelCutoff').value = settings.cancelCutoffMin ?? 60;
   $('setBarberName').value = settings.barberName || '';
   $('setMapUrl').value = settings.mapUrl || '';
@@ -1562,7 +2582,9 @@ function renderSettings() {
   $('setSocialWhatsapp').value = settings.socials?.whatsapp || '';
   renderGalleryAdmin();
   $('setOperatorName').value = settings.operatorName || '';
-  $('setOperatorStatus').value = settings.operatorStatus || '';
+  $('setOperatorStatus').value = ['самозанятый', 'ИП'].includes(settings.operatorStatus) ? settings.operatorStatus : '';
+  $('setOperatorOgrnip').value = settings.operatorOgrnip || '';
+  toggleOgrnip();
   $('setOperatorInn').value = settings.operatorInn || '';
   $('setPrivacyContact').value = settings.privacyContact || '';
   $('setOperatorEmail').value = settings.operatorEmail || '';
@@ -1620,6 +2642,72 @@ async function testNotification() {
   }
 }
 
+/* ── Fermetures exceptionnelles (admin) ── */
+const CLOSURE_LABELS = { maladie: 'Maladie', travaux: 'Travaux / rénovation', conges: 'Congés', autre: 'Autre' };
+let adminClosures = [];
+async function loadClosures() {
+  if (!currentUser.isAdmin) return;
+  try { adminClosures = await api('/api/admin/closures'); } catch { adminClosures = []; }
+  renderClosuresList();
+}
+function renderClosuresList() {
+  const list = $('closuresList');
+  if (!list) return;
+  if (!adminClosures.length) { list.innerHTML = '<p class="small">Aucune fermeture prévue : le salon suit ses horaires habituels.</p>'; return; }
+  const fmt = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' });
+  list.innerHTML = '';
+  adminClosures.forEach((c) => {
+    const div = document.createElement('div');
+    div.className = 'blocked-item';
+    const today = startOfDayISO(new Date());
+    const now = c.from <= today ? '<span class="status-pill pending">En cours</span> ' : '';
+    div.innerHTML = `
+      <div class="blocked-item-info">
+        <strong>${now}${c.from === c.to ? esc(fmt(c.from)) : `Du ${esc(fmt(c.from))} au ${esc(fmt(c.to))}`}</strong>
+        <div class="small">${esc(CLOSURE_LABELS[c.reason] || 'Autre')}${c.message ? ' · « ' + esc(c.message) + ' »' : ''}</div>
+      </div>
+      <button class="btn btn-secondary btn-sm" type="button">Rouvrir</button>`;
+    div.querySelector('button').addEventListener('click', () => removeClosure(c.id));
+    list.appendChild(div);
+  });
+}
+async function addClosure(from, to, reason, message) {
+  if (!from) { toast('Choisissez la date de début.', 'error'); return; }
+  try {
+    const res = await api('/api/admin/closures', { method: 'POST', body: JSON.stringify({ from, to: to || from, reason, message }) });
+    toast('Salon fermé sur cette période.', 'success');
+    ['closureFrom', 'closureTo', 'closureMessage'].forEach((id) => { $(id).value = ''; });
+    showClosureAffected(res.affected || []);
+    await loadAll();
+    await loadClosures();
+  } catch (e) {
+    toast(e.data?.error || 'Erreur.', 'error');
+  }
+}
+/* Rendez-vous déjà pris pendant la fermeture : liste à prévenir (rien n'est annulé automatiquement). */
+function showClosureAffected(list) {
+  const box = $('closureAffected');
+  if (!box) return;
+  if (!list.length) { box.hidden = true; return; }
+  const fmt = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  box.innerHTML = `<strong>${list.length} rendez-vous ${list.length > 1 ? 'sont prévus' : 'est prévu'} pendant cette fermeture.</strong>
+    <p class="small">Prévenez ${list.length > 1 ? 'ces clients' : 'ce client'}, puis annulez depuis l'Agenda (l'acompte est alors gardé en avoir).</p>
+    <ul>${list.map((b) => `<li>${esc(fmt(b.date))} · ${esc(b.time)} — ${esc(b.name || 'Client')} <a href="tel:${esc(normalizePhone(b.phone) || '')}">${esc(b.phone)}</a></li>`).join('')}</ul>`;
+  box.hidden = false;
+}
+async function removeClosure(id) {
+  if (!confirm('Rouvrir le salon sur cette période ? Les clients pourront de nouveau réserver.')) return;
+  try {
+    await api('/api/admin/closures/' + id, { method: 'DELETE' });
+    toast('Salon rouvert.', 'success');
+    $('closureAffected').hidden = true;
+    await loadAll();
+    await loadClosures();
+  } catch (e) {
+    toast(e.data?.error || 'Erreur.', 'error');
+  }
+}
+
 function renderBlockedList() {
   const list = $('blockedList');
   if (!list) return;
@@ -1657,7 +2745,7 @@ async function addBlock() {
     $('blockDate').value = '';
     $('blockTime').value = '';
     $('blockReason').value = '';
-    blockedSlots = await api('/api/blocked-slots');
+    blockedSlots = await api(currentUser.isAdmin ? '/api/admin/blocked-slots' : '/api/blocked-slots');
     renderBlockedList();
     renderCalendar();
   } catch (e) {
@@ -1668,7 +2756,7 @@ async function addBlock() {
 async function removeBlock(id) {
   try {
     await api('/api/admin/blocked-slots/' + id, { method: 'DELETE' });
-    blockedSlots = await api('/api/blocked-slots');
+    blockedSlots = await api(currentUser.isAdmin ? '/api/admin/blocked-slots' : '/api/blocked-slots');
     renderBlockedList();
     renderCalendar();
     toast('Blocage supprimé.', 'info');
@@ -1685,8 +2773,8 @@ async function saveSettings() {
       body: JSON.stringify({
         workDays,
         offDays,
-        openingHour: parseInt($('setOpen').value, 10),
-        closingHour: parseInt($('setClose').value, 10),
+        openingTime: $('setOpen').value,
+        closingTime: $('setClose').value,
         slotIntervalMin: parseInt($('setSlot').value, 10),
         depositAmount: parseFloat($('setDeposit').value),
         adminComment: $('adminComment').value,
@@ -1695,7 +2783,7 @@ async function saveSettings() {
         sbpPhone: $('setSbpPhone').value.trim(),
         sbpBank: $('setSbpBank').value.trim(),
         sbpRecipient: $('setSbpRecipient').value.trim(),
-        depositHoldMin: Math.max(10, parseInt($('setDepositHold').value, 10) || 60),
+        depositHoldMin: parseInt($('setDepositHold').value, 10) || 10,
         cancelCutoffMin: Math.max(0, parseInt($('setCancelCutoff').value, 10) || 0),
         barberName: $('setBarberName').value.trim(),
         mapUrl: $('setMapUrl').value.trim(),
@@ -1709,9 +2797,12 @@ async function saveSettings() {
         },
         operatorName: $('setOperatorName').value.trim(),
         operatorStatus: $('setOperatorStatus').value.trim(),
+        operatorOgrnip: $('setOperatorStatus').value === 'ИП' ? $('setOperatorOgrnip').value.trim() : '',
         operatorInn: $('setOperatorInn').value.trim(),
         privacyContact: $('setPrivacyContact').value.trim(),
         operatorEmail: $('setOperatorEmail').value.trim(),
+        plans: collectPlans(),
+        priority: collectPriority(),
         offers: {
           firstVisit: { enabled: $('offFirstOn').checked, amount: Number($('offFirstAmount').value) },
           loyalty: { enabled: $('offLoyaltyOn').checked, every: Number($('offLoyaltyEvery').value), percent: Number($('offLoyaltyPercent').value) },
@@ -1725,6 +2816,9 @@ async function saveSettings() {
     updateDepositDisplay();
     updateSalonInfo();
     renderOffers();
+    renderPlans();
+    renderMySpace();
+    schedulePromo();
     renderShowcase();
     const ignored = ['setMapUrl', 'setSocialTelegram', 'setSocialVk', 'setSocialWhatsapp']
       .filter((id) => $(id).value.trim() && !/^https:\/\//.test($(id).value.trim()));
@@ -1840,14 +2934,20 @@ function initLangMenu() {
 function refreshLanguage() {
   updateThemeLabel(document.documentElement.getAttribute('data-theme') || 'dark');
   updateStatusBadges();
-  if (activePanel === 'reserve') $('pageTitle').textContent = t('pageReserve');
+  if (activePanel === 'reserve') $('pageTitle').textContent = currentUser.isAdmin ? 'Site client' : t('pageReserve');
   updateDepositDisplay();
   updateScheduleHints();
   updatePaymentModeHint();
   renderServices();
   renderOffers();
+  renderPlans();
+  renderMySpace();
+  if (!$('subModal').hidden) renderSubModal();
+  if (!$('reschedModal').hidden) renderReschedule();
+  if (!$('promoModal').hidden) openPromo(true);
   renderPolicy();
   renderShowcase();
+  renderSellerLine();
   renderFromPrice();
   updateSumService();
   renderPricing();
@@ -1872,20 +2972,14 @@ function refreshLanguage() {
 /* Premier créneau libre d'un jour (null si le jour est complet ou fermé). Mêmes règles que la grille des horaires. */
 function firstFreeTimeOn(iso, taken) {
   if (!isOpenDay(iso)) return null;
-  const open = settings.openingHour ?? 9;
-  const close = settings.closingHour ?? 19;
-  const step = settings.slotIntervalMin ?? 30;
   const now = new Date();
   const isToday = iso === startOfDayISO(now);
   const nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   taken = taken || takenSlots();
-  for (let h = open; h < close; h++) {
-    for (let m = 0; m < 60; m += step) {
-      const time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
-      if (isToday && time <= nowHM) continue;
-      if (isSlotBlocked(iso, time) || taken.has(iso + ' ' + time)) continue;
-      return time;
-    }
+  for (const time of slotTimes()) {
+    if (isToday && time <= nowHM) continue;
+    if (isSlotBlocked(iso, time) || taken.has(iso + ' ' + time) || priorityLocked(iso, time)) continue;
+    return time;
   }
   return null;
 }
@@ -1911,7 +3005,26 @@ function slotWhenLabel(next) {
   return new Date(next.iso + 'T12:00:00').toLocaleDateString(window.LKi18n.locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
+/* Accueil : fermeture en cours ou dans les 14 prochains jours (motif jamais affiché, seulement le message). */
+function renderClosureNotice() {
+  const el = $('closureNotice');
+  if (!el) return;
+  const today = startOfDayISO(new Date());
+  const soon = new Date(); soon.setDate(soon.getDate() + 14);
+  const c = (settings.closures || [])
+    .filter((x) => x.to >= today && x.from <= startOfDayISO(soon))
+    .sort((a, b) => a.from.localeCompare(b.from))[0];
+  if (!c) { el.hidden = true; return; }
+  const fmt = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString(window.LKi18n.locale(), { day: 'numeric', month: 'long' });
+  const text = c.from <= today
+    ? (c.to === today ? t('closureToday') : t('closureNow', fmt(c.to)))
+    : (c.from === c.to ? t('closureOneDay', fmt(c.from)) : t('closureSoon', fmt(c.from), fmt(c.to)));
+  el.innerHTML = icon('calendar') + `<span>${esc(text)}${c.message ? ' ' + esc(c.message) : ''}</span>`;
+  el.hidden = false;
+}
+
 function renderHero() {
+  renderClosureNotice();
   if ($('heroSub')) $('heroSub').textContent = welcomeMessage();
   const li = $('heroNextSlot');
   if (!li) return;
@@ -1964,6 +3077,17 @@ async function init() {
   $('saveClientNotes')?.addEventListener('click', saveClientNotes);
   $('eraseClientBtn')?.addEventListener('click', eraseClient);
   $('heroBookBtn')?.addEventListener('click', goToBooking);
+  $('linkSubBtn')?.addEventListener('click', () => openSubModal({ view: 'link' }));
+  $('addPlanBtn')?.addEventListener('click', addPlanRow);
+  $('saleSubBtn')?.addEventListener('click', adminSellSub);
+  $('subCloseBtn')?.addEventListener('click', closeSubModal);
+  $('reschedCloseBtn')?.addEventListener('click', closeReschedule);
+  $('reschedModal')?.addEventListener('click', (e) => { if (e.target.id === 'reschedModal') closeReschedule(); });
+  $('promoLater')?.addEventListener('click', closePromo);
+  $('promoClose')?.addEventListener('click', closePromo);
+  $('promoModal')?.addEventListener('click', (e) => { if (e.target.id === 'promoModal') closePromo(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('promoModal').hidden) closePromo(); });
+  $('subModal')?.addEventListener('click', (e) => { if (e.target.id === 'subModal') closeSubModal(); });
   $('stepServiceBtn')?.addEventListener('click', () => $('servicesSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   $('serviceLockBtn')?.addEventListener('click', goToBooking);
   $('stickyBookBtn')?.addEventListener('click', goToBooking);
@@ -1978,14 +3102,40 @@ async function init() {
   });
   $('consentInput')?.addEventListener('change', (e) => e.target.closest('.consent-check')?.classList.remove('is-error'));
   $('exportAgenda')?.addEventListener('click', exportAgenda);
+  document.querySelectorAll('.agenda-filter').forEach((btn) => btn.addEventListener('click', () => {
+    agendaFilter = btn.dataset.filter;
+    renderAgenda();
+  }));
   $('setupAlertBtn')?.addEventListener('click', () => { showPanel('settings'); setTimeout(() => $('setOperatorName')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); });
   $('testNotification')?.addEventListener('click', testNotification);
   $('refreshNotifications')?.addEventListener('click', renderNotificationsLog);
-  $('retryConnection')?.addEventListener('click', () => loadAll());
+  $('retryConnection')?.addEventListener('click', async () => {
+    const b = $('retryConnection');
+    b.disabled = true;
+    b.classList.add('is-loading');
+    await loadAll();
+    b.disabled = false;
+    b.classList.remove('is-loading');
+  });
+  // Connexion perdue / retrouvée sur le téléphone
+  window.addEventListener('offline', () => showConnectionError(t('noInternet'), 'offline'));
+  window.addEventListener('online', () => loadAll());
   $('adminPassword')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleAdminLogin(); });
   $('depositPaidBtn')?.addEventListener('click', handleMarkPaid);
   $('depositCloseBtn')?.addEventListener('click', closeDepositModal);
   initLangMenu();
+  $('addClosureBtn')?.addEventListener('click', () => addClosure($('closureFrom').value, $('closureTo').value, $('closureReason').value, $('closureMessage').value.trim()));
+  $('closeTodayBtn')?.addEventListener('click', () => {
+    if (confirm('Fermer le salon aujourd\'hui ? Les clients ne pourront plus réserver pour aujourd\'hui.')) {
+      const today = startOfDayISO(new Date());
+      addClosure(today, today, $('closureReason').value, $('closureMessage').value.trim());
+    }
+  });
+  $('closureFrom')?.addEventListener('change', () => { if (!$('closureTo').value || $('closureTo').value < $('closureFrom').value) $('closureTo').value = $('closureFrom').value; });
+  // Une erreur disparaît dès que le client corrige le champ
+  ['phoneInput', 'emailInput', 'referrerInput'].forEach((id) => $(id)?.addEventListener('input', () => clearFieldError(id)));
+  $('consentInput')?.addEventListener('change', () => clearFieldError('consentInput'));
+  $('setOperatorStatus')?.addEventListener('change', toggleOgrnip);
   document.addEventListener('lk:lang', refreshLanguage);
 
   updateNavLock();
@@ -1996,6 +3146,7 @@ async function init() {
   // Session admin encore valide au rechargement : tableau de bord directement.
   if (currentUser.isAdmin && activePanel === 'reserve') showPanel('dashboard');
   await handlePaymentReturn();
+  handleEntryLinks();
   hideLoader();
 
   setInterval(loadAll, 30000);
