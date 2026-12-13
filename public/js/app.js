@@ -1996,10 +1996,6 @@ async function handleCancel(id) {
   }
 }
 
-function myPendingBooking() {
-  return bookings.find((b) => b.userId === currentUser.id && b.status === 'pending');
-}
-
 /* Réservations à venir du client (sur cet appareil). */
 function myUpcomingBookings() {
   const now = new Date();

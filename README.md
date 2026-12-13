@@ -108,9 +108,9 @@ Après 5 essais ratés, la connexion est bloquée 15 min. La session admin dure 
 ├── storage/           # Données réelles du salon — ignoré par git
 ├── public/
 │   ├── index.html
-│   ├── assets/logo.png
-│   ├── css/styles.css
-│   └── js/app.js
+│   ├── assets/        # logos, portrait, photo du hero, icônes
+│   ├── css/           # styles.css + premium.css
+│   └── js/            # app.js, i18n.js, effects.js, intro.js
 └── LK.HTML            # Ancien prototype (conservé)
 ```
 
