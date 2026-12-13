@@ -114,6 +114,8 @@ function toggleTheme() {
 }
 
 function updateThemeMeta(theme) {
+  const fav = document.getElementById('favicon');
+  if (fav) fav.href = theme === 'light' ? '/assets/favicon-light-64.png?v=3' : '/assets/favicon-dark-64.png?v=3';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = theme === 'dark' ? '#0a0a0a' : '#f4f4f5';
 }
@@ -1117,13 +1119,43 @@ function renderMySpace() {
 
   const L = me.loyalty;
   if (L?.enabled) {
-    const stamps = Array.from({ length: L.every }, (_, i) => `<span class="stamp ${i < L.stamps ? 'on' : ''}">${i < L.stamps ? icon('check', 14) : ''}</span>`).join('');
     const ready = L.rewardsAvailable > 0;
+    const H = me.holder || {};
+    const tilt = [-6, 4, -3, 7, -5, 3, -7, 5, -4, 6];
+    const stamps = Array.from({ length: L.every }, (_, i) => {
+      const on = i < L.stamps;
+      return `<span class="lkc-stamp ${on ? 'on' : ''}" style="--r:${on ? tilt[i % tilt.length] : 0}deg">${on ? icon('scissors', 15) : `<b>${i + 1}</b>`}</span>`;
+    }).join('');
+    const since = H.since ? `${H.since.slice(5, 7)}/${H.since.slice(2, 4)}` : '';
     parts.push(`
-      <div class="bonus-block">
-        <div class="bonus-title">${icon('award', 18)} ${t('loyaltyTitle')}</div>
-        <div class="stamps" role="img" aria-label="${L.stamps}/${L.every}">${stamps}<span class="stamp reward ${ready ? 'on' : ''}">−${L.percent}%</span></div>
-        <div class="small ${ready ? 'bonus-ready' : ''}">${esc(ready ? t('loyaltyReady', L.percent) : t('loyaltyLeft', L.every - L.stamps, L.percent))}</div>
+      <div class="lkc-wrap">
+        <button type="button" class="lkc ${ready ? 'is-ready' : ''}" aria-pressed="false" aria-label="${esc(t('loyaltyTitle'))} — ${L.stamps}/${L.every}. ${esc(t('cardFlip'))}">
+          <span class="lkc-inner">
+            <span class="lkc-face lkc-front">
+              <span class="lkc-shine" aria-hidden="true"></span>
+              <span class="lkc-top">
+                <span class="lkc-brand"><img src="/assets/mark-gold.webp" alt="" width="34" height="31" /><span><strong>LK STUDIO</strong><small>BARBERSHOP</small></span></span>
+                <span class="lkc-kind">${esc(t('loyaltyTitle'))}</span>
+              </span>
+              <span class="lkc-chip" aria-hidden="true"></span>
+              <span class="lkc-stamps ${L.every > 6 ? 'many' : ''}" aria-hidden="true">${stamps}<span class="lkc-seal ${ready ? 'on' : ''}"><span>−${L.percent}%</span></span></span>
+              <span class="lkc-bottom">
+                <span><small>${esc(t('cardHolder'))}</small><strong>${esc((H.name || t('cardMember')).toUpperCase())}</strong></span>
+                <span class="lkc-no"><small>${since ? esc(t('cardSince')) + ' ' + since : '&nbsp;'}</small><strong>${esc(H.phoneMasked || '•• •• ••')}</strong></span>
+              </span>
+            </span>
+            <span class="lkc-face lkc-back" aria-hidden="true">
+              <span class="lkc-stripe"></span>
+              <span class="lkc-rules">
+                <strong>${esc(t('cardRule', L.every, L.percent))}</strong>
+                <span>${esc(t('cardAuto'))}</span>
+                <span>${esc(t('cardTotal', L.totalVisits || 0))} · ${esc(t('cardRewards', L.rewardsUsed || 0))}</span>
+              </span>
+              <span class="lkc-back-foot"><img src="/assets/mark-gold.webp" alt="" width="26" height="24" /> № ${esc(H.cardNo || '0000')}-${String(L.every).padStart(2, '0')}</span>
+            </span>
+          </span>
+        </button>
+        <div class="small lkc-status ${ready ? 'bonus-ready' : ''}">${esc(ready ? t('loyaltyReady', L.percent) : t('loyaltyLeft', L.every - L.stamps, L.percent))}</div>
         ${(me.subscriptions || []).length ? `<div class="small muted-note">${t('loyaltySubNote')}</div>` : ''}
       </div>`);
   }
@@ -1143,6 +1175,23 @@ function renderMySpace() {
 
   card.hidden = parts.length === 0;
   $('mySpaceBody').innerHTML = parts.join('');
+  // Carte de fidélité : retournement au toucher, léger relief qui suit le doigt / la souris
+  $('mySpaceBody').querySelectorAll('.lkc').forEach((card) => {
+    card.addEventListener('click', () => {
+      const flipped = card.classList.toggle('is-flipped');
+      card.setAttribute('aria-pressed', String(flipped));
+    });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    card.addEventListener('pointermove', (e) => {
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      card.style.setProperty('--rx', `${(-y * 8).toFixed(2)}deg`);
+      card.style.setProperty('--ry', `${(x * 10).toFixed(2)}deg`);
+      card.style.setProperty('--mx', `${((x + 0.5) * 100).toFixed(1)}%`);
+    });
+    card.addEventListener('pointerleave', () => { card.style.removeProperty('--rx'); card.style.removeProperty('--ry'); card.style.removeProperty('--mx'); });
+  });
   $('mySpaceBody').querySelectorAll('.js-sub-extend').forEach((btn) => {
     btn.addEventListener('click', () => extendSub(me.subscriptions.find((x) => x.id === btn.dataset.id)));
   });

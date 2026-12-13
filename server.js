@@ -1154,7 +1154,17 @@ app.get('/api/me', (req, res) => {
     .filter((x) => x.phone === phone && (x.userIds || []).includes(userId))
     .map((x) => subsLib.view(x, store.bookings, today))
     .filter((v) => ['pending', 'active'].includes(v.status) || (v.endsAt && v.endsAt >= subsLib.addDays(today, -30)));
-  res.json({ known: true, ...offersLib.loyaltyStatus(store, phone, today), subscriptions, priority: subsLib.hasPriority(store, { phone, userId, today }) });
+  // Titulaire de la carte : prénom (dernier saisi), numéro masqué, client depuis — jamais le numéro complet
+  const mineBk = store.bookings.filter((b) => b.phone === phone).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+  const lastName = [...mineBk].reverse().find((b) => b.name)?.name || store.subscriptions.find((x) => x.phone === phone && x.name)?.name || '';
+  const digits = String(phone).replace(/\D/g, '');
+  const holder = {
+    name: String(lastName).trim().split(/\s+/)[0].slice(0, 24),
+    phoneMasked: digits.length >= 4 ? `•• ${digits.slice(-4, -2)} ${digits.slice(-2)}` : '',
+    since: (mineBk[0]?.createdAt || own[own.length - 1].at || '').slice(0, 7), // AAAA-MM
+    cardNo: digits.slice(-4).padStart(4, '0'),
+  };
+  res.json({ known: true, ...offersLib.loyaltyStatus(store, phone, today), holder, subscriptions, priority: subsLib.hasPriority(store, { phone, userId, today }) });
 });
 
 app.get('/api/admin/subscriptions', requireAdmin, (_req, res) => {
