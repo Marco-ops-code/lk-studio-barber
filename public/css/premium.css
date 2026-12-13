@@ -1514,3 +1514,4 @@ html.fx body:not(.is-admin) .gallery-item.reveal.in.is-tilting { transition: tra
 html.intro-on, html.intro-on body { overflow: hidden; }
 /* Nouveau logo complet (thème sombre) : un peu plus large que l'ancien */
 [data-theme="dark"] .brand-logo.logo-for-dark { width: 100%; max-width: 200px; height: auto; }
+[data-theme="light"] .brand-logo.logo-for-light { width: 100%; max-width: 200px; height: auto; }
