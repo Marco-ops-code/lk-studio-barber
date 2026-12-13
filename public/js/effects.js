@@ -94,6 +94,16 @@
     }).observe(document.querySelector('.main') || document.body, { childList: true, subtree: true });
   }
 
+  /* Hero sans cadre : il remonte derrière la barre du haut, dont on mesure la hauteur (au repos, en haut de page) */
+  function measureTopbar() {
+    const bar = document.querySelector('.topbar');
+    if (!bar || document.body.classList.contains('is-scrolled')) return;
+    document.documentElement.style.setProperty('--tb-h', bar.offsetHeight + 'px');
+  }
+  measureTopbar();
+  window.addEventListener('resize', measureTopbar, { passive: true });
+  window.addEventListener('load', measureTopbar);
+
   /* ── 3. Barre du haut : rétractée + verre dépoli dès qu'on défile ── */
   /* ── 4. Bouton « retour en haut » ── */
   let ticking = false;

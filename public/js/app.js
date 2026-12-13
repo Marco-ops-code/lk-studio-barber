@@ -726,6 +726,7 @@ function chooseService(s) {
   updateSumService();
   // Prix déjà calculé pour une autre prestation : on revient aux coordonnées pour le recalculer.
   if (bookingStep === 4) { lastPreview = null; renderPricing(); setBookingStep(3); } else setBookingStep(bookingStep);
+  if (first && heroPendingSlot) { applyHeroSlot(heroPendingSlot); return; }
   if (first) {
     // On amène le calendrier à l'écran s'il n'y est pas bien visible.
     const r = $('bookingArea')?.getBoundingClientRect();
@@ -1995,10 +1996,6 @@ async function handleCancel(id) {
   }
 }
 
-function myPendingBooking() {
-  return bookings.find((b) => b.userId === currentUser.id && b.status === 'pending');
-}
-
 /* Réservations à venir du client (sur cet appareil). */
 function myUpcomingBookings() {
   const now = new Date();
@@ -3258,15 +3255,63 @@ function renderClosureNotice() {
   el.hidden = false;
 }
 
+/* Les N prochaines places libres (sur plusieurs jours si besoin) */
+function findNextFreeSlots(n = 3) {
+  const taken = takenSlots();
+  const out = [];
+  const now = new Date();
+  const nowHM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const day = new Date(); day.setHours(12, 0, 0, 0);
+  for (let i = 0; i < 60 && out.length < n; i++, day.setDate(day.getDate() + 1)) {
+    const iso = startOfDayISO(day);
+    if (!isOpenDay(iso)) continue;
+    for (const time of slotTimes()) {
+      if (i === 0 && time <= nowHM) continue;
+      if (isSlotBlocked(iso, time) || taken.has(iso + ' ' + time) || priorityLocked(iso, time)) continue;
+      out.push({ iso, time, offset: i });
+      if (out.length >= n) break;
+    }
+  }
+  return out;
+}
+
+/* Choix d'un créneau depuis l'accueil : si la prestation n'est pas encore choisie, on la demande d'abord,
+   puis le jour et l'heure sont sélectionnés automatiquement. */
+let heroPendingSlot = null;
+function pickSlotFromHero(slot) {
+  if (!selectedService) {
+    heroPendingSlot = slot;
+    toast(t('heroPickService', slotWhenLabel(slot), slot.time), 'info');
+    goToBooking();
+    return;
+  }
+  applyHeroSlot(slot);
+}
+function applyHeroSlot(slot) {
+  heroPendingSlot = null;
+  if (activePanel !== 'reserve') showPanel('reserve');
+  const d = new Date(slot.iso + 'T12:00:00'); d.setHours(0, 0, 0, 0);
+  currentDate = new Date(d.getFullYear(), d.getMonth(), 1);
+  selectDate(d);
+  const el = $('slotsContainer').querySelector(`.slot[data-time="${slot.time}"]:not(:disabled)`);
+  if (el) el.click(); else toast(t('heroSlotGone'), 'info');
+  setTimeout(() => $('bookingArea')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+}
+
 function renderHero() {
   renderClosureNotice();
   if ($('heroSub')) $('heroSub').textContent = welcomeMessage();
+  const name = realSetting(settings.barberName);
+  if ($('heroBarberName')) { $('heroBarberName').textContent = name || 'LK Studio'; }
+  document.querySelector('.hx-portrait img')?.setAttribute('alt', name ? t('heroMasterAlt', name) : t('heroMaster'));
   const li = $('heroNextSlot');
   if (!li) return;
-  const next = settings.services ? findNextFreeSlot() : null;
-  if (!next) { li.hidden = true; return; }
-  const when = slotWhenLabel(next);
-  li.innerHTML = icon('calendar') + `<span>${esc(t('heroNextSlot'))} <strong>${esc(when)}, ${esc(next.time)}</strong></span>`;
+  const slots = settings.services ? findNextFreeSlots(3) : [];
+  if (!slots.length) { li.hidden = true; return; }
+  li.innerHTML = `<span class="hx-slots-label">${icon('calendar')}<span>${esc(t('heroNextSlot'))}</span></span>
+    <span class="hx-chips">${slots.map((s, i) => `<button type="button" class="hx-chip" data-i="${i}">
+      <small>${esc(slotWhenLabel(s))}</small><strong>${esc(s.time)}</strong></button>`).join('')}</span>`;
+  li.querySelectorAll('.hx-chip').forEach((b) => b.addEventListener('click', () => pickSlotFromHero(slots[Number(b.dataset.i)])));
   li.hidden = false;
 }
 

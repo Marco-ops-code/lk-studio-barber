@@ -436,42 +436,12 @@ input:focus, select:focus, textarea:focus {
   margin-bottom: 24px;
   border: 1px solid rgba(212,175,55,0.2);
 }
-.welcome-logo {
-  width: 110px;
-  height: auto;
-  object-fit: contain;
-  margin-bottom: 12px;
-  filter: drop-shadow(0 4px 16px rgba(212,175,55,0.2));
-}
-.welcome-desc {
-  color: rgba(255,255,255,0.8);
-  margin-top: 4px;
-  font-size: 0.95rem;
-  max-width: 480px;
-}
-.welcome-tagline {
-  margin-top: 8px;
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: rgba(192,192,192,0.85);
-  font-weight: 500;
-}
+
 .modal-logo {
   width: 64px;
   height: auto;
   object-fit: contain;
   border-radius: 8px;
-}
-.welcome-deco {
-  position: absolute;
-  right: -20px;
-  top: -20px;
-  width: 160px;
-  height: 160px;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--primary-glow) 0%, transparent 70%);
-  pointer-events: none;
 }
 
 /* ── Stats ── */
@@ -493,12 +463,7 @@ input:focus, select:focus, textarea:focus {
   transform: translateY(-3px);
   border-color: rgba(212,175,55,0.3);
 }
-.stat-icon {
-  font-size: 1.1rem;
-  color: var(--primary-text);
-  margin-bottom: 6px;
-  font-weight: 700;
-}
+
 .stat-value {
   font-family: var(--font-display);
   font-size: 2.2rem;
@@ -641,14 +606,7 @@ input:focus, select:focus, textarea:focus {
   padding-top: 16px;
   border-top: 1px solid var(--border);
 }
-.recap-title {
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-  margin-bottom: 10px;
-  font-weight: 600;
-}
+
 .recap-row {
   display: flex;
   justify-content: space-between;
@@ -680,23 +638,6 @@ input:focus, select:focus, textarea:focus {
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
 /* ── Table & Agenda cards ── */
-.table-wrap { overflow-x: auto; }
-.data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-.data-table th, .data-table td {
-  padding: 13px 14px;
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-}
-.data-table th {
-  background: var(--surface-2);
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-  font-weight: 600;
-}
-.data-table tr { transition: background var(--transition); }
-.data-table tbody tr:hover td { background: var(--surface-2); }
 
 .status-pill {
   display: inline-block;
@@ -720,26 +661,6 @@ input:focus, select:focus, textarea:focus {
   animation: slideUp 0.3s ease both;
 }
 .upcoming-item:last-child { border-bottom: none; }
-
-.agenda-cards { display: flex; flex-direction: column; gap: 10px; }
-.agenda-card {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px 16px;
-  animation: slideUp 0.3s ease both;
-}
-.agenda-card-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-.agenda-card-date { font-family: var(--font-display); font-weight: 600; }
-.agenda-card-meta { font-size: 0.85rem; color: var(--text-muted); }
-
-.desktop-only { display: block; }
-.mobile-only { display: none; }
 
 /* ── Modal ── */
 .modal-overlay {
@@ -877,11 +798,6 @@ input:focus, select:focus, textarea:focus {
   .calendar td { height: 44px; font-size: 0.82rem; }
   .brand-block { padding: 12px 8px 16px; }
   .brand-logo { max-width: 160px; }
-
-  .welcome-logo { width: 90px; }
-
-  .desktop-only { display: none !important; }
-  .mobile-only { display: block !important; }
 
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
   .stat-value { font-size: 1.8rem; }
@@ -1024,7 +940,6 @@ input:focus, select:focus, textarea:focus {
   color: var(--text-muted);
 }
 .step-hint svg { color: var(--primary-text); opacity: 0.5; margin-bottom: 12px; }
-.cancel-my-btn { margin-top: 12px; }
 
 .recap-full { margin: 0 0 16px; padding: 16px; background: var(--surface-2); border-radius: var(--radius); }
 .recap-highlight strong { color: var(--primary-text); font-size: 1.1rem; }
