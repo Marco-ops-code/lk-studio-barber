@@ -1274,7 +1274,7 @@ body.is-admin .label-client { display: none; }
   background:
     radial-gradient(120% 70% at 50% -8%, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, .25) 38%, transparent 62%),
     radial-gradient(90% 60% at 50% 115%, rgba(120, 84, 20, .28) 0%, transparent 60%),
-    linear-gradient(135deg, #e2b24f 0%, var(--honey) 22%, #f3d68e 45%, #f7e6b8 62%, #e9e4d8 80%, var(--silver) 90%, var(--silver-deep) 100%);
+    linear-gradient(135deg, #b8902a 0%, #c99a2e 14%, #d4af37 32%, #e3c262 52%, #efd790 68%, #e6dcc4 84%, var(--silver) 93%, var(--silver-deep) 100%);
   box-shadow:
     inset 0 2px 1px rgba(255, 255, 255, .9),
     inset 0 -10px 22px rgba(90, 62, 12, .22),
@@ -1301,9 +1301,9 @@ body.is-admin .label-client { display: none; }
   .plan-card:hover::after { left: 125%; }
 }
 .plan-card .plan-name { color: var(--ink); text-shadow: 0 1px 0 rgba(255, 255, 255, .6); }
-.plan-card .plan-price { color: #5c4210; text-shadow: 0 1px 0 rgba(255, 255, 255, .55); font-size: 1.65rem; }
-.plan-card .plan-meta { color: rgba(28, 23, 16, .78); }
-.plan-card .plan-meta .ico { color: #7a5712; }
+.plan-card .plan-price { color: #3a2805; text-shadow: 0 1px 0 rgba(255, 255, 255, .55); font-size: 1.65rem; }
+.plan-card .plan-meta { color: rgba(24, 19, 12, .9); }
+.plan-card .plan-meta .ico { color: #4a3409; }
 .plan-card .plan-save { color: #0f5a32; background: rgba(255, 255, 255, .6); box-shadow: inset 0 0 0 1px rgba(15, 90, 50, .25); }
 /* Bouton : encre sombre sur la carte claire (contraste), texte miel */
 .plan-card .btn-primary {
