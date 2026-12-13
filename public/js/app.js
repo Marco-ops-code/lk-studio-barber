@@ -1582,6 +1582,15 @@ async function renderClients() {
   }
 }
 
+/* « 2026-12-09 » → « 9 déc. » (année affichée seulement si ce n'est pas l'année en cours) */
+function clientDate(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return '—';
+  const d = new Date(iso.slice(0, 10) + 'T12:00:00');
+  const opts = { day: 'numeric', month: 'short' };
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+  return d.toLocaleDateString('fr-FR', opts);
+}
+
 function filterClients(query) {
   const list = $('clientsList');
   const q = query.toLowerCase().trim();
@@ -1599,11 +1608,11 @@ function filterClients(query) {
     const row = document.createElement('div');
     row.className = 'client-row';
     row.innerHTML = `
-      <div>
-        <div class="client-row-name">${esc(c.name || 'Client')}</div>
-        <div class="client-row-meta">${esc(c.phone)} · Dernière visite : ${esc(c.lastVisit || '—')}</div>
+      <div class="client-row-main">
+        <div class="client-row-name" title="${esc(c.name || 'Client')}">${esc(c.name || 'Client')}</div>
+        <div class="client-row-meta"><span class="client-row-phone">${esc(c.phone)}</span><span>Dernière visite\u00A0: ${esc(clientDate(c.lastVisit))}</span></div>
       </div>
-      <span class="client-visits">${c.visits} visite${c.visits > 1 ? 's' : ''}</span>`;
+      <span class="client-visits">${c.visits}\u00A0visite${c.visits > 1 ? 's' : ''}</span>`;
     row.addEventListener('click', () => showClientDetail(c));
     list.appendChild(row);
   });

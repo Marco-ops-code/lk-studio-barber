@@ -1164,3 +1164,13 @@ body.is-admin .label-client { display: none; }
 @media (min-width: 481px) and (max-width: 1023px) {
   .service-lock .btn { width: auto; min-width: 240px; align-self: flex-start; padding: 0 28px; }
 }
+
+/* ── Point 30 : liste Clients ── */
+.client-row { gap: 12px; }
+.client-row-main { min-width: 0; flex: 1 1 auto; }
+.client-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.client-row-meta { display: flex; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; margin-top: 2px; }
+.client-row-meta > span { white-space: nowrap; }
+.client-row-phone { font-variant-numeric: tabular-nums; }
+.client-visits { flex: none; white-space: nowrap; min-width: 76px; text-align: center; }
+@media (max-width: 360px) { .client-visits { min-width: 0; padding: 4px 8px; } .client-row { padding: 12px 14px; } }
