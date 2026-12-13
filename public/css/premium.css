@@ -1775,3 +1775,49 @@ body.is-scrolled .topbar-brand img { height: 36px; width: auto; }
   .hx .welcome-content { margin-top: -44px; }
 }
 @media (max-width: 360px) { .hx-portrait, .hx-portrait img { height: 250px; } }
+
+/* ══ Hero sans cadre, d'un seul tenant avec la barre du haut (site client) ══ */
+body:not(.is-admin) .app-body { overflow-x: clip; }
+body:not(.is-admin) .welcome-hero.hx {
+  width: 100vw; max-width: none; margin: calc(-1 * (var(--tb-h, 72px) + 24px)) 0 0 calc(50% - 50vw);
+  padding-top: var(--tb-h, 72px); border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+}
+body:not(.is-admin) .hx-grid, body:not(.is-admin) .hx-bar-in { width: 100%; max-width: 1200px; margin: 0 auto; }
+body:not(.is-admin) .hx .welcome-content { padding-left: 24px; }
+body:not(.is-admin) .hx-bar { padding-left: 0; padding-right: 0; }
+body:not(.is-admin) .hx-bar-in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 13px 24px; }
+/* L'image de fond monte jusqu'en haut de l'écran, sous la barre */
+body:not(.is-admin) .hx .welcome-hero-overlay { background:
+  linear-gradient(180deg, rgba(6,5,4,.55) 0%, transparent calc(var(--tb-h, 72px) + 40px)),
+  radial-gradient(60% 80% at 85% 40%, rgba(150, 80, 20, .28), transparent 70%),
+  linear-gradient(100deg, rgba(6,5,4,.96) 0%, rgba(6,5,4,.88) 45%, rgba(6,5,4,.55) 100%); }
+/* Barre du haut posée sur la photo (avant de défiler) : texte clair, boutons en verre fumé, logo doré */
+body:not(.is-admin):not(.is-scrolled) .topbar { color: #f5ecd2; }
+body:not(.is-admin):not(.is-scrolled) .topbar .topbar-brand span { color: #f5ecd2; }
+body:not(.is-admin):not(.is-scrolled) .topbar .icon-btn,
+body:not(.is-admin):not(.is-scrolled) .topbar .lang-toggle { color: #f5ecd2; background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.16); }
+[data-theme="light"] body:not(.is-admin):not(.is-scrolled) .topbar-brand .logo-for-dark { display: block !important; }
+[data-theme="light"] body:not(.is-admin):not(.is-scrolled) .topbar-brand .logo-for-light { display: none !important; }
+@media (max-width: 768px) {
+  body:not(.is-admin) .welcome-hero.hx { margin-top: calc(-1 * (var(--tb-h, 68px) + 16px)); }
+  body:not(.is-admin) .hx .welcome-content { padding-left: 20px; }
+  body:not(.is-admin) .hx-bar-in { padding: 12px 20px; gap: 6px 16px; }
+  /* Le portrait commence sous la barre, le visage reste entier */
+  body:not(.is-admin) .hx-portrait, body:not(.is-admin) .hx-portrait img { height: 310px; }
+}
+@media (max-width: 360px) { body:not(.is-admin) .hx-portrait, body:not(.is-admin) .hx-portrait img { height: 260px; } }
+/* Portrait fondu sur tous les bords (plus aucune arête visible) */
+@media (min-width: 769px) {
+  body:not(.is-admin) .hx-portrait img {
+    -webkit-mask: linear-gradient(90deg, transparent 0%, #000 24%, #000 80%, transparent 100%), linear-gradient(0deg, transparent 0%, #000 20%, #000 88%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(90deg, transparent 0%, #000 24%, #000 80%, transparent 100%) intersect, linear-gradient(0deg, transparent 0%, #000 20%, #000 88%, transparent 100%);
+  }
+}
+@media (max-width: 768px) {
+  body:not(.is-admin) .hx-portrait img {
+    -webkit-mask: linear-gradient(180deg, transparent 0%, #000 16%, #000 62%, transparent 100%);
+    mask: linear-gradient(180deg, transparent 0%, #000 16%, #000 62%, transparent 100%);
+  }
+}
+.hx .welcome-hero-img { transform: none; animation: none; }
