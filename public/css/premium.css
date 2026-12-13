@@ -1625,3 +1625,26 @@ body.is-scrolled .topbar-brand img { height: 36px; width: auto; }
 .lkc-back .lkc-wm { right: auto; left: 50%; transform: translate(-50%, -50%); width: 70%; opacity: .07; }
 @media (max-width: 360px) { .lkc-brand img { width: 42px; } }
 .lkc-chip { flex: none; } .lkc-front .lkc-top { flex: none; }
+
+/* « Мои бонусы » : cartes en grille (ordinateur / tablette), rangée à faire glisser sur téléphone */
+.lkc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; align-items: start; }
+.lkc-grid .lkc { max-width: none; }
+.lkc-grid .lkc-wrap { min-width: 0; }
+@media (max-width: 640px) {
+  .lkc-grid.is-multi { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 88%; gap: 12px;
+    overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+    margin: 0 -16px; padding: 4px 16px 10px; scroll-padding: 0 16px; scrollbar-width: none; }
+  .lkc-grid.is-multi::-webkit-scrollbar { display: none; }
+  .lkc-grid.is-multi .lkc-wrap { scroll-snap-align: start; }
+}
+.lkc-dots { display: none; }
+@media (max-width: 640px) {
+  .lkc-dots { display: flex; justify-content: center; gap: 6px; margin-top: -2px; }
+  .lkc-dots span { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--primary) 30%, transparent); transition: all .25s; }
+  .lkc-dots span.on { width: 18px; border-radius: 4px; background: var(--primary); }
+}
+@media (max-width: 640px) {
+  .lkc-grid.is-multi .lkc-chip { display: none; }
+  .lkc-grid.is-multi .lkc-front, .lkc-grid.is-multi .lkc-flat .lkc-face { padding: 13px 15px 11px; }
+  .lkc-grid.is-multi .lkc-friend-txt { font-size: .74rem; }
+}
