@@ -687,14 +687,15 @@ function renderShowcase() {
   // Contacts
   const rows = [];
   const address = realSetting(settings.salonAddress);
-  if (address) rows.push(`<div class="contact-row"><span>${icon('pin')}${t('addressLabel')}</span><strong>${esc(address)}</strong></div>`);
+  if (address) rows.push(`<div class="contact-row"><span>${icon('pin')}${t('addressLabel')}</span><strong>${esc(address).replace(/,\s+(\d)/g, ',\u00A0$1')}</strong></div>`);
   const phone = realSetting(settings.salonPhone);
   const tel = normalizePhone(phone);
   if (phone) {
     rows.push(`<div class="contact-row"><span>${icon('phone')}${t('phone')}</span><strong>${tel ? `<a href="tel:${tel}">${esc(phone)}</a>` : esc(phone)}</strong></div>`);
   }
   const hours = hoursLabel();
-  rows.push(`<div class="contact-row"><span>${icon('clock')}${t('hoursLabel')}</span><strong>${hours} · ${esc(t('scheduleLabel', settings.workDays ?? 2, settings.offDays ?? 2))}</strong></div>`);
+  // Heures sur la 1re ligne, rythme de travail en dessous (plus de bloc de 3 lignes coupé n'importe où)
+  rows.push(`<div class="contact-row contact-row-hours"><span>${icon('clock')}${t('hoursLabel')}</span><strong><span class="contact-hours">${hours}</span><span class="contact-sub">${esc(t('scheduleLabel', settings.workDays ?? 2, settings.offDays ?? 2))}</span></strong></div>`);
 
   const buttons = [];
   const mapUrl = settings.mapUrl || (address ? 'https://yandex.ru/maps/?text=' + encodeURIComponent('LK Studio ' + address) : '');

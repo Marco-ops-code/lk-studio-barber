@@ -1141,3 +1141,17 @@ body.is-admin .label-client { display: none; }
 .closure-affected a { color: var(--primary-text); font-weight: 600; white-space: nowrap; }
 .closure-affected[hidden] { display: none; }
 .calendar td.day-closure .cal-num { text-decoration: line-through; opacity: .5; }
+
+/* ── Point 28 : Contacts, horaires lisibles ── */
+.contact-row { align-items: flex-start; padding: 10px 0; }
+.contact-row > span { padding-top: 1px; }
+.contact-row strong { min-width: 0; overflow-wrap: anywhere; }
+.contact-row:last-of-type { border-bottom: 0; }
+.contact-hours { display: block; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.contact-sub { display: block; margin-top: 3px; font-size: .8rem; font-weight: 500; line-height: 1.4;
+  color: var(--text-muted, inherit); text-wrap: balance; }
+.contact-actions .btn { flex: 1 1 auto; justify-content: center; }
+@media (max-width: 359px) {
+  .contact-row { flex-direction: column; gap: 4px; }
+  .contact-row strong { text-align: left; padding-left: 26px; }
+}
