@@ -1793,3 +1793,44 @@ body:not(.is-admin):not(.is-scrolled) .topbar .lang-toggle { color: #f5ecd2; bac
   .services-section .card-title, .menu-ornament, .services-grid.menu-list { max-width: 760px; margin-left: auto; margin-right: auto; }
   .services-section .card-title { text-align: center; }
 }
+
+/* ══ Offres en bons détachables : même verre et même or gravé que la carte des prestations, sans animation ══ */
+.offers-section { position: relative; overflow: hidden; }
+.offers-section::before { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 240, 200, .06), transparent 40%); box-shadow: inset 0 1px 0 rgba(255, 236, 170, .14); }
+.offers-grid.coupons { display: flex; flex-direction: column; gap: 12px; }
+.offer-card.coupon { --stub: 118px; --notch: 9px; position: relative; display: grid; grid-template-columns: var(--stub) minmax(0, 1fr);
+  align-items: stretch; gap: 0; padding: 0; border-radius: 16px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .02));
+  border: 1px solid rgba(255, 236, 170, .12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10), inset 0 -1px 0 rgba(0, 0, 0, .35);
+  /* encoches rondes en haut et en bas, au niveau de la perforation */
+  -webkit-mask: radial-gradient(circle var(--notch) at var(--stub) 0, transparent 98%, #000 100%) top / 100% 51% no-repeat,
+                radial-gradient(circle var(--notch) at var(--stub) 100%, transparent 98%, #000 100%) bottom / 100% 51% no-repeat;
+          mask: radial-gradient(circle var(--notch) at var(--stub) 0, transparent 98%, #000 100%) top / 100% 51% no-repeat,
+                radial-gradient(circle var(--notch) at var(--stub) 100%, transparent 98%, #000 100%) bottom / 100% 51% no-repeat; }
+/* Talon : la valeur gravée en or, sur un verre un peu plus doré */
+.coupon-stub { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 16px 8px; text-align: center;
+  background: linear-gradient(180deg, rgba(212, 175, 55, .12), rgba(212, 175, 55, .04)); }
+.coupon-value { font-size: 1.45rem; font-weight: 800; line-height: 1; letter-spacing: -.01em; white-space: nowrap;
+  background: linear-gradient(180deg, #fff0b8 0%, #e2bd4f 45%, #b08621 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .55)); }
+.coupon-label { font-size: .66rem; letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+/* Corps, séparé par une ligne perforée */
+.coupon-body { position: relative; padding: 15px 18px 15px 20px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.coupon-body::before { content: ''; position: absolute; left: 0; top: calc(var(--notch) + 4px); bottom: calc(var(--notch) + 4px); width: 0;
+  border-left: 2px dashed rgba(212, 175, 55, .35); }
+.offer-card.coupon .offer-title { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; color: var(--text); margin: 0; }
+.offer-card.coupon .offer-text { color: var(--text-muted); line-height: 1.45; }
+/* Thème clair : verre crème, or foncé lisible */
+[data-theme="light"] .offers-section::before { background: linear-gradient(180deg, rgba(255, 255, 255, .5), transparent 40%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8); }
+[data-theme="light"] .offer-card.coupon { background: linear-gradient(180deg, rgba(255, 255, 255, .7), rgba(246, 240, 230, .55)); border-color: rgba(110, 85, 30, .14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(110, 85, 30, .10); }
+[data-theme="light"] .coupon-stub { background: linear-gradient(180deg, rgba(212, 175, 55, .16), rgba(212, 175, 55, .06)); }
+[data-theme="light"] .coupon-value { background: none; color: #7a5c0e; filter: none; text-shadow: 0 1px 0 rgba(255, 255, 255, .8); }
+[data-theme="light"] .coupon-body::before { border-left-color: rgba(122, 92, 14, .35); }
+@media (min-width: 769px) {
+  .offers-section .card-title, .offers-section .menu-ornament, .offers-grid.coupons, .offers-section .offers-note { max-width: 760px; margin-left: auto; margin-right: auto; }
+  .offers-section .card-title, .offers-section .offers-note { text-align: center; }
+}
+@media (max-width: 380px) { .offer-card.coupon { --stub: 96px; } .coupon-value { font-size: 1.2rem; } .coupon-body { padding: 13px 14px 13px 16px; } }
