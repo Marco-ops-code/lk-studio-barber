@@ -553,6 +553,7 @@ function renderServices() {
   const grid = $('servicesGrid');
   if (!grid) return;
   grid.innerHTML = '';
+  grid.classList.add('menu-list');
   const services = settings.services || [];
   if (!services.length) {
     grid.innerHTML = `<p class="small">${esc(t('servicesSoon'))}</p>`;
@@ -562,14 +563,23 @@ function renderServices() {
     const isSel = selectedService?.id === s.id;
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = 'service-card' + (isSel ? ' selected' : '');
+    card.className = 'service-card menu-row' + (isSel ? ' selected' : '');
     card.setAttribute('aria-pressed', String(isSel));
+    // Ligne de « carte de barbier » : bouton rond en relief · nom ····· prix · description et durée
     card.innerHTML = `
-      ${isSel ? `<span class="service-check">${icon('check', 14)}${t('selected')}</span>` : ''}
-      <span class="service-name">${esc(serviceText(s, 'name'))}</span>
-      <span class="service-price">${money(s.price)}</span>
-      <span class="service-desc">${esc(serviceText(s, 'description'))}</span>
-      <span class="service-duration">${Number(s.duration) || 0} ${t('minutes')}</span>`;
+      <span class="menu-knob" aria-hidden="true"><span class="menu-bead"></span></span>
+      <span class="menu-main">
+        <span class="menu-line">
+          <span class="service-name">${esc(serviceText(s, 'name'))}</span>
+          <span class="menu-leader" aria-hidden="true"></span>
+          <span class="service-price">${money(s.price)}</span>
+        </span>
+        <span class="menu-sub">
+          <span class="service-desc">${esc(serviceText(s, 'description'))}</span>
+          <span class="service-duration">${icon('clock', 13)} ${Number(s.duration) || 0} ${t('minutes')}</span>
+        </span>
+      </span>
+      ${isSel ? `<span class="sr-only">${t('selected')}</span>` : ''}`;
     card.addEventListener('click', () => chooseService(s));
     grid.appendChild(card);
   });

@@ -1713,3 +1713,83 @@ body:not(.is-admin):not(.is-scrolled) .topbar .lang-toggle { color: #f5ecd2; bac
 }
 /* Le bandeau « pas de connexion » passe toujours au-dessus du hero (qui remonte sous la barre du haut) */
 .connection-banner { position: relative; z-index: 20; }
+
+/* ══ Prestations : « carte de barbier » — verre dépoli + relief tactile (glass + skeuo), sans animation lourde ══
+   Un seul flou (sur la section), les lignes n'ont que des dégradés et des ombres : fluide sur téléphone. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.services-section { position: relative; overflow: hidden; }
+.services-section::before { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 240, 200, .06), transparent 40%);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 170, .14); }
+.menu-ornament { display: flex; align-items: center; gap: 12px; margin: -4px 0 14px; }
+.menu-ornament span { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(212, 175, 55, .55), transparent); }
+.menu-ornament img { width: 40px; height: auto; opacity: .9; filter: drop-shadow(0 1px 0 rgba(0,0,0,.6)); }
+
+.services-grid.menu-list { display: flex; flex-direction: column; gap: 10px; }
+/* Ligne de menu : plaque de verre légèrement bombée (reflet en haut, ombre portée en bas) */
+.menu-list .service-card.menu-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px;
+  width: 100%; padding: 15px 18px; border-radius: 16px; text-align: left; color: inherit; transform: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .02));
+  border: 1px solid rgba(255, 236, 170, .12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10), inset 0 -1px 0 rgba(0, 0, 0, .35), 0 6px 16px -8px rgba(0, 0, 0, .6);
+  transition: border-color .2s, background-color .2s, box-shadow .2s; }
+.menu-list .service-card.menu-row::after { display: none; }
+.menu-list .service-card.menu-row:hover { transform: none; border-color: rgba(212, 175, 55, .38); }
+.menu-list .service-card.menu-row:active { box-shadow: inset 0 2px 6px rgba(0, 0, 0, .45), 0 2px 6px -4px rgba(0, 0, 0, .6); }
+/* Choisie : la plaque « s'enfonce » (ombre intérieure) avec un liseré doré */
+.menu-list .service-card.menu-row.selected {
+  background: linear-gradient(180deg, rgba(212, 175, 55, .13), rgba(212, 175, 55, .05));
+  border-color: rgba(240, 215, 122, .7);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, .45), inset 0 -1px 0 rgba(255, 236, 170, .12), 0 0 0 1px rgba(212, 175, 55, .25), 0 0 22px rgba(212, 175, 55, .12); }
+
+/* Bouton rond creusé dans la plaque ; bille dorée quand c'est choisi */
+.menu-knob { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(255, 255, 255, .05));
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .65), 0 1px 0 rgba(255, 255, 255, .10); }
+.menu-bead { width: 14px; height: 14px; border-radius: 50%; opacity: 0; transform: scale(.6); transition: opacity .18s, transform .18s;
+  background: radial-gradient(circle at 35% 30%, #fff6cf 0%, #e9c860 35%, #b88b24 75%, #7d5c12 100%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .6), 0 0 8px rgba(240, 215, 122, .45); }
+.service-card.selected .menu-bead { opacity: 1; transform: scale(1); }
+
+/* Nom ······ prix (pointillés de menu) */
+.menu-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.menu-line { display: flex; align-items: baseline; gap: 10px; }
+.menu-list .service-name { font-family: var(--font-display); font-size: 1.12rem; font-weight: 700; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-leader { flex: 1; min-width: 18px; height: 1px; transform: translateY(-4px);
+  background-image: radial-gradient(circle, rgba(212, 175, 55, .55) 1px, transparent 1.3px); background-size: 7px 3px; background-repeat: repeat-x; background-position: 0 center; height: 3px; }
+/* Prix gravé : or en dégradé + relief (ombre fine dessous) */
+.menu-list .service-price { font-size: 1.18rem; font-weight: 800; letter-spacing: .01em; white-space: nowrap;
+  background: linear-gradient(180deg, #fff0b8 0%, #e2bd4f 45%, #b08621 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .55)); }
+.menu-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.menu-list .service-desc, .menu-list .service-duration { margin: 0; font-size: .82rem; color: var(--text-muted); }
+.menu-list .service-duration { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.menu-list .service-duration .ico { color: var(--primary); opacity: .85; }
+
+/* Thème clair : verre crème, relief chaud, prix en or foncé lisible */
+[data-theme="light"] .services-section::before { background: linear-gradient(180deg, rgba(255, 255, 255, .5), transparent 40%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8); }
+[data-theme="light"] .menu-list .service-card.menu-row {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .7), rgba(246, 240, 230, .55));
+  border-color: rgba(110, 85, 30, .14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(110, 85, 30, .10), 0 6px 14px -8px rgba(70, 52, 20, .25); }
+[data-theme="light"] .menu-list .service-card.menu-row:hover { border-color: rgba(122, 92, 14, .4); }
+[data-theme="light"] .menu-list .service-card.menu-row.selected {
+  background: linear-gradient(180deg, rgba(212, 175, 55, .16), rgba(212, 175, 55, .07));
+  border-color: rgba(122, 92, 14, .6);
+  box-shadow: inset 0 2px 6px rgba(110, 85, 30, .22), inset 0 -1px 0 rgba(255, 255, 255, .6), 0 0 0 1px rgba(122, 92, 14, .15); }
+[data-theme="light"] .menu-knob { background: linear-gradient(180deg, rgba(110, 85, 30, .18), rgba(255, 255, 255, .7));
+  box-shadow: inset 0 2px 3px rgba(70, 52, 20, .35), 0 1px 0 rgba(255, 255, 255, .9); }
+[data-theme="light"] .menu-list .service-price { background: none; color: #7a5c0e; filter: none; text-shadow: 0 1px 0 rgba(255, 255, 255, .8); }
+[data-theme="light"] .menu-leader { background-image: radial-gradient(circle, rgba(122, 92, 14, .5) 1px, transparent 1.3px); }
+
+@media (max-width: 420px) {
+  .menu-list .service-card.menu-row { padding: 13px 14px; gap: 12px; }
+  .menu-list .service-name { font-size: 1.02rem; }
+  .menu-list .service-price { font-size: 1.08rem; }
+}
+@media (prefers-reduced-motion: reduce) { .menu-list .service-card.menu-row, .menu-bead { transition: none; } }
+/* Ordinateur : largeur d'une vraie carte de menu, centrée */
+@media (min-width: 769px) {
+  .services-section .card-title, .menu-ornament, .services-grid.menu-list { max-width: 760px; margin-left: auto; margin-right: auto; }
+  .services-section .card-title { text-align: center; }
+}
