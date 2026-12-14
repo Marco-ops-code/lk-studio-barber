@@ -933,10 +933,25 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     req.body.openingHour = Math.floor(o / 60); // compatibilité
     req.body.closingHour = Math.ceil(c / 60);
   }
+  // Cycle de travail (ex. 2/2) : il faut une date de départ fixe, sinon les jours ouverts glisseraient chaque jour
+  if (req.body.workDays !== undefined || req.body.offDays !== undefined || req.body.cycleAnchor !== undefined) {
+    const w = Number(req.body.workDays ?? 2), o = Number(req.body.offDays ?? 0);
+    if (!Number.isInteger(w) || !Number.isInteger(o) || w < 1 || w > 7 || o < 0 || o > 7) {
+      return res.status(400).json({ error: 'Planning invalide.' });
+    }
+    if (req.body.cycleAnchor !== undefined && req.body.cycleAnchor !== '' && !DATE_RE.test(String(req.body.cycleAnchor))) {
+      return res.status(400).json({ error: 'Date du premier jour travaillé invalide.' });
+    }
+    if (o > 0 && !req.body.cycleAnchor) {
+      return res.status(400).json({ error: 'Indiquez le premier jour travaillé du cycle (par ex. le prochain jour où vous travaillez).', field: 'cycleAnchor' });
+    }
+  }
   const store = readStore();
+  const before = { ...store.settings };
   for (const key of allowed) {
     if (req.body[key] !== undefined) store.settings[key] = req.body[key];
   }
+  if (req.body.cycleAnchor !== undefined) store.settings.cycleAnchorAuto = false;
   if (req.body.depositHoldMin !== undefined) {
     store.settings.depositHoldMin = Math.min(60, Math.max(5, parseInt(req.body.depositHoldMin, 10) || 10));
   }
@@ -970,8 +985,16 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     };
   }
   writeStore(store);
+  const today = salonDateISO();
+  const scheduleConflicts = ['workDays', 'offDays', 'cycleAnchor'].some((k) => before[k] !== store.settings[k])
+    ? store.bookings
+      .filter((b) => ['confirmed', 'pending'].includes(b.status) && b.date >= today && !schedule.isOpenDay(b.date, store.settings))
+      .map((b) => ({ id: b.id, date: b.date, time: b.time, name: b.name || '', phone: b.phone }))
+      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+    : [];
   res.json({
     ...store.settings,
+    scheduleConflicts,
     stripeEnabled: payments.isStripeEnabled(),
     stripePublishableKey: payments.getPublishableKey(),
     paymentMode: paymentMode(),
@@ -1352,6 +1375,18 @@ app.use((req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.end(notFoundPage(readStore().settings, NOT_FOUND_LANGS.includes(q) ? q : 'ru'));
 });
+
+/* Cycle sans date de départ (anciennes données) : on la fixe une fois à aujourd'hui pour que les jours ouverts
+   ne glissent plus, et l'admin est invité à la vérifier (cycleAnchorAuto). */
+(() => {
+  const store = readStore();
+  if ((Number(store.settings.offDays) || 0) > 0 && !store.settings.cycleAnchor) {
+    store.settings.cycleAnchor = salonDateISO();
+    store.settings.cycleAnchorAuto = true;
+    writeStore(store);
+    console.log(`[planning] Date de départ du cycle fixée au ${store.settings.cycleAnchor} — à vérifier dans Paramètres.`);
+  }
+})();
 
 app.listen(PORT, () => {
   console.log(`LK Studio Barber — http://localhost:${PORT}`);

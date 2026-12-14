@@ -511,9 +511,8 @@ function isOpenDay(isoDate) {
   const cycle = work + off;
   if (off === 0) return true;
 
-  const anchor = settings.cycleAnchor
-    ? new Date(settings.cycleAnchor + 'T12:00:00')
-    : (() => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; })();
+  // Même règle que le serveur (lib/schedule.js) : date de départ fixe, jamais « aujourd'hui »
+  const anchor = new Date((settings.cycleAnchor || '2026-01-01') + 'T12:00:00');
   anchor.setHours(0, 0, 0, 0);
 
   const d = new Date(isoDate + 'T12:00:00');
@@ -2828,6 +2827,8 @@ async function exportAgenda() {
 function renderSettings() {
   if (!currentUser.isAdmin) return;
   $('setWorkCycle').value = `${settings.workDays ?? 2}-${settings.offDays ?? 2}`;
+  $('setCycleAnchor').value = settings.cycleAnchor || '';
+  renderCyclePreview();
   $('setOpen').value = minToHm(openMin());
   renderPlansEditor(settings.plans || []);
   renderPriorityEditor();
@@ -3036,14 +3037,48 @@ async function removeBlock(id) {
   }
 }
 
+/* Aperçu des 14 prochains jours selon le cycle choisi (avant d'enregistrer) */
+function renderCyclePreview() {
+  const box = $('cyclePreview');
+  if (!box) return;
+  const [work, off] = ($('setWorkCycle').value || '2-2').split('-').map(Number);
+  const anchorVal = $('setCycleAnchor').value;
+  $('cycleAnchorGroup').hidden = off === 0;
+  const warn = settings.cycleAnchorAuto && off > 0
+    ? `<p class="cycle-warn">⚠️ Date de départ fixée automatiquement au ${esc(formatDateAdmin(settings.cycleAnchor))}. Vérifiez qu'elle correspond à votre vrai 1er jour travaillé, puis enregistrez.</p>` : '';
+  if (off > 0 && !anchorVal) { box.innerHTML = warn + '<p class="cycle-warn">Choisissez le 1er jour travaillé pour voir le planning.</p>'; return; }
+  const anchor = new Date((anchorVal || '2026-01-01') + 'T12:00:00');
+  const cycle = work + off;
+  const days = [];
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  for (let i = 0; i < 14; i++, d.setDate(d.getDate() + 1)) {
+    const diff = Math.round((d - anchor) / 86400000);
+    const open = off === 0 || (((diff % cycle) + cycle) % cycle) < work;
+    const wd = d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
+    days.push(`<span class="cday ${open ? 'open' : 'off'}" title="${open ? 'Travaillé' : 'Repos'}"><small>${esc(wd)}</small><b>${d.getDate()}</b></span>`);
+  }
+  box.innerHTML = `${warn}<div class="cycle-days">${days.join('')}</div>
+    <p class="small cycle-legend"><span class="cday-dot open"></span> travaillé <span class="cday-dot off"></span> repos — 14 prochains jours</p>`;
+}
+document.addEventListener('DOMContentLoaded', () => {
+  $('setWorkCycle')?.addEventListener('change', renderCyclePreview);
+  $('setCycleAnchor')?.addEventListener('input', renderCyclePreview);
+});
+
 async function saveSettings() {
   try {
     const [workDays, offDays] = ($('setWorkCycle').value || '2-2').split('-').map(Number);
+    if (offDays > 0 && !$('setCycleAnchor').value) {
+      toast('Indiquez le 1er jour travaillé du cycle.', 'error');
+      $('setCycleAnchor').focus();
+      return;
+    }
     settings = await api('/api/admin/settings', {
       method: 'PUT',
       body: JSON.stringify({
         workDays,
         offDays,
+        cycleAnchor: offDays > 0 ? $('setCycleAnchor').value : (settings.cycleAnchor || ''),
         openingTime: $('setOpen').value,
         closingTime: $('setClose').value,
         slotIntervalMin: parseInt($('setSlot').value, 10),
@@ -3095,6 +3130,14 @@ async function saveSettings() {
       .filter((id) => $(id).value.trim() && !/^https:\/\//.test($(id).value.trim()));
     if (ignored.length) toast('Certains liens ont été ignorés : ils doivent commencer par https://', 'error');
     toast('Paramètres enregistrés.', 'success');
+    // Rendez-vous déjà pris qui tombent maintenant sur un jour de repos : à prévenir / déplacer
+    const conflicts = settings.scheduleConflicts || [];
+    delete settings.scheduleConflicts;
+    if (conflicts.length) {
+      const lines = conflicts.slice(0, 8).map((c) => `• ${formatDateAdmin(c.date)} ${c.time} — ${c.name || 'client'} ${c.phone}`).join('\n');
+      alert(`Attention : ${conflicts.length} rendez-vous tombe(nt) maintenant sur un jour de repos :\n\n${lines}${conflicts.length > 8 ? '\n…' : ''}\n\nIls restent dans l'agenda : prévenez ces clients ou reportez-les.`);
+    }
+    renderSettings();
     renderCalendar();
   } catch (e) {
     toast(e.data?.error || 'Erreur enregistrement.', 'error');
