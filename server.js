@@ -463,6 +463,7 @@ app.get('/api/admin/clients', requireAdmin, (_req, res) => {
       paymentMethod: b.paymentMethod || null,
       subscription: b.subscriptionName || null,
       discount: b.discount?.type || null,
+      noShow: Boolean(b.noShow),
     });
     if (!c.lastVisit || b.date > c.lastVisit) c.lastVisit = b.date;
   }
@@ -1055,6 +1056,22 @@ app.delete('/api/admin/blocked-slots/:id', requireAdmin, (req, res) => {
   store.blockedSlots = store.blockedSlots.filter((b) => b.id !== req.params.id);
   writeStore(store);
   res.json({ ok: true });
+});
+
+/* « Pas venu » : le rendez-vous reste confirmé (acompte gardé par le salon, pas d'avoir),
+   mais il ne compte ni pour la carte de fidélité ni pour le bonus du parrain. Réversible (« Il est venu »). */
+app.post('/api/admin/bookings/:id/no-show', requireAdmin, (req, res) => {
+  const store = readStore();
+  const booking = store.bookings.find((b) => b.id === req.params.id);
+  if (!booking) return res.status(404).json({ error: 'Réservation introuvable' });
+  if (booking.status !== 'confirmed') return res.status(409).json({ error: 'Seul un rendez-vous confirmé peut être marqué absent' });
+  const started = booking.date < salonDateISO() || (booking.date === salonDateISO() && booking.time <= salonTimeHM());
+  if (!started) return res.status(409).json({ error: 'Le rendez-vous n\'a pas encore commencé', code: 'not_started' });
+  const noShow = req.body?.noShow !== false;
+  if (noShow) { booking.noShow = true; booking.noShowAt = new Date().toISOString(); }
+  else { delete booking.noShow; delete booking.noShowAt; }
+  writeStore(store);
+  res.json({ ok: true, noShow: Boolean(booking.noShow) });
 });
 
 app.delete('/api/admin/bookings/:id', requireAdmin, async (req, res) => {

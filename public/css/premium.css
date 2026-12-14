@@ -1868,3 +1868,11 @@ body:not(.is-admin):not(.is-scrolled) .topbar .lang-toggle { color: #f5ecd2; bac
 [data-theme="light"] .coupon-value { color: #2e1d04; text-shadow: 0 1px 0 rgba(255, 238, 180, .7); }
 [data-theme="light"] .coupon-body::before { border-left-color: rgba(160, 110, 30, .55); }
 .coupon-label, [data-theme="light"] .coupon-label { color: #3a2505; }
+
+/* Agenda : rendez-vous passé avec action « Pas venu / Il est venu », et absence */
+.agenda-item.is-past.has-actions { grid-template-areas: "time main status" "time actions actions"; }
+@media (min-width: 900px) { .agenda-item.is-past.has-actions { grid-template-areas: "time main status actions"; } }
+.status-pill.noshow { background: rgba(231, 76, 60, .12); color: var(--danger); }
+.agenda-item.is-noshow .agenda-who strong { text-decoration: line-through; text-decoration-color: rgba(231, 76, 60, .6); }
+.cbadge-warn { background: rgba(231, 76, 60, .12); color: var(--danger); border-color: rgba(231, 76, 60, .3); }
+.noshow-note { color: var(--danger); font-weight: 600; }

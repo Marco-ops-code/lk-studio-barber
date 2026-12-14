@@ -2288,20 +2288,26 @@ function renderAgenda() {
       box.appendChild(dayBox);
     }
     const past = isPastBooking(b);
-    const statusLabel = b.status === 'confirmed' ? 'Confirmé' : (b.clientPaidAt ? 'Virement signalé' : 'Attente acompte');
-    const pillClass = b.status === 'pending' && b.clientPaidAt ? 'pending paid-reported' : b.status;
+    const statusLabel = b.noShow ? 'Absent' : b.status === 'confirmed' ? (past ? 'Venu' : 'Confirmé') : (b.clientPaidAt ? 'Virement signalé' : 'Attente acompte');
+    const pillClass = b.noShow ? 'noshow' : b.status === 'pending' && b.clientPaidAt ? 'pending paid-reported' : b.status;
     const disc = adminDiscount[b.discount?.type];
     const price = b.subscriptionId ? `Abonnement « ${b.subscriptionName || ''} »` : b.total != null ? `${money(b.total)}${disc ? ` · ${disc} −${money(b.discount.amount)}` : ''}` : '';
     const details = [b.serviceName ? esc(b.serviceName) : '', price ? esc(price) : '', b.creditUsed ? `avoir −${esc(money(b.creditUsed))}` : '']
       .filter(Boolean).join(' · ');
     const tel = normalizePhone(b.phone) || '';
-    const actions = past ? '' : `
+    // Rendez-vous commencé/passé et confirmé : on peut le marquer « Pas venu » (ou annuler cette marque)
+    const pastActions = past && b.status === 'confirmed' ? `
+      <div class="agenda-actions">
+        ${b.noShow ? '<button class="btn btn-ghost btn-sm js-came" type="button">Il est venu</button>'
+          : '<button class="btn btn-ghost btn-sm js-noshow" type="button">Pas venu</button>'}
+      </div>` : '';
+    const actions = past ? pastActions : `
       <div class="agenda-actions">
         ${b.status === 'pending' ? '<button class="btn btn-primary btn-sm js-confirm" type="button">Acompte reçu</button>' : ''}
         <button class="btn btn-ghost btn-sm js-cancel" type="button">Annuler</button>
       </div>`;
     const item = document.createElement('article');
-    item.className = 'agenda-item' + (past ? ' is-past' : '');
+    item.className = 'agenda-item' + (past ? ' is-past' : '') + (pastActions ? ' has-actions' : '') + (b.noShow ? ' is-noshow' : '');
     item.innerHTML = `
       <div class="agenda-time">${esc(b.time)}</div>
       <div class="agenda-main">
@@ -2313,6 +2319,8 @@ function renderAgenda() {
       ${actions}`;
     item.querySelector('.js-cancel')?.addEventListener('click', () => adminCancelBooking(b.id));
     item.querySelector('.js-confirm')?.addEventListener('click', () => adminConfirmDeposit(b));
+    item.querySelector('.js-noshow')?.addEventListener('click', () => adminMarkNoShow(b, true));
+    item.querySelector('.js-came')?.addEventListener('click', () => adminMarkNoShow(b, false));
     dayBox.appendChild(item);
   });
 }
@@ -2395,6 +2403,22 @@ async function adminConfirmDeposit(b) {
   }
 }
 
+/* « Pas venu » : pas de tampon fidélité, pas de bonus parrain, acompte gardé par le salon (pas d'avoir). */
+async function adminMarkNoShow(b, noShow) {
+  const msg = noShow
+    ? `${b.name || 'Ce client'} n'est pas venu le ${b.date} à ${b.time} ?\nLa visite ne comptera pas sur sa carte de fidélité et l'acompte reste au salon.`
+    : `${b.name || 'Ce client'} est finalement venu ?\nLa visite comptera de nouveau sur sa carte de fidélité.`;
+  if (!confirmAction(msg)) return;
+  try {
+    await api('/api/admin/bookings/' + encodeURIComponent(b.id) + '/no-show', { method: 'POST', body: JSON.stringify({ noShow }) });
+    toast(noShow ? 'Marqué absent.' : 'Visite rétablie.', 'success');
+    await loadAll();
+    if (activePanel === 'dashboard') renderDashboard(); else renderAgenda();
+  } catch (e) {
+    toast(e.data?.error || 'Erreur.', 'error');
+  }
+}
+
 async function adminCancelBooking(id) {
   if (!confirmAction('Annuler cette réservation (annulation par le salon) ?\nSi l\'acompte a été payé, le client le garde en avoir pour sa prochaine réservation.')) return;
   try {
@@ -2439,6 +2463,7 @@ function clientBadges(c) {
   if (L?.enabled && L.rewardsAvailable) b.push(`<span class="cbadge cbadge-gift">${icon('gift', 12)} −${L.percent} % dispo</span>`);
   else if (L?.enabled && L.stamps) b.push(`<span class="cbadge">${icon('award', 12)} ${L.stamps}/${L.every}</span>`);
   if (c.fidelity?.referral?.available) b.push(`<span class="cbadge cbadge-gift">${icon('users', 12)} bonus parrain</span>`);
+  if (c.fidelity?.noShows) b.push(`<span class="cbadge cbadge-warn">${c.fidelity.noShows} absence${c.fidelity.noShows > 1 ? 's' : ''}</span>`);
   return b.length ? `<div class="client-badges">${b.join('')}</div>` : '';
 }
 
@@ -2734,7 +2759,7 @@ function renderClientFidelity(client) {
         <div class="bonus-title">${icon('award', 18)} Fidélité</div>
         <div class="stamps">${stamps}<span class="stamp reward ${L.rewardsAvailable ? 'on' : ''}">−${L.percent}%</span></div>
         <div class="small">${L.rewardsAvailable ? `<strong class="bonus-ready">−${L.percent} % disponible</strong> (appliqué automatiquement à sa prochaine réservation)` : `Encore ${L.every - L.stamps} visite(s) avant −${L.percent} %`}
-          · ${L.totalVisits} visite(s) comptée(s) · ${L.rewardsUsed} réduction(s) utilisée(s)</div>
+          · ${L.totalVisits} visite(s) comptée(s) · ${L.rewardsUsed} réduction(s) utilisée(s)${f.noShows ? ` · <strong class="noshow-note">${f.noShows} absence(s) non comptée(s)</strong>` : ''}</div>
       </div>`);
   }
   if (f.referral.enabled && (f.referral.earned || f.referral.used)) {
