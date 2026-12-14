@@ -1356,24 +1356,19 @@ html.fx body:not(.is-admin) .reveal:not(.in) { opacity: 0; transform: translateY
 html.fx body:not(.is-admin) .reveal.animate-in { animation: none; }
 html.fx body:not(.is-admin) .gallery-item.reveal:not(.in) { transform: translateY(16px) scale(.96); }
 
-/* 3. Barre du haut : transparente en haut de page, puis rétractée en verre dépoli */
-.topbar { transition: padding .3s ease, background-color .3s ease, box-shadow .3s ease, backdrop-filter .3s ease; }
+/* 3. Barre du haut : transparente en haut de page, puis verre dépoli au défilement.
+   Même hauteur partout : aucun changement de taille (seul le fond change, en fondu court). */
+.topbar { transition: background-color .25s ease, box-shadow .25s ease, border-color .25s ease; }
 body:not(.is-scrolled) .topbar { background: transparent; border-bottom-color: transparent; box-shadow: none;
   -webkit-backdrop-filter: none; backdrop-filter: none; }
 body.is-scrolled .topbar {
-  padding-top: 8px; padding-bottom: 8px;
   background: var(--glass-bg-strong);
   -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
   border-bottom-color: var(--glass-edge, rgba(212, 175, 55, .16));
   box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .55);
 }
 [data-theme="light"] body.is-scrolled .topbar { box-shadow: 0 10px 30px -14px rgba(60, 40, 0, .25); }
-.topbar-brand img, .topbar-brand span, .topbar-eyebrow, .topbar h1 { transition: all .3s ease; }
-body.is-scrolled .topbar-brand img { width: 28px; height: 28px; }
-body.is-scrolled .topbar-brand span { font-size: 1.1rem; }
-body.is-scrolled .topbar-eyebrow { opacity: 0; max-height: 0; margin: 0; overflow: hidden; }
-body.is-scrolled .topbar h1 { font-size: 1.05rem; }
-body.is-scrolled .topbar .icon-btn, body.is-scrolled .topbar .btn-sm { min-height: 40px; }
+.topbar-brand span, .topbar h1 { transition: color .25s ease; }
 
 /* 4. Retour en haut */
 .to-top { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 90;
@@ -1497,7 +1492,6 @@ html.intro-on, html.intro-on body { overflow: hidden; }
 
 /* Logo complet dans la barre du haut (mobile client) */
 .topbar-brand img { height: 44px; width: auto; }
-body.is-scrolled .topbar-brand img { height: 36px; width: auto; }
 .nav-btn[hidden] { display: none !important; }
 
 /* Cartes « Приведи друга » et « Подарочный баланс » : même famille que la carte de fidélité */
