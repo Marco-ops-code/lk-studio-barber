@@ -950,21 +950,25 @@ function renderOffers() {
   if (!section || !grid) return;
   const o = settings.offers || {};
   const cards = [];
+  // Bons détachables : valeur gravée à gauche, règle à droite, séparées par une ligne perforée
   if (o.firstVisit?.enabled) {
-    cards.push({ icon: 'gift', title: t('offerFirstTitle'), text: t('offerFirstText', money(o.firstVisit.amount)) });
+    cards.push({ value: `−${money(o.firstVisit.amount)}`, label: t('couponFirst'), title: t('offerFirstTitle'), text: t('couponFirstText') });
   }
   if (o.loyalty?.enabled) {
-    cards.push({ icon: 'award', title: t('offerLoyaltyTitle', o.loyalty.every, o.loyalty.percent), text: t('offerLoyaltyText', o.loyalty.every) });
+    cards.push({ value: `−${o.loyalty.percent}\u00a0%`, label: t('couponLoyalty', o.loyalty.every), title: t('couponLoyaltyTitle', o.loyalty.every), text: t('offerLoyaltyText', o.loyalty.every) });
   }
   if (o.referral?.enabled) {
-    cards.push({ icon: 'users', title: t('offerReferralTitle', o.referral.percent), text: t('offerReferralText') });
+    cards.push({ value: `−${o.referral.percent}\u00a0%`, label: t('couponReferral'), title: t('couponReferralTitle'), text: t('offerReferralText') });
   }
   section.hidden = cards.length === 0;
   if ($('referrerGroup')) $('referrerGroup').hidden = !o.referral?.enabled;
   grid.innerHTML = cards.map((c) => `
-    <div class="offer-card">
-      <div class="offer-icon" aria-hidden="true">${icon(c.icon, 22)}</div>
-      <div>
+    <div class="offer-card coupon">
+      <div class="coupon-stub" aria-hidden="true">
+        <span class="coupon-value">${esc(c.value)}</span>
+        <span class="coupon-label">${esc(c.label)}</span>
+      </div>
+      <div class="coupon-body">
         <div class="offer-title">${esc(c.title)}</div>
         <div class="offer-text small">${esc(c.text)}</div>
       </div>
