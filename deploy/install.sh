@@ -45,13 +45,27 @@ mkdir -p "$APP_DIR/storage" /var/backups/lk-studio
 
 say "4/8 Configuration (.env)"
 if [ ! -f "$APP_DIR/.env" ]; then
+  echo "Mot de passe admin : tapez-en un (12 caractères min.), ou appuyez sur Entrée pour en générer un solide."
   while :; do
-    read -r -s -p "Nouveau mot de passe admin (8 caractères min.) : " ADMIN_PW; echo
-    [ "${#ADMIN_PW}" -ge 8 ] && break
-    echo "Trop court."
+    read -r -s -p "Nouveau mot de passe admin : " ADMIN_PW; echo
+    if [ -z "$ADMIN_PW" ]; then
+      ADMIN_PW="$(tr -dc 'A-HJ-NP-Za-km-z2-9' < /dev/urandom | head -c 16 || true)"
+      printf '\n\033[1;32mMot de passe admin généré : %s\033[0m\n' "$ADMIN_PW"
+      echo "→ Notez-le MAINTENANT (gestionnaire de mots de passe). Il ne sera plus affiché."
+      read -r -p "Appuyez sur Entrée une fois noté… " _
+      break
+    fi
+    [ "${#ADMIN_PW}" -ge 12 ] && break
+    echo "Trop court (12 caractères minimum)."
   done
   read -r -p "Jeton du bot Telegram (Entrée pour passer) : " TG_TOKEN
   read -r -p "TELEGRAM_CHAT_ID (Entrée pour passer) : " TG_CHAT
+  echo "E-mails aux clients et au salon via Yandex Mail (voir deploy/DEPLOIEMENT.md) :"
+  read -r -p "Adresse Yandex d'envoi, ex. lkstudio@yandex.ru (Entrée pour passer) : " SMTP_USER
+  SMTP_PASS=""
+  if [ -n "$SMTP_USER" ]; then
+    read -r -s -p "Mot de passe d'application Yandex (pas celui du compte) : " SMTP_PASS; echo
+  fi
   umask 077
   cat > "$APP_DIR/.env" <<ENV
 PORT=$PORT
@@ -63,7 +77,18 @@ ADMIN_PASSWORD=$ADMIN_PW
 TELEGRAM_BOT_TOKEN=$TG_TOKEN
 TELEGRAM_CHAT_ID=$TG_CHAT
 ENV
-  unset ADMIN_PW
+  if [ -n "$SMTP_USER" ]; then
+    cat >> "$APP_DIR/.env" <<ENV
+SMTP_HOST=smtp.yandex.ru
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=$SMTP_USER
+SMTP_PASS=$SMTP_PASS
+SMTP_FROM=LK Studio <$SMTP_USER>
+ADMIN_EMAIL=$SMTP_USER
+ENV
+  fi
+  unset ADMIN_PW SMTP_PASS
 else
   echo ".env déjà présent : conservé."
 fi

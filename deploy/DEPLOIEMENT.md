@@ -1,32 +1,38 @@
 # Mettre LK Studio en ligne (serveur en Russie)
 
-Durée : environ 30 minutes. Coût : un petit VPS (quelques centaines de roubles par mois) + un nom de domaine `.ru` (par an).
+Durée : environ 30 minutes, **faisable depuis le téléphone**.
+Coût : un petit VPS (quelques centaines de roubles par mois) + un domaine `.ru` (par an).
+Le serveur doit être **en Russie** : les données des clients (noms, téléphones) doivent y rester (152-ФЗ, art. 18 п. 5).
 
-## 1. Louer le serveur
-Chez un hébergeur russe (Timeweb Cloud, Beget, …) :
-- **Ubuntu 24.04**, 1 à 2 Go de RAM, **centre de données en Russie** (Moscou ou Saint-Pétersbourg).
-- Notez l'**adresse IP** et le **mot de passe root** reçus par email.
+## 1. Louer le serveur (Timeweb Cloud conseillé : tout au même endroit)
+- Créez un compte sur timeweb.cloud, puis **Облачные серверы → Создать**.
+- Choisissez : **Ubuntu 24.04**, **Москва** ou **Санкт-Петербург**, **1 vCPU / 1–2 Go RAM**.
+- Une fois créé, notez l'**IP** du serveur. Le **mot de passe root** est dans la fiche du serveur.
 
 ## 2. Acheter le domaine et le relier au serveur
-- Achetez par ex. `lkstudio.ru` (chez l'hébergeur ou un registraire).
-- Dans la gestion DNS du domaine, créez deux enregistrements **A** :
-  - `@` → adresse IP du serveur
-  - `www` → adresse IP du serveur
-- Attendez 15 min à quelques heures (propagation).
+- Dans Timeweb : **Домены → Зарегистрировать**, par ex. `lkstudio.ru` (ou un autre nom libre).
+- Pour `.ru`, l'enregistrement demande une **vérification par Госуслуги** : faites-la tout de suite (elle peut prendre un peu de temps).
+- **DNS** du domaine : deux enregistrements **A** vers l'IP du serveur : `@` et `www`.
+  (Si domaine et serveur sont chez Timeweb, le panneau propose de le faire en un clic.)
+- La mise en service prend de 15 min à quelques heures.
 
 ## 3. Installer le site (une seule commande)
-Sous Windows, ouvrez l'invite de commandes :
-```bat
-ssh root@ADRESSE_IP
-```
-(répondez `yes`, puis collez le mot de passe root — il ne s'affiche pas, c'est normal)
+**Depuis le téléphone** : dans la fiche du serveur, ouvrez **Консоль** (console dans le navigateur), connectez-vous avec `root` et le mot de passe.
+Ou installez l'application **Termius** (Android / iPhone) → nouvel hôte : IP, utilisateur `root`, mot de passe.
+**Depuis un PC Windows** : `ssh root@ADRESSE_IP` dans l'invite de commandes.
 
-Puis sur le serveur :
+Puis collez :
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Marco-ops-code/lk-studio-barber/main/deploy/install.sh -o install.sh
 bash install.sh lkstudio.ru
 ```
-Le script demande : le **mot de passe admin**, le **jeton Telegram** et le **TELEGRAM_CHAT_ID** (les mêmes que dans votre `.env` sur le PC).
+(remplacez `lkstudio.ru` par votre domaine)
+
+Le script demande :
+1. le **mot de passe admin** : appuyez sur **Entrée** pour qu'il en génère un solide, **notez-le** (il ne s'affiche qu'une fois) ;
+2. le **jeton Telegram** et le **TELEGRAM_CHAT_ID** (Entrée pour passer) ;
+3. l'**adresse Yandex** et son **mot de passe d'application** pour les e-mails (Entrée pour passer).
+   Mot de passe d'application : Yandex ID → **Безопасность → Пароли приложений → Почта**.
 
 À la fin : `✔ Terminé : https://lkstudio.ru`
 
