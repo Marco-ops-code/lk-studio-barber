@@ -241,6 +241,16 @@ function sendIndex(req, res) {
 app.get('/', sendIndex);
 app.get('/index.html', sendIndex);
 app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '365d', immutable: true }));
+// Appli installable : bon type pour le manifeste, et le service worker toujours revérifié (mises à jour immédiates)
+app.use((req, res, next) => {
+  if (req.path === '/manifest.webmanifest') {
+    res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.end(fs.readFileSync(path.join(__dirname, 'public', 'manifest.webmanifest')));
+  }
+  if (req.path === '/sw.js') res.setHeader('Cache-Control', 'no-cache');
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 /* Photos de la galerie : stockées dans storage/gallery (hors git), servies sans exposer le reste du dossier. */

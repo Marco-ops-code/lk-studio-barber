@@ -3406,8 +3406,42 @@ function welcomeMessage() {
   return custom;
 }
 
+/* ── Appli installable (PWA) ── */
+let installPromptEvent = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function refreshInstallButton() {
+  const btn = $('installAppBtn');
+  if (!btn) return;
+  btn.hidden = isStandalone() || currentUser.isAdmin || !(installPromptEvent || isIOS());
+  if ($('installAppChip')) $('installAppChip').hidden = btn.hidden;
+}
+function initInstallApp() {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPromptEvent = e; refreshInstallButton(); });
+  window.addEventListener('appinstalled', () => { installPromptEvent = null; refreshInstallButton(); toast(t('installDone'), 'success'); });
+  $('installAppChip')?.addEventListener('click', () => $('installAppBtn')?.click());
+  $('installAppBtn')?.addEventListener('click', async () => {
+    closeSidebar();
+    if (installPromptEvent) {
+      installPromptEvent.prompt();
+      try { await installPromptEvent.userChoice; } catch { /* rien */ }
+      installPromptEvent = null;
+      refreshInstallButton();
+    } else {
+      $('installModal').hidden = false;
+    }
+  });
+  $('installCloseBtn')?.addEventListener('click', () => { $('installModal').hidden = true; });
+  $('installModal')?.addEventListener('click', (e) => { if (e.target.id === 'installModal') $('installModal').hidden = true; });
+  refreshInstallButton();
+}
+
 async function init() {
   window.LKi18n.applyI18n();
+  initInstallApp();
   if ($('openAppLink')) $('openAppLink').hidden = window.location.protocol !== 'file:';
   initTheme();
   setBookingStep(1);

@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0f0f0f" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="LK Studio" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <title>LK Studio BarberShop — мужские стрижки и борода в Волгограде, онлайн-запись</title>
   <meta name="description" content="LK Studio BarberShop, Волгоград, ул. Пушкина, 14: мужские стрижки и борода от 600 ₽. Онлайн-запись в пару кликов." />
   <!-- Aperçu des liens partagés (Telegram, WhatsApp, VK…) : __SITE_URL__ est remplacé par le serveur -->
@@ -70,6 +74,11 @@
         <button class="nav-btn" id="navGallery" data-scroll="gallerySection" type="button" hidden>
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>
           <span data-i18n="navGallery">Галерея</span>
+        </button>
+        <!-- Appli installable : Android = fenêtre d'installation du navigateur ; iPhone = mode d'emploi -->
+        <button class="nav-btn nav-install" id="installAppBtn" type="button" hidden>
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7m-3-3 3 3 3-3"/><path d="M10 18h4"/></svg>
+          <span data-i18n="installApp">Установить приложение</span>
         </button>
         <button class="nav-btn" data-panel="dashboard" data-admin type="button">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
@@ -186,6 +195,10 @@
               <div class="hx-bar-in">
                 <span id="scheduleHint" class="hx-bar-item"></span>
                 <div class="salon-info" id="salonInfo"></div>
+                <button type="button" class="hx-install" id="installAppChip" hidden>
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7m-3-3 3 3 3-3"/></svg>
+                  <span data-i18n="installChip">Приложение</span>
+                </button>
               </div>
             </div>
           </div>
@@ -888,6 +901,20 @@
       <p class="small confirm-sub" id="reschedSub"></p>
       <div id="reschedBody"></div>
       <button id="reschedCloseBtn" class="btn btn-secondary btn-block deposit-close" type="button" data-i18n="close">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- Installer l'appli sur iPhone / iPad (Safari n'a pas de bouton d'installation automatique) -->
+  <div id="installModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="installTitle" hidden>
+    <div class="modal confirm-modal install-modal animate-scale">
+      <img src="/assets/app-icon-192.png" alt="" width="72" height="72" class="install-icon" />
+      <h2 id="installTitle" class="confirm-title" data-i18n="installTitle">Приложение LK Studio</h2>
+      <ol class="install-steps">
+        <li data-i18n="installIos1">Нажмите «Поделиться» внизу экрана Safari</li>
+        <li data-i18n="installIos2">Выберите «На экран „Домой“»</li>
+        <li data-i18n="installIos3">Нажмите «Добавить» — иконка LK Studio появится на экране</li>
+      </ol>
+      <button id="installCloseBtn" class="btn btn-primary btn-block" type="button" data-i18n="installOk">Понятно</button>
     </div>
   </div>
 
