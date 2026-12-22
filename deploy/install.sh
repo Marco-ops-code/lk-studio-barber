@@ -15,6 +15,16 @@ PORT=3000
 
 say() { printf '\n\033[1;33m▶ %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31m✖ %s\033[0m\n' "$*" >&2; exit 1; }
+# Serveur neuf : Ubuntu installe souvent ses mises à jour au premier démarrage. On attend qu'il ait fini
+# (verrous apt/dpkg libres) au lieu d'échouer avec « Could not get lock ».
+wait_apt() {
+  local n=0
+  while fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1; do
+    [ $((n % 6)) -eq 0 ] && echo "Ubuntu termine ses mises à jour, patience…"
+    n=$((n + 1)); [ "$n" -gt 180 ] && die "Les mises à jour d'Ubuntu durent plus de 30 min : redémarrez le serveur puis relancez."
+    sleep 10
+  done
+}
 
 [ "$(id -u)" -eq 0 ] || die "Lancez ce script en root (ou avec sudo)."
 [ -n "$DOMAIN" ] || die "Indiquez le domaine : bash install.sh lkstudio.ru"
@@ -22,12 +32,15 @@ echo "$DOMAIN" | grep -Eq '^[a-z0-9.-]+\.[a-z]{2,}$' || die "Domaine invalide : 
 
 say "1/8 Paquets système"
 export DEBIAN_FRONTEND=noninteractive
+wait_apt
 apt-get update -y
 apt-get install -y curl git nginx certbot python3-certbot-nginx ufw ca-certificates
 
 say "2/8 Node.js 22"
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 18 ]; then
+  wait_apt
   curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  wait_apt
   apt-get install -y nodejs
 fi
 node -v
