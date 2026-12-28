@@ -513,8 +513,8 @@ button.step-item.step-service { background: none; border: 0; color: inherit; fon
   border: 2px solid #0d0d0d; pointer-events: none;
 }
 .menu-dot[hidden] { display: none; }
-.menu-dot.later { background: var(--primary); }
-.menu-dot.soon { background: #f59e0b; }
+.menu-dot.later { background: #22c55e; }
+.menu-dot.soon { background: #eab308; }
 .menu-dot.urgent { background: #ef4444; animation: menuDotPulse 1.6s ease-out infinite; }
 @keyframes menuDotPulse {
   0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .55); }
@@ -525,17 +525,29 @@ button.step-item.step-service { background: none; border: 0; color: inherit; fon
 body.is-admin .menu-dot, body.is-admin #myBookingCard { display: none !important; }
 .sidebar { overflow-y: auto; overscroll-behavior: contain; }
 .sidebar.has-booking .brand-logo { max-width: 110px !important; margin-inline: auto; }
+/* Menu client un peu plus large : le tableau du rendez-vous respire */
+body:not(.is-admin) .sidebar { width: min(320px, 88vw); }
 .sidebar-booking {
   margin: 6px 0 14px; padding: 14px 12px; border-radius: var(--radius);
   border: 1px solid rgba(212, 175, 55, .4); background: rgba(212, 175, 55, .05);
 }
 .sidebar-booking[hidden] { display: none; }
 .sidebar-booking .card-title { font-size: 1rem; margin: 0 0 10px; }
-.sidebar-booking .mb-item { padding: 12px; }
+.sidebar-booking .mb-item { display: block; padding: 12px; }
+.mb-head { display: flex; align-items: center; justify-content: space-between; }
+.mb-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 8px 0 12px; font-size: .86rem; }
+.mb-table th { width: 44%; text-align: left; font-weight: 500; color: var(--text-muted); padding: 7px 10px 7px 0; vertical-align: top; }
+.mb-table td { text-align: right; padding: 7px 0; overflow-wrap: break-word; hyphens: manual; }
+.mb-table tr + tr th, .mb-table tr + tr td { border-top: 1px solid var(--border); }
+.mb-table td::first-letter { text-transform: uppercase; }
+.mb-table .mb-status { font-size: inherit; }
+.mb-table .mb-deadline { color: #ef4444; }
+[data-theme="light"] .mb-table .mb-deadline { color: #dc2626; }
+.mb-rel { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, currentColor 12%, transparent); }
 .mb-rel { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; font-weight: 700; }
 .mb-rel::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
-.mb-rel.later { color: var(--primary-text); }
-.mb-rel.soon { color: #f59e0b; }
+.mb-rel.later { color: #22c55e; }
+.mb-rel.soon { color: #eab308; }
 .mb-rel.urgent { color: #ef4444; }
 
 /* ── UI 3 : carte « Моя запись » ── */
@@ -1939,5 +1951,6 @@ body:not(.is-admin):not(.is-scrolled) .topbar .lang-toggle { color: #f5ecd2; bac
   font: inherit; font-size: .82rem; font-weight: 600; color: #f7ecc8; background: rgba(212, 175, 55, .14); border: 1px solid rgba(212, 175, 55, .45); }
 .hx-install:hover { background: rgba(212, 175, 55, .24); }
 .hx-install[hidden] { display: none; }
-[data-theme="light"] .mb-rel.soon { color: #b45309; }
+[data-theme="light"] .mb-rel.later { color: #15803d; }
+[data-theme="light"] .mb-rel.soon { color: #a16207; }
 [data-theme="light"] .mb-rel.urgent { color: #dc2626; }

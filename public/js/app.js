@@ -2012,7 +2012,7 @@ async function handleCancel(id) {
 
 /* Rappel du rendez-vous : couleur selon l'urgence.
    urgent (rouge, pulse) : acompte à envoyer, ou rendez-vous dans 2 h au plus
-   soon (orange) : dans 24 h au plus · later (doré) : plus tard */
+   soon (jaune) : dans 24 h au plus · later (vert) : plus tard */
 const URGENCY_RANK = { later: 1, soon: 2, urgent: 3 };
 function bookingStart(b) { return new Date(`${b.date}T${b.time}:00`); }
 function urgencyOf(b) {
@@ -2031,6 +2031,12 @@ function relTimeLabel(b) {
   const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const days = Math.round((day(bookingStart(b)) - day(new Date())) / 864e5);
   return days === 0 ? rtf.format(Math.round(min / 60), 'hour') : rtf.format(days, 'day');
+}
+/* Date courte pour le tableau du menu : « вт, 29 декабря » */
+function shortDateLabel(iso) {
+  const lang = window.LKi18n?.getLang?.() || 'ru';
+  const locale = { ru: 'ru-RU', en: 'en-GB', fr: 'fr-FR' }[lang] || 'ru-RU';
+  return new Date(`${iso}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'long' });
 }
 /* Point sur le bouton ☰ : il y a un rendez-vous, et sa couleur dit s'il approche. */
 function updateMenuDot(mine) {
@@ -2075,19 +2081,22 @@ function checkCancelButton() {
     let status;
     if (b.status === 'confirmed') status = `<span class="mb-status ok">${t('statusConfirmed')}</span>`;
     else if (b.clientPaidAt) status = `<span class="mb-status wait">${t('statusPaidReported')}</span>`;
-    else status = `<span class="mb-status todo">${t('statusPending')}${b.pendingUntil ? ' · ' + t('payUntil', timeHM(b.pendingUntil)) : ''}</span>`;
+    else status = `<span class="mb-status todo">${t('statusPending')}</span>`;
     const rest = b.subscription ? null : b.total != null ? Math.max(0, b.total - deposit - (Number(b.creditUsed) || 0)) : null;
     const showDetails = b.status === 'pending' && settings.paymentMode === 'manual';
+    const row = (label, value) => `<tr><th scope="row">${label}</th><td>${value}</td></tr>`;
     return `
       <div class="mb-item" data-id="${esc(b.id)}">
-        <div class="mb-main">
-          <div class="mb-when">${esc(formatDateFR(b.date))} · <strong>${esc(b.time)}</strong></div>
-          ${name ? `<div class="mb-service">${esc(name)}</div>` : ''}
-          <span class="mb-rel ${urgencyOf(b)}">${esc(relTimeLabel(b))}</span>
-          ${status}
-          ${rest != null ? `<div class="mb-rest small">${t('atSalonShort', money(rest))}</div>` : ''}
-          ${b.subscription ? `<div class="mb-rest small mb-sub">${icon('ticket', 14)} ${t('bySubscription')}</div>` : ''}
-        </div>
+        <div class="mb-head"><span class="mb-rel ${urgencyOf(b)}">${esc(relTimeLabel(b))}</span></div>
+        <table class="mb-table"><tbody>
+          ${row(t('date'), esc(shortDateLabel(b.date)))}
+          ${row(t('time'), `<strong>${esc(b.time)}</strong>`)}
+          ${name ? row(t('service'), esc(name)) : ''}
+          ${row(t('mbStatus'), status)}
+          ${b.status === 'pending' && !b.clientPaidAt && b.pendingUntil ? row(t('mbPayBy'), `<strong class="mb-deadline">${esc(timeHM(b.pendingUntil))}</strong>`) : ''}
+          ${rest != null ? row(t('mbAtSalon'), esc(money(rest))) : ''}
+          ${b.subscription ? row(t('mbAtSalon'), `${icon('ticket', 14)} ${t('bySubscription')}`) : ''}
+        </tbody></table>
         <div class="mb-actions">
           ${showDetails ? `<button type="button" class="btn btn-primary btn-sm js-details">${t('showDetails')}</button>` : ''}
           ${canReschedule(b) ? `<button type="button" class="btn btn-secondary btn-sm js-resched">${t('reschedule')}</button>` : ''}
