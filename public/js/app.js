@@ -450,6 +450,8 @@ const ICONS = {
   ticket: '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
   share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
   wallet: '<rect x="3.5" y="6" width="17" height="13" rx="2"/><path d="M3.5 10h17M16 14.5h1.5"/>',
+  chat: '<path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.4-4A8 8 0 1 1 20 11.5z"/><path d="M9 11.5h.01M12 11.5h.01M15 11.5h.01"/>',
+  send: '<path d="M21 3 3 10.5l7 2.5 2.5 7L21 3z"/><path d="m10 13 4.5-4.5"/>',
 };
 function icon(name, size = 18) {
   return `<svg class="ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -861,12 +863,13 @@ function renderShowcase() {
 
   const buttons = [];
   const mapUrl = settings.mapUrl || (address ? 'https://yandex.ru/maps/?text=' + encodeURIComponent('LK Studio ' + address) : '');
-  if (mapUrl) buttons.push(`<a class="btn btn-secondary btn-sm" href="${esc(mapUrl)}" target="_blank" rel="noopener">${icon('map')}${t('openMap')}</a>`);
-  if (tel) buttons.push(`<a class="btn btn-secondary btn-sm" href="tel:${tel}">${icon('phone')}${t('callUs')}</a>`);
+  // Chaque canal dans sa couleur, pour être reconnu d'un coup d'œil.
+  if (tel) buttons.push(`<a class="btn btn-sm btn-brand brand-call" href="tel:${tel}">${icon('phone')}${t('callUs')}</a>`);
   const so = settings.socials || {};
-  if (so.telegram) buttons.push(`<a class="btn btn-ghost btn-sm" href="${esc(so.telegram)}" target="_blank" rel="noopener">Telegram</a>`);
-  if (so.vk) buttons.push(`<a class="btn btn-ghost btn-sm" href="${esc(so.vk)}" target="_blank" rel="noopener">ВКонтакте</a>`);
-  if (so.whatsapp) buttons.push(`<a class="btn btn-ghost btn-sm" href="${esc(so.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>`);
+  if (so.whatsapp) buttons.push(`<a class="btn btn-sm btn-brand brand-wa" href="${esc(so.whatsapp)}" target="_blank" rel="noopener">${icon('chat')}WhatsApp</a>`);
+  if (so.telegram) buttons.push(`<a class="btn btn-sm btn-brand brand-tg" href="${esc(so.telegram)}" target="_blank" rel="noopener">${icon('send')}Telegram</a>`);
+  if (so.vk) buttons.push(`<a class="btn btn-sm btn-brand brand-vk" href="${esc(so.vk)}" target="_blank" rel="noopener"><span class="brand-vk-mark" aria-hidden="true">VK</span>ВКонтакте</a>`);
+  if (mapUrl) buttons.push(`<a class="btn btn-sm btn-brand brand-map" href="${esc(mapUrl)}" target="_blank" rel="noopener">${icon('map')}${t('openMap')}</a>`);
 
   $('contactContent').innerHTML = rows.join('') + (buttons.length ? `<div class="contact-actions">${buttons.join('')}</div>` : '');
 }
