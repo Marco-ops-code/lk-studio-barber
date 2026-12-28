@@ -1989,3 +1989,12 @@ body:not(.is-admin):not(.is-scrolled) .topbar .lang-toggle { color: #f5ecd2; bac
 :is([data-theme="dark"], html:not([data-theme])) #panel-reserve > .card,
 :is([data-theme="dark"], html:not([data-theme])) #panel-reserve > section { margin-bottom: 14px; }
 :is([data-theme="dark"], html:not([data-theme])) .card-title { margin-bottom: 12px; }
+
+/* « Мои бонусы » sans bloc : les cartes respirent directement sous l'en-tête */
+#mySpaceCard.card, :is([data-theme="dark"], html:not([data-theme])) #mySpaceCard.card {
+  background: none; border: 0; box-shadow: none; padding: 0; border-radius: 0;
+  -webkit-backdrop-filter: none; backdrop-filter: none; overflow: visible;
+}
+#mySpaceCard.card::before { display: none; }
+#mySpaceCard { margin-top: 28px; margin-bottom: 30px !important; }
+#mySpaceCard .card-title { margin: 0 0 14px; }
