@@ -450,9 +450,18 @@ const ICONS = {
   ticket: '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
   share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
   wallet: '<rect x="3.5" y="6" width="17" height="13" rx="2"/><path d="M3.5 10h17M16 14.5h1.5"/>',
-  chat: '<path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.4-4A8 8 0 1 1 20 11.5z"/><path d="M9 11.5h.01M12 11.5h.01M15 11.5h.01"/>',
-  send: '<path d="M21 3 3 10.5l7 2.5 2.5 7L21 3z"/><path d="m10 13 4.5-4.5"/>',
 };
+/* Logos des services (Font Awesome Free 7.3.1, icônes sous licence CC BY 4.0 — https://fontawesome.com/license/free,
+   © Fonticons, Inc.). Les marques appartiennent à leurs propriétaires ; utilisées seulement pour les liens de contact. */
+const BRAND_ICONS = {
+  whatsapp: ['0 0 448 512', 'M380.9 97.1c-41.9-42-97.7-65.1-157-65.1-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480 117.7 449.1c32.4 17.7 68.9 27 106.1 27l.1 0c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3 18.6-68.1-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1s56.2 81.2 56.1 130.5c0 101.8-84.9 184.6-186.6 184.6zM325.1 300.5c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8s-14.3 18-17.6 21.8c-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7 .9-6.9-.5-9.7s-12.5-30.1-17.1-41.2c-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2s-9.7 1.4-14.8 6.9c-5.1 5.6-19.4 19-19.4 46.3s19.9 53.7 22.6 57.4c2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4s4.6-24.1 3.2-26.4c-1.3-2.5-5-3.9-10.5-6.6z'],
+  telegram: ['0 0 512 512', 'M256 8a248 248 0 1 0 0 496 248 248 0 1 0 0-496zM371 176.7c-3.7 39.2-19.9 134.4-28.1 178.3-3.5 18.6-10.3 24.8-16.9 25.4-14.4 1.3-25.3-9.5-39.3-18.7-21.8-14.3-34.2-23.2-55.3-37.2-24.5-16.1-8.6-25 5.3-39.5 3.7-3.8 67.1-61.5 68.3-66.7 .2-.7 .3-3.1-1.2-4.4s-3.6-.8-5.1-.5c-2.2 .5-37.1 23.5-104.6 69.1-9.9 6.8-18.9 10.1-26.9 9.9-8.9-.2-25.9-5-38.6-9.1-15.5-5-27.9-7.7-26.8-16.3 .6-4.5 6.7-9 18.4-13.7 72.3-31.5 120.5-52.3 144.6-62.3 68.9-28.6 83.2-33.6 92.5-33.8 2.1 0 6.6 .5 9.6 2.9 2 1.7 3.2 4.1 3.5 6.7 .5 3.2 .6 6.5 .4 9.8z'],
+  vk: ['0 0 448 512', 'M31.5 63.5C0 95 0 145.7 0 247L0 265C0 366.3 0 417 31.5 448.5S113.7 480 215 480l17.9 0c101.4 0 152.1 0 183.5-31.5S448 366.3 448 265l0-17.9c0-101.4 0-152.1-31.5-183.5S334.3 32 233 32L215 32C113.7 32 63 32 31.5 63.5zM75.6 168.3l51.1 0c1.7 85.5 39.4 121.7 69.3 129.2l0-129.2 48.2 0 0 73.7c29.5-3.2 60.5-36.8 70.9-73.7l48.2 0c-3.9 19.2-11.8 37.3-23.1 53.3s-25.7 29.5-42.5 39.6c18.7 9.3 35.2 22.4 48.4 38.5s22.9 34.9 28.3 55l-53 0c-4.9-17.5-14.8-33.1-28.6-45s-30.7-19.4-48.7-21.6l0 66.6-5.8 0c-102.1 0-160.3-70-162.8-186.5z'],
+};
+function brandIcon(name, size = 20) {
+  const [vb, d] = BRAND_ICONS[name];
+  return `<svg class="ico ico-brand" viewBox="${vb}" width="${size}" height="${size}" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
+}
 function icon(name, size = 18) {
   return `<svg class="ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 }
@@ -866,9 +875,9 @@ function renderShowcase() {
   // Chaque canal dans sa couleur, pour être reconnu d'un coup d'œil.
   if (tel) buttons.push(`<a class="btn btn-sm btn-brand brand-call" href="tel:${tel}">${icon('phone')}${t('callUs')}</a>`);
   const so = settings.socials || {};
-  if (so.whatsapp) buttons.push(`<a class="btn btn-sm btn-brand brand-wa" href="${esc(so.whatsapp)}" target="_blank" rel="noopener">${icon('chat')}WhatsApp</a>`);
-  if (so.telegram) buttons.push(`<a class="btn btn-sm btn-brand brand-tg" href="${esc(so.telegram)}" target="_blank" rel="noopener">${icon('send')}Telegram</a>`);
-  if (so.vk) buttons.push(`<a class="btn btn-sm btn-brand brand-vk" href="${esc(so.vk)}" target="_blank" rel="noopener"><span class="brand-vk-mark" aria-hidden="true">VK</span>ВКонтакте</a>`);
+  if (so.whatsapp) buttons.push(`<a class="btn btn-sm btn-brand brand-wa" href="${esc(so.whatsapp)}" target="_blank" rel="noopener">${brandIcon('whatsapp')}WhatsApp</a>`);
+  if (so.telegram) buttons.push(`<a class="btn btn-sm btn-brand brand-tg" href="${esc(so.telegram)}" target="_blank" rel="noopener">${brandIcon('telegram')}Telegram</a>`);
+  if (so.vk) buttons.push(`<a class="btn btn-sm btn-brand brand-vk" href="${esc(so.vk)}" target="_blank" rel="noopener">${brandIcon('vk')}ВКонтакте</a>`);
   if (mapUrl) buttons.push(`<a class="btn btn-sm btn-brand brand-map" href="${esc(mapUrl)}" target="_blank" rel="noopener">${icon('map')}${t('openMap')}</a>`);
 
   $('contactContent').innerHTML = rows.join('') + (buttons.length ? `<div class="contact-actions">${buttons.join('')}</div>` : '');
