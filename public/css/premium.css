@@ -1970,3 +1970,22 @@ body:not(.is-admin):not(.is-scrolled) .topbar .lang-toggle { color: #f5ecd2; bac
 .contact-actions .btn-brand { justify-content: center; }
 .contact-actions .btn-brand .ico { color: inherit !important; stroke: currentColor; }
 .contact-actions .brand-map { grid-column: 1 / -1; }
+
+/* ── Thème sombre : blocs pleins et compacts (plus d'effet verre) ── */
+:is([data-theme="dark"], html:not([data-theme])) :is(.card, .stat-card) {
+  background: #151413;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, .07);
+  box-shadow: 0 6px 18px -12px rgba(0, 0, 0, .7);
+  padding: 16px;
+  border-radius: 16px;
+}
+:is([data-theme="dark"], html:not([data-theme])) .card::before { display: none; }
+:is([data-theme="dark"], html:not([data-theme])) .card:hover { box-shadow: 0 6px 18px -12px rgba(0, 0, 0, .7); }
+:is([data-theme="dark"], html:not([data-theme])) :is(.service-card, .offer-card, .contact-row, .recap, .recap-full, .slot, .calendar td.open-day, .consent-check) {
+  background: #1c1b19;
+}
+:is([data-theme="dark"], html:not([data-theme])) .contact-row { background: transparent; }
+:is([data-theme="dark"], html:not([data-theme])) #panel-reserve > .card,
+:is([data-theme="dark"], html:not([data-theme])) #panel-reserve > section { margin-bottom: 14px; }
+:is([data-theme="dark"], html:not([data-theme])) .card-title { margin-bottom: 12px; }

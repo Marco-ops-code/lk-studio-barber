@@ -8,7 +8,7 @@
     "cycleAnchor": null,
     "openingHour": 9,
     "closingHour": 22,
-    "slotIntervalMin": 30,
+    "slotIntervalMin": 45,
     "pendingTimeoutSec": 900,
     "depositAmount": 300,
     "adminComment": "",
@@ -20,7 +20,7 @@
         "id": "s1",
         "name": "Мужская стрижка",
         "price": 900,
-        "duration": 30,
+        "duration": 45,
         "description": "Классика, фейд или переход",
         "fr": {
           "name": "Coupe homme",
@@ -44,21 +44,6 @@
         "en": {
           "name": "Beard",
           "description": "Shaping, lines and finish"
-        }
-      },
-      {
-        "id": "s3",
-        "name": "Стрижка + борода",
-        "price": 1500,
-        "duration": 50,
-        "description": "Стрижка и борода за один визит",
-        "fr": {
-          "name": "Coupe + barbe",
-          "description": "Coupe et barbe en une seule visite"
-        },
-        "en": {
-          "name": "Haircut + beard",
-          "description": "Haircut and beard in one visit"
         }
       }
     ],
