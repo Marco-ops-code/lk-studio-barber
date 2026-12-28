@@ -851,6 +851,9 @@ body:not(.is-admin) .topbar-eyebrow { display: none; }
   .legal-footer [data-i18n-html="legalFooter"] { display: flex; flex-direction: column; align-items: center; }
   .legal-footer .sep, .legal-footer .staff-sep { display: none; }
   .legal-footer a, .legal-footer .link-btn { display: block; padding: 11px 12px; margin: 0; min-height: 44px; box-sizing: border-box; }
+  /* Accès admin bien à l'écart des liens clients, pour ne pas l'ouvrir par erreur */
+  .legal-footer #footerStaffLogin { margin-top: 36px; font-size: 0.9em; opacity: 0.75; position: relative; }
+  .legal-footer #footerStaffLogin::before { content: ""; position: absolute; top: -18px; left: 50%; width: 48px; height: 1px; margin-left: -24px; background: currentColor; opacity: 0.35; }
   /* Calendrier : un peu moins de marge dans la carte pour élargir les cases */
   /* La grille déborde un peu sur la marge de la carte : cases plus larges, texte au-dessus bien aligné */
   #calendarCard .calendar-scroll { margin-inline: -14px; }
