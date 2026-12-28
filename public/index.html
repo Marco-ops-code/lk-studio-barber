@@ -65,6 +65,12 @@
         <img src="/assets/logo-full-tricolor.webp" alt="LK Studio BarberShop" class="brand-logo logo-for-light" width="200" height="165" />
       </div>
 
+      <!-- « Моя запись » dans le menu ☰ : uniquement si le client a une réservation à venir -->
+      <section class="sidebar-booking my-booking" id="myBookingCard" aria-labelledby="myBookingTitle" hidden>
+        <h3 class="card-title" id="myBookingTitle" data-i18n="myBooking">Моя запись</h3>
+        <div id="myBookingList" class="my-booking-list"></div>
+      </section>
+
       <nav class="sidebar-nav" aria-label="Navigation principale">
         <button class="nav-btn active" data-panel="reserve" type="button">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -119,6 +125,7 @@
         <div class="topbar-left">
           <button id="menuToggle" class="icon-btn menu-btn" type="button" aria-label="Menu">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            <span class="menu-dot" id="menuDot" aria-hidden="true" hidden></span>
           </button>
           <!-- Mobile (clients) : logo + nom du salon à la place d'un titre coupé -->
           <a class="topbar-brand" href="/" aria-label="LK Studio BarberShop">
@@ -201,12 +208,6 @@
                 </button>
               </div>
             </div>
-          </div>
-
-          <!-- « Моя запись » : uniquement si le client a une réservation à venir -->
-          <div class="card my-booking animate-in" id="myBookingCard" hidden>
-            <h3 class="card-title" id="myBookingTitle" data-i18n="myBooking">Моя запись</h3>
-            <div id="myBookingList" class="my-booking-list"></div>
           </div>
 
           <!-- « Мои бонусы » : abonnement, carte de fidélité à tampons, bonus parrainage, avoir (client connu sur cet appareil) -->

@@ -2010,6 +2010,44 @@ async function handleCancel(id) {
   }
 }
 
+/* Rappel du rendez-vous : couleur selon l'urgence.
+   urgent (rouge, pulse) : acompte à envoyer, ou rendez-vous dans 2 h au plus
+   soon (orange) : dans 24 h au plus · later (doré) : plus tard */
+const URGENCY_RANK = { later: 1, soon: 2, urgent: 3 };
+function bookingStart(b) { return new Date(`${b.date}T${b.time}:00`); }
+function urgencyOf(b) {
+  if (b.status === 'pending' && !b.clientPaidAt) return 'urgent';
+  const min = (bookingStart(b) - Date.now()) / 60000;
+  if (min <= 120) return 'urgent';
+  if (min <= 1440) return 'soon';
+  return 'later';
+}
+function relTimeLabel(b) {
+  const lang = window.LKi18n?.getLang?.() || 'ru';
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
+  const min = Math.round((bookingStart(b) - Date.now()) / 60000);
+  if (min < 60) return rtf.format(Math.max(1, min), 'minute');
+  if (min < 12 * 60) return rtf.format(Math.round(min / 60), 'hour');
+  const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((day(bookingStart(b)) - day(new Date())) / 864e5);
+  return days === 0 ? rtf.format(Math.round(min / 60), 'hour') : rtf.format(days, 'day');
+}
+/* Point sur le bouton ☰ : il y a un rendez-vous, et sa couleur dit s'il approche. */
+function updateMenuDot(mine) {
+  const dot = $('menuDot');
+  if (!dot) return;
+  const list = mine || (currentUser?.isAdmin ? [] : myUpcomingBookings());
+  if (!list.length) {
+    dot.hidden = true;
+    $('menuToggle')?.setAttribute('aria-label', 'Menu');
+    return;
+  }
+  const level = list.map(urgencyOf).sort((a, c) => URGENCY_RANK[c] - URGENCY_RANK[a])[0];
+  dot.className = `menu-dot ${level}`;
+  dot.hidden = false;
+  $('menuToggle')?.setAttribute('aria-label', t('menuWithBooking'));
+}
+
 /* Réservations à venir du client (sur cet appareil). */
 function myUpcomingBookings() {
   const now = new Date();
@@ -2023,8 +2061,10 @@ function myUpcomingBookings() {
 function checkCancelButton() {
   const card = $('myBookingCard');
   if (!card) return;
-  const mine = myUpcomingBookings();
+  const mine = currentUser?.isAdmin ? [] : myUpcomingBookings();
   card.hidden = mine.length === 0;
+  $('sidebar')?.classList.toggle('has-booking', mine.length > 0);
+  updateMenuDot(mine);
   if (!mine.length) return;
   $('myBookingTitle').textContent = mine.length > 1 ? t('myBookings') : t('myBooking');
   const deposit = Number(settings.depositAmount) || 0;
@@ -2043,6 +2083,7 @@ function checkCancelButton() {
         <div class="mb-main">
           <div class="mb-when">${esc(formatDateFR(b.date))} · <strong>${esc(b.time)}</strong></div>
           ${name ? `<div class="mb-service">${esc(name)}</div>` : ''}
+          <span class="mb-rel ${urgencyOf(b)}">${esc(relTimeLabel(b))}</span>
           ${status}
           ${rest != null ? `<div class="mb-rest small">${t('atSalonShort', money(rest))}</div>` : ''}
           ${b.subscription ? `<div class="mb-rest small mb-sub">${icon('ticket', 14)} ${t('bySubscription')}</div>` : ''}
@@ -2057,9 +2098,9 @@ function checkCancelButton() {
 
   $('myBookingList').querySelectorAll('.mb-item').forEach((el) => {
     const b = mine.find((x) => x.id === el.dataset.id);
-    el.querySelector('.js-details')?.addEventListener('click', () => showDepositModal(b));
+    el.querySelector('.js-details')?.addEventListener('click', () => { closeSidebar(); showDepositModal(b); });
     el.querySelector('.js-cancel')?.addEventListener('click', () => handleCancel(b.id));
-    el.querySelector('.js-resched')?.addEventListener('click', () => openReschedule(b));
+    el.querySelector('.js-resched')?.addEventListener('click', () => { closeSidebar(); openReschedule(b); });
   });
 }
 
@@ -2126,6 +2167,13 @@ function closeDepositModal() {
   if (depositResetOnClose) resetBooking();
   depositResetOnClose = false;
   checkCancelButton();
+  // Première réservation sur cet appareil : on montre où la retrouver.
+  try {
+    if (!$('myBookingCard').hidden && !localStorage.getItem('lk_menu_hint')) {
+      localStorage.setItem('lk_menu_hint', '1');
+      toast(t('bookingInMenu'), 'info');
+    }
+  } catch { /* stockage indisponible */ }
 }
 
 async function copyText(text) {
@@ -3454,6 +3502,10 @@ async function init() {
   });
 
   $('menuToggle')?.addEventListener('click', openSidebar);
+  setInterval(() => {
+    if ($('sidebar')?.classList.contains('open')) updateMenuDot();
+    else checkCancelButton();
+  }, 60000);
   $('sidebarBackdrop')?.addEventListener('click', closeSidebar);
   $('themeToggle')?.addEventListener('click', toggleTheme);
   $('prevMonth')?.addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() - 1); renderCalendar(); });
