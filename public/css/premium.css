@@ -1965,7 +1965,7 @@ body:not(.is-admin):not(.is-scrolled) .topbar .lang-toggle { color: #f5ecd2; bac
 }
 :is([data-theme="dark"], html:not([data-theme])) .card::before { display: none; }
 :is([data-theme="dark"], html:not([data-theme])) .card:hover { box-shadow: 0 6px 18px -12px rgba(0, 0, 0, .7); }
-:is([data-theme="dark"], html:not([data-theme])) :is(.service-card, .offer-card, .contact-row, .recap, .recap-full, .slot, .calendar td.open-day, .consent-check) {
+:is([data-theme="dark"], html:not([data-theme])) :is(.service-card, .offer-card, .contact-row, .recap, .recap-full, .slot, .calendar td.open-day, .consent-check):not(.selected) {
   background: #1c1b19;
 }
 :is([data-theme="dark"], html:not([data-theme])) .contact-row { background: transparent; }
