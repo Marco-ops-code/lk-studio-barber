@@ -351,6 +351,8 @@ body::before {
 .deposit-deadline { margin: -4px 0 14px; color: var(--warning); }
 .deposit-deadline.is-paid { color: var(--success); }
 .deposit-close { margin-top: 8px; }
+.deposit-cancel { display: block; margin: 14px auto 0; min-height: 44px; padding: 10px 16px; font-size: 0.9em; opacity: 0.8; }
+.deposit-cancel[hidden] { display: none; }
 
 .sbp-row strong { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .sbp-number { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }

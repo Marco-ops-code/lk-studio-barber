@@ -1992,7 +1992,7 @@ async function handleCancel(id) {
   } else if (atStake > 0) {
     question = inTime ? t('cancelInTime', money(atStake)) : t('cancelLate', t('cutoffLabel', cancelCutoff()), money(atStake));
   }
-  if (!confirmAction(question)) return;
+  if (!confirmAction(question)) return false;
 
   try {
     const r = await api('/api/cancel-booking', {
@@ -2004,6 +2004,7 @@ async function handleCancel(id) {
     else if (r.depositLost > 0) toast(t('cancelledLost'), 'info');
     else toast(t('cancelled'), 'success');
     await loadAll();
+    return true;
   } catch (e) {
     toast(t('cancelError'), 'error');
   }
@@ -2109,6 +2110,8 @@ function renderDepositModal() {
   $('depositDeadline').textContent = paid ? t('paidWaiting') : (b.pendingUntil ? t('payBefore', timeHM(b.pendingUntil)) : '');
   $('depositDeadline').classList.toggle('is-paid', paid);
   $('depositPaidBtn').hidden = paid;
+  // Le client peut renoncer tant que le salon n'a pas confirmé (sans payer ou après avoir signalé le virement).
+  if ($('depositCancelBtn')) $('depositCancelBtn').hidden = !b.id || (b.status && b.status !== 'pending');
 }
 
 function showDepositModal(booking, { resetOnClose = false } = {}) {
@@ -3519,6 +3522,9 @@ async function init() {
   $('adminPassword')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleAdminLogin(); });
   $('depositPaidBtn')?.addEventListener('click', handleMarkPaid);
   $('depositCloseBtn')?.addEventListener('click', closeDepositModal);
+  $('depositCancelBtn')?.addEventListener('click', async () => {
+    if (depositBooking && await handleCancel(depositBooking.id)) closeDepositModal();
+  });
   initLangMenu();
   $('addClosureBtn')?.addEventListener('click', () => addClosure($('closureFrom').value, $('closureTo').value, $('closureReason').value, $('closureMessage').value.trim()));
   $('closeTodayBtn')?.addEventListener('click', () => {
