@@ -133,8 +133,18 @@ function resolveReferrer(store, raw) {
   return normalizePhone(v) || null;
 }
 
+// Écriture sûre : fichier temporaire écrit en entier et forcé sur le disque, puis remplacement
+// atomique. Une coupure (panne, redémarrage) ne peut plus laisser un fichier à moitié écrit.
 function writeStore(data) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+  const tmp = `${DATA_FILE}.${process.pid}.tmp`;
+  const fd = fs.openSync(tmp, 'w', 0o600);
+  try {
+    fs.writeSync(fd, JSON.stringify(data, null, 2), null, 'utf8');
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(tmp, DATA_FILE);
 }
 
 function purgeExpiredPending(store) {
@@ -233,11 +243,60 @@ function siteUrl(req) {
   const https = fwd === 'https' || (!fwd && req.socket && req.socket.encrypted);
   return `${https ? 'https' : 'http'}://${host}`;
 }
+// Fiche « salon de coiffure » lisible par Yandex et Google (schema.org), tirée des réglages
+function salonJsonLd(base) {
+  const st = readStore().settings || {};
+  const services = (st.services || []).filter((x) => x && x.name && Number(x.price) > 0);
+  const prices = services.map((x) => Number(x.price));
+  const so = st.socials || {};
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': 'HairSalon',
+    name: 'LK Studio BarberShop',
+    url: `${base}/`,
+    image: `${base}/assets/og-image.jpg`,
+    logo: `${base}/assets/app-icon-512.png`,
+    telephone: st.salonPhone || undefined,
+    address: st.salonAddress ? {
+      '@type': 'PostalAddress',
+      streetAddress: String(st.salonAddress).replace(/^\s*Волгоград,?\s*/i, ''),
+      addressLocality: 'Волгоград',
+      addressCountry: 'RU',
+    } : undefined,
+    priceRange: prices.length ? `${Math.min(...prices)}–${Math.max(...prices)} ₽` : undefined,
+    currenciesAccepted: 'RUB',
+    sameAs: [so.telegram, so.vk, so.whatsapp].filter(Boolean),
+    makesOffer: services.map((x) => ({
+      '@type': 'Offer',
+      price: Number(x.price),
+      priceCurrency: 'RUB',
+      itemOffered: { '@type': 'Service', name: x.name },
+    })),
+  };
+  // « < » échappé : le contenu ne peut pas fermer la balise <script> (sécurité)
+  return `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
+}
 function sendIndex(req, res) {
   if (!indexTemplate || process.env.NODE_ENV !== 'production') indexTemplate = fs.readFileSync(INDEX_FILE, 'utf8');
+  const base = siteUrl(req);
+  let ld = '';
+  try { ld = salonJsonLd(base); } catch { /* la page reste servie même si la fiche échoue */ }
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.end(indexTemplate.replace(/__SITE_URL__/g, siteUrl(req)));
+  res.end(indexTemplate.replace(/__SITE_URL__/g, base).replace('<!--LD_JSON-->', ld));
 }
+// Pour les moteurs de recherche : quoi explorer, et la liste des pages
+app.get('/robots.txt', (req, res) => {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.end(`User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`);
+});
+app.get('/sitemap.xml', (req, res) => {
+  const base = siteUrl(req);
+  const pages = [['/', '1.0'], ['/privacy', '0.3'], ['/soglasie', '0.3']];
+  const body = pages.map(([p, pr]) => `  <url><loc>${base}${p}</loc><priority>${pr}</priority></url>`).join('\n');
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`);
+});
+
 app.get('/', sendIndex);
 app.get('/index.html', sendIndex);
 app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '365d', immutable: true }));

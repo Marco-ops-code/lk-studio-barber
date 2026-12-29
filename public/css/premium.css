@@ -331,7 +331,7 @@ body::before {
   .topbar-left { min-width: 0; flex: 1 1 auto; }
   .topbar-left > div { min-width: 0; }
   #statusBadge { display: none; } /* « Онлайн » : inutile sur petit écran */
-  .topbar-left h1 {
+  .topbar-left .page-title {
     font-size: 1.05rem;
     white-space: nowrap;
     overflow: hidden;
@@ -1434,7 +1434,7 @@ body.is-scrolled .topbar {
   box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .55);
 }
 [data-theme="light"] body.is-scrolled .topbar { box-shadow: 0 10px 30px -14px rgba(60, 40, 0, .25); }
-.topbar-brand span, .topbar h1 { transition: color .25s ease; }
+.topbar-brand span, .topbar .page-title { transition: color .25s ease; }
 
 /* 4. Retour en haut */
 .to-top { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 90;
