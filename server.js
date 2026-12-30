@@ -12,6 +12,7 @@ const { salonDateISO, salonTimeHM, minutesUntil, normalizePhone } = require('./l
 const offersLib = require('./lib/offers');
 const subsLib = require('./lib/subscriptions');
 const telegram = require('./lib/telegram');
+const accountsLib = require('./lib/accounts');
 const alerts = require('./lib/alerts');
 const legal = require('./lib/legal');
 const { notFoundPage, NOT_FOUND_LANGS } = require('./lib/notfound');
@@ -96,6 +97,7 @@ function readStore() {
   if (!data.settings.openingTime) data.settings.openingTime = schedule.toHM((Number(data.settings.openingHour ?? 9)) * 60);
   if (!data.settings.closingTime) data.settings.closingTime = schedule.toHM((Number(data.settings.closingHour ?? 19)) * 60);
   if (!data.clientNotes) data.clientNotes = {};
+  if (!Array.isArray(data.accounts)) data.accounts = [];
   if (!data.settings.services) data.settings.services = [];
   // Valeurs d'exemple livrées avec le site : jamais affichées (pages légales, contacts).
   // Le téléphone d'exemple est remplacé par le numéro SBP, l'adresse d'exemple est vidée.
@@ -348,6 +350,7 @@ app.get('/api/settings', (_req, res) => {
     priority: subsLib.normalizePriority(store.settings.priority),
     scheduleLabel: schedule.cycleLabel(store.settings),
     closures: publicClosures(store),
+    tgLogin: Boolean(telegram.isEnabled() && telegram.botUsername()),
   });
 });
 
@@ -542,9 +545,11 @@ app.get('/api/admin/clients', requireAdmin, (_req, res) => {
     if (sub.cancelledAt || String(sub.phone).startsWith('supprimé-') || map.has(sub.phone)) continue;
     map.set(sub.phone, { phone: sub.phone, name: sub.name || '', email: '', visits: 0, lastVisit: null, notes: store.clientNotes[sub.phone] || '', history: [] });
   }
+  const accByPhone = new Map(store.accounts.map((a) => [a.phone, a]));
   const clients = [...map.values()]
     .map((c) => ({
       ...c,
+      account: accByPhone.has(c.phone) ? { username: accByPhone.get(c.phone).username || '', since: accByPhone.get(c.phone).createdAt } : null,
       history: c.history.sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time)),
       fidelity: offersLib.loyaltyStatus(store, c.phone, today),
       subscriptions: store.subscriptions
@@ -1199,6 +1204,146 @@ function subLinkFail(ip) {
   else e.n++;
 }
 
+/* ── Comptes clients : « Войти через Telegram » (facultatif) ── */
+const tgLoginHits = new Map(); // ip -> { n, until }
+function tgLoginLimited(ip) {
+  const now = Date.now();
+  const e = tgLoginHits.get(ip);
+  if (!e || e.until < now) { tgLoginHits.set(ip, { n: 1, until: now + 10 * 60e3 }); return false; }
+  e.n += 1;
+  return e.n > 12;
+}
+let lastSiteUrl = '';
+
+app.post('/api/auth/tg/start', (req, res) => {
+  const bot = telegram.botUsername();
+  if (!telegram.isEnabled() || !bot) return res.status(503).json({ error: 'Connexion Telegram indisponible' });
+  const body = req.body || {};
+  const userId = clean(body.userId, 100);
+  if (userId.length < 8) return res.status(400).json({ error: 'Identifiant manquant' });
+  if (tgLoginLimited(req.ip)) return res.status(429).json({ error: 'Trop d\'essais. Réessayez dans 10 minutes.' });
+  const base = siteUrl(req);
+  if (base) lastSiteUrl = base;
+  const lang = ['ru', 'en', 'fr'].includes(body.lang) ? body.lang : 'ru';
+  const code = accountsLib.startLogin({ userId, lang, base });
+  if (!code) return res.status(503).json({ error: 'Réessayez dans un instant' });
+  res.json({ code, url: `https://t.me/${bot}?start=login_${code}`, expiresInSec: accountsLib.LOGIN_TTL_MS / 1000 });
+});
+
+app.get('/api/auth/tg/status', (req, res) => {
+  const code = clean(req.query.code, 60);
+  const userId = clean(req.query.userId, 100);
+  const p = code && accountsLib.getLogin(code);
+  if (!p) return res.json({ status: 'expired' });
+  if (!userId || !safeEqual(p.userId, userId)) return res.status(404).json({ error: 'Introuvable' });
+  if (p.status !== 'done') return res.json({ status: p.status, opened: Boolean(p.tgId) });
+  const acc = readStore().accounts.find((a) => a.uid === p.uid);
+  accountsLib.consume(code);
+  if (!acc) return res.json({ status: 'expired' });
+  res.json({ status: 'done', account: accountsLib.publicAccount(acc) });
+});
+
+// Profil du compte connecté sur cet appareil (prénom et téléphone préremplis)
+app.post('/api/auth/me', (req, res) => {
+  const uid = clean((req.body || {}).uid, 100);
+  const acc = uid.length >= 8 && readStore().accounts.find((a) => safeEqual(a.uid, uid));
+  if (!acc) return res.status(404).json({ error: 'Compte introuvable' });
+  res.json({ account: accountsLib.publicAccount(acc) });
+});
+
+app.get('/api/admin/accounts', requireAdmin, (_req, res) => {
+  const store = purgeExpiredPending(readStore());
+  res.json({ ...accountsLib.stats(store, salonDateISO()), enabled: Boolean(telegram.isEnabled() && telegram.botUsername()), bot: telegram.botUsername() });
+});
+
+const escHtml = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const BOT_TEXT = {
+  ru: {
+    welcome: (u) => `💈 <b>LK Studio BarberShop</b>\nЗапись онлайн: ${u}\n\nЧтобы войти на сайт, нажмите «Войти через Telegram» в меню ☰.`,
+    expired: 'Ссылка для входа устарела. Вернитесь на сайт и нажмите «Войти через Telegram» ещё раз.',
+    share: (u) => `👋 Здравствуйте! Чтобы войти на сайт <b>LK Studio BarberShop</b>, нажмите кнопку «📱 Поделиться номером» ниже.\n\nНажимая её, вы соглашаетесь на обработку персональных данных: ${u}/privacy`,
+    shareBtn: '📱 Поделиться номером',
+    notOwn: 'Пожалуйста, отправьте свой номер кнопкой «📱 Поделиться номером».',
+    noLogin: 'Номер получен, но вход не начат. На сайте нажмите «Войти через Telegram».',
+    badPhone: 'Не удалось прочитать номер. Попробуйте ещё раз с сайта.',
+    done: (n) => `✅ Готово${n ? ', ' + n : ''}! Вы вошли на сайт. Вернитесь на страницу записи.`,
+    back: '↩️ Вернуться на сайт',
+  },
+  en: {
+    welcome: (u) => `💈 <b>LK Studio BarberShop</b>\nBook online: ${u}\n\nTo log in, tap “Log in with Telegram” in the ☰ menu on the site.`,
+    expired: 'This login link has expired. Go back to the site and tap “Log in with Telegram” again.',
+    share: (u) => `👋 Hello! To log in to <b>LK Studio BarberShop</b>, tap “📱 Share my number” below.\n\nBy tapping it you agree to the processing of your personal data: ${u}/privacy`,
+    shareBtn: '📱 Share my number',
+    notOwn: 'Please send your own number with the “📱 Share my number” button.',
+    noLogin: 'Number received, but no login was started. On the site, tap “Log in with Telegram”.',
+    badPhone: 'Could not read the number. Please try again from the site.',
+    done: (n) => `✅ Done${n ? ', ' + n : ''}! You are logged in. Go back to the booking page.`,
+    back: '↩️ Back to the site',
+  },
+  fr: {
+    welcome: (u) => `💈 <b>LK Studio BarberShop</b>\nRéservation en ligne : ${u}\n\nPour vous connecter, touchez « Se connecter avec Telegram » dans le menu ☰ du site.`,
+    expired: 'Ce lien de connexion a expiré. Revenez sur le site et touchez « Se connecter avec Telegram ».',
+    share: (u) => `👋 Bonjour ! Pour vous connecter à <b>LK Studio BarberShop</b>, touchez « 📱 Partager mon numéro » ci-dessous.\n\nEn le touchant, vous acceptez le traitement de vos données personnelles : ${u}/privacy`,
+    shareBtn: '📱 Partager mon numéro',
+    notOwn: 'Envoyez votre propre numéro avec le bouton « 📱 Partager mon numéro ».',
+    noLogin: 'Numéro reçu, mais aucune connexion n\'est en cours. Sur le site, touchez « Se connecter avec Telegram ».',
+    badPhone: 'Numéro illisible. Réessayez depuis le site.',
+    done: (n) => `✅ C'est fait${n ? ', ' + n : ''} ! Vous êtes connecté. Revenez sur la page de réservation.`,
+    back: '↩️ Revenir sur le site',
+  },
+};
+function botLang(code) {
+  const l = String(code || '').slice(0, 2);
+  return BOT_TEXT[l] ? l : 'ru';
+}
+const siteBase = (p) => (p && p.base) || String(process.env.PUBLIC_URL || '').replace(/\/+$/, '') || lastSiteUrl;
+const backButton = (tr, base) => (/^https:\/\//.test(base || '') ? { inline_keyboard: [[{ text: tr.back, url: base + '/' }]] } : { remove_keyboard: true });
+
+/* Messages reçus par le robot (conversations privées) : connexion des clients au site. */
+async function onBotMessage(m) {
+  if (!m || !m.from || m.chat?.type !== 'private' || m.from.is_bot) return;
+  const tgId = String(m.from.id);
+  const send = (text, reply_markup) => telegram.call('sendMessage', {
+    chat_id: m.chat.id, text, parse_mode: 'HTML', disable_web_page_preview: true, ...(reply_markup ? { reply_markup } : {}),
+  });
+  const text = String(m.text || '').trim();
+  const start = text.match(/^\/start(?:@\w+)?(?:\s+(\S+))?$/);
+
+  if (start) {
+    const lm = String(start[1] || '').match(/^login_([A-Za-z0-9_-]{10,40})$/);
+    if (!lm) {
+      // Le gérant (conversation des alertes) n'a pas besoin du message d'accueil client
+      if (String(m.chat.id) === telegram.chatId()) return;
+      return send(BOT_TEXT[botLang(m.from.language_code)].welcome(siteBase(null) || 'lkstudiobarber.ru'));
+    }
+    const p = accountsLib.bindTelegram(lm[1], tgId);
+    const tr = BOT_TEXT[p ? p.lang : botLang(m.from.language_code)];
+    if (!p) return send(tr.expired, { remove_keyboard: true });
+    return send(tr.share(siteBase(p)), { keyboard: [[{ text: tr.shareBtn, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true });
+  }
+
+  if (m.contact) {
+    const hit = accountsLib.pendingForTelegram(tgId);
+    const tr = BOT_TEXT[hit ? hit.p.lang : botLang(m.from.language_code)];
+    if (String(m.contact.user_id || '') !== tgId) {
+      return send(tr.notOwn, hit ? { keyboard: [[{ text: tr.shareBtn, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } : undefined);
+    }
+    if (!hit) return send(tr.noLogin, { remove_keyboard: true });
+    const phone = normalizePhone(m.contact.phone_number);
+    if (!phone) return send(tr.badPhone, { remove_keyboard: true });
+    const store = readStore();
+    const { acc, created } = accountsLib.upsertAccount(store, {
+      tgId, username: m.from.username, firstName: m.from.first_name, lastName: m.from.last_name, phone, deviceId: hit.p.userId,
+    });
+    writeStore(store);
+    accountsLib.finish(hit.code, acc.uid);
+    await send(tr.done(escHtml(m.from.first_name || '')), backButton(tr, siteBase(hit.p)));
+    if (created) {
+      telegram.send(`🆕 <b>Nouveau client inscrit</b>\n${escHtml(acc.name || 'Client')}${acc.username ? ' (@' + escHtml(acc.username) + ')' : ''}\n📞 ${escHtml(phone)}\n👥 Inscrits : ${store.accounts.length}`).catch(() => {});
+    }
+  }
+}
+
 /* Le client commande un abonnement : en attente du virement SBP (24 h), l'admin confirme la réception. */
 app.post('/api/subscriptions', (req, res) => {
   const body = req.body || {};
@@ -1284,20 +1429,22 @@ app.get('/api/me', (req, res) => {
     ...store.bookings.filter((b) => ownsBooking(b, userId)).map((b) => ({ phone: b.phone, at: b.createdAt || '' })),
     ...store.subscriptions.filter((x) => (x.userIds || []).includes(userId)).map((x) => ({ phone: x.phone, at: x.createdAt || '' })),
   ].filter((x) => x.phone && !String(x.phone).startsWith('supprimé-')).sort((a, b) => b.at.localeCompare(a.at));
-  if (!own.length) return res.json({ known: false });
-  const phone = own[0].phone;
+  // Compte Telegram : numéro vérifié par Telegram, bonus visibles même avant la première réservation sur ce compte
+  const account = store.accounts.find((a) => a.uid === userId);
+  if (!own.length && !account) return res.json({ known: false });
+  const phone = account ? account.phone : own[0].phone;
   const subscriptions = store.subscriptions
     .filter((x) => x.phone === phone && (x.userIds || []).includes(userId))
     .map((x) => subsLib.view(x, store.bookings, today))
     .filter((v) => ['pending', 'active'].includes(v.status) || (v.endsAt && v.endsAt >= subsLib.addDays(today, -30)));
   // Titulaire de la carte : prénom (dernier saisi), numéro masqué, client depuis — jamais le numéro complet
   const mineBk = store.bookings.filter((b) => b.phone === phone).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
-  const lastName = [...mineBk].reverse().find((b) => b.name)?.name || store.subscriptions.find((x) => x.phone === phone && x.name)?.name || '';
+  const lastName = [...mineBk].reverse().find((b) => b.name)?.name || account?.name || store.subscriptions.find((x) => x.phone === phone && x.name)?.name || '';
   const digits = String(phone).replace(/\D/g, '');
   const holder = {
     name: String(lastName).trim().split(/\s+/)[0].slice(0, 24),
     phoneMasked: digits.length >= 4 ? `•• ${digits.slice(-4, -2)} ${digits.slice(-2)}` : '',
-    since: (mineBk[0]?.createdAt || own[own.length - 1].at || '').slice(0, 7), // AAAA-MM
+    since: (mineBk[0]?.createdAt || own[own.length - 1]?.at || account?.createdAt || '').slice(0, 7), // AAAA-MM
     cardNo: digits.slice(-4).padStart(4, '0'),
   };
   const ref = refCodeFor(store, phone);
@@ -1421,6 +1568,7 @@ app.delete('/api/admin/clients/:phone', requireAdmin, (req, res) => {
   }
   delete store.clientNotes[phone];
   if (store.refCodes) delete store.refCodes[phone];
+  store.accounts = store.accounts.filter((a) => a.phone !== phone);
   writeStore(store);
   notifications.appendLog({ channel: 'admin', to: 'salon', subject: 'Données client supprimées (152-ФЗ)', body: `${count} réservation(s) anonymisée(s).`, status: 'info' });
   res.json({ ok: true, count });
@@ -1487,5 +1635,5 @@ app.listen(PORT, () => {
     b.paymentMethod = 'sbp_manual';
     writeStore(store);
     return { ok: true, amount: b.depositCredit, booking: b };
-  });
+  }, onBotMessage);
 });

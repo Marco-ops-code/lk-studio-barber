@@ -66,6 +66,9 @@
         <img src="/assets/logo-full-tricolor.webp" alt="LK Studio BarberShop" class="brand-logo logo-for-light" width="200" height="165" />
       </div>
 
+      <!-- Compte client (facultatif) : « Войти через Telegram » ou prénom + téléphone du client connecté -->
+      <section class="sidebar-account" id="accountCard" aria-label="Аккаунт" hidden></section>
+
       <!-- « Моя запись » dans le menu ☰ : uniquement si le client a une réservation à venir -->
       <section class="sidebar-booking my-booking" id="myBookingCard" aria-labelledby="myBookingTitle" hidden>
         <h3 class="card-title" id="myBookingTitle" data-i18n="myBooking">Моя запись</h3>
@@ -289,6 +292,7 @@
                   <h3 class="card-title" data-i18n="yourInfo">Ваши данные</h3>
                 </div>
                 <div class="booking-form">
+                  <button type="button" class="btn btn-tg btn-block tg-fill" id="tgFillBtn" hidden></button>
                   <div class="form-group">
                     <label for="nameInput"><span data-i18n="name">Имя</span> <span class="optional" data-i18n="optional">(необязательно)</span></label>
                     <input id="nameInput" type="text" placeholder="Ваше имя" data-i18n-placeholder="namePh" autocomplete="name" maxlength="80" />
@@ -469,6 +473,19 @@
               </div>
               <button type="button" id="saleSubBtn" class="btn btn-primary btn-sm">Créer l'abonnement</button>
               <p class="small" style="margin-top:8px">Un code (ex. LK-7Q4M2X) est créé : le client le saisit sur le site (« У меня уже есть абонемент ») pour l'utiliser depuis son téléphone.</p>
+            </details>
+          </div>
+          <div class="card animate-in accounts-card" id="accountsCard">
+            <div class="card-header row-between">
+              <div class="card-title">Clients &amp; inscrits</div>
+              <span id="accountsCount" class="badge" title="Comptes Telegram">0</span>
+            </div>
+            <p class="small accounts-state" id="accountsState"></p>
+            <div class="acc-stats" id="accStats"></div>
+            <div class="acc-months" id="accMonths" aria-label="6 derniers mois"></div>
+            <details class="acc-list-box">
+              <summary>Liste des inscrits (Telegram)</summary>
+              <div id="accountsList" class="clients-list"></div>
             </details>
           </div>
           <div class="card animate-in">
@@ -893,6 +910,22 @@
       <button id="depositPaidBtn" class="btn btn-primary btn-block" type="button" data-i18n="iPaid">Я перевёл(а) предоплату</button>
       <button id="depositCloseBtn" class="btn btn-secondary btn-block deposit-close" type="button" data-i18n="close">Закрыть</button>
       <button id="depositCancelBtn" class="link-btn deposit-cancel" type="button" data-i18n="cancelBookingFull">Отменить запись</button>
+    </div>
+  </div>
+
+  <!-- Connexion du client avec Telegram : le robot vérifie son numéro -->
+  <div id="tgModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="tgTitle" hidden>
+    <div class="modal confirm-modal tg-modal animate-scale">
+      <div class="confirm-check tg-icon" id="tgIcon" aria-hidden="true"></div>
+      <h2 id="tgTitle" class="confirm-title" data-i18n="tgTitle">Вход через Telegram</h2>
+      <ol class="tg-steps">
+        <li data-i18n="tgStep1">Откройте Telegram</li>
+        <li data-i18n="tgStep2">Нажмите «Запустить»</li>
+        <li data-i18n="tgStep3">Нажмите «Поделиться номером»</li>
+      </ol>
+      <a id="tgOpenLink" class="btn btn-tg btn-block" href="#" target="_blank" rel="noopener" aria-disabled="true"></a>
+      <p class="small tg-wait" id="tgWait" aria-live="polite"></p>
+      <button id="tgCloseBtn" class="btn btn-secondary btn-block deposit-close" type="button" data-i18n="close">Закрыть</button>
     </div>
   </div>
 
