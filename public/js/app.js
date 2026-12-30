@@ -411,6 +411,7 @@ async function loadAll() {
     renderFromPrice();
     renderHero();
     renderSellerLine();
+    renderAccountUI();
     updateStatusBadges();
     if (activePanel === 'reserve') renderCalendar();
     checkCancelButton();
@@ -428,6 +429,165 @@ function isDayBlocked(iso) {
 function isSlotBlocked(iso, time) {
   if (isDayBlocked(iso)) return true;
   return blockedSlots.some((b) => b.date === iso && b.time === time);
+}
+
+/* ── Compte client « Войти через Telegram » (facultatif) ──
+   Connecté, l'appareil utilise l'identifiant privé du compte : mêmes réservations et bonus partout. */
+const ACCOUNT_KEY = 'lk_account';
+let account = (() => {
+  try {
+    const a = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null');
+    return a && a.uid && a.uid === currentUser.id ? a : null;
+  } catch { return null; }
+})();
+let tgLogin = null; // { code, timer, until }
+
+function saveAccount(a) {
+  account = a;
+  try { if (a) localStorage.setItem(ACCOUNT_KEY, JSON.stringify(a)); else localStorage.removeItem(ACCOUNT_KEY); } catch { /* navigation privée */ }
+}
+
+function prettyPhone(p) {
+  const d = String(p || '').replace(/\D/g, '');
+  if (d.length === 11 && d[0] === '7') return `+7 ${d.slice(1, 4)} ${d.slice(4, 7)}-${d.slice(7, 9)}-${d.slice(9)}`;
+  return p || '';
+}
+
+function prefillFromAccount(force = false) {
+  if (!account) return;
+  const n = $('nameInput'); const ph = $('phoneInput');
+  if (n && (force || !n.value.trim()) && account.name) n.value = account.name;
+  if (ph && (force || !ph.value.trim()) && account.phone) { ph.value = prettyPhone(account.phone); clearFieldError('phoneInput'); }
+}
+
+function renderAccountUI() {
+  const card = $('accountCard');
+  const can = Boolean(settings.tgLogin);
+  const fill = $('tgFillBtn');
+  if (fill) {
+    fill.hidden = !can || Boolean(account) || currentUser.isAdmin;
+    fill.innerHTML = `${brandIcon('telegram', 18)}<span>${esc(t('tgFill'))}</span>`;
+  }
+  if (!card) return;
+  if (currentUser.isAdmin || (!can && !account)) { card.hidden = true; return; }
+  card.hidden = false;
+  if (account) {
+    const initial = esc((account.name || '•').trim().charAt(0).toUpperCase());
+    card.innerHTML = `
+      <div class="account-row">
+        <span class="account-avatar" aria-hidden="true">${initial}</span>
+        <div class="account-id">
+          <div class="account-name">${esc(account.name || t('tgAccount'))}</div>
+          <div class="small account-phone">${esc(prettyPhone(account.phone))}${account.username ? ' · @' + esc(account.username) : ''}</div>
+        </div>
+      </div>
+      <button type="button" class="link-btn account-logout" id="tgLogoutBtn">${esc(t('tgLogout'))}</button>`;
+    $('tgLogoutBtn').addEventListener('click', tgLogout);
+  } else {
+    card.innerHTML = `
+      <button type="button" class="btn btn-tg btn-block" id="tgLoginBtn">${brandIcon('telegram', 18)}<span>${esc(t('tgLogin'))}</span></button>
+      <p class="small account-hint">${esc(t('tgLoginHint'))}</p>`;
+    $('tgLoginBtn').addEventListener('click', () => { closeSidebar(); openTgLogin(); });
+  }
+}
+
+function tgSetWait(key, isError = false) {
+  const w = $('tgWait');
+  if (!w) return;
+  w.textContent = key ? t(key) : '';
+  w.classList.toggle('is-error', isError);
+}
+
+function stopTgPolling() {
+  if (tgLogin?.timer) clearInterval(tgLogin.timer);
+  tgLogin = null;
+}
+
+async function openTgLogin() {
+  const modal = $('tgModal');
+  const link = $('tgOpenLink');
+  if (!modal || !link) return;
+  stopTgPolling();
+  $('tgIcon').innerHTML = brandIcon('telegram', 34);
+  link.innerHTML = `${brandIcon('telegram', 18)}<span>${esc(t('tgOpen'))}</span>`;
+  link.setAttribute('aria-disabled', 'true');
+  link.removeAttribute('href');
+  tgSetWait('tgPreparing');
+  modal.hidden = false;
+  try {
+    const r = await api('/api/auth/tg/start', { method: 'POST', body: JSON.stringify({ userId: currentUser.id, lang: window.LKi18n?.getLang?.() || 'ru' }) });
+    link.href = r.url;
+    link.removeAttribute('aria-disabled');
+    tgSetWait('tgWaiting');
+    tgLogin = { code: r.code, until: Date.now() + (r.expiresInSec || 600) * 1000 };
+    tgLogin.timer = setInterval(checkTgLogin, 2500);
+    link.focus();
+  } catch {
+    tgSetWait('tgUnavailable', true);
+  }
+}
+
+async function checkTgLogin() {
+  const cur = tgLogin;
+  if (!cur || cur.busy) return;
+  if (Date.now() > cur.until) { stopTgPolling(); tgSetWait('tgExpired', true); $('tgOpenLink').setAttribute('aria-disabled', 'true'); return; }
+  cur.busy = true;
+  try {
+    const r = await api(`/api/auth/tg/status?code=${encodeURIComponent(cur.code)}&userId=${encodeURIComponent(currentUser.id)}`);
+    if (tgLogin !== cur) return;
+    if (r.status === 'done' && r.account) {
+      stopTgPolling();
+      finishTgLogin(r.account);
+    } else if (r.status === 'expired') {
+      stopTgPolling();
+      tgSetWait('tgExpired', true);
+    } else if (r.opened) tgSetWait('tgOpened');
+  } catch { /* réseau : nouvel essai au prochain tour */ } finally { cur.busy = false; }
+}
+
+function finishTgLogin(acc) {
+  currentUser.id = acc.uid;
+  localStorage.setItem(STORAGE.user, JSON.stringify(currentUser));
+  saveAccount(acc);
+  closeTgModal();
+  prefillFromAccount(true);
+  renderAccountUI();
+  toast(t('tgWelcome', (acc.name || '').split(' ')[0]), 'success');
+  loadAll();
+}
+
+function closeTgModal() {
+  stopTgPolling();
+  if ($('tgModal')) $('tgModal').hidden = true;
+}
+
+function tgLogout() {
+  if (!confirm(t('tgLogoutConfirm'))) return;
+  const rand = window.crypto?.randomUUID
+    ? window.crypto.randomUUID().replace(/-/g, '')
+    : Array.from(window.crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  currentUser.id = 'u_' + rand;
+  localStorage.setItem(STORAGE.user, JSON.stringify(currentUser));
+  saveAccount(null);
+  if ($('nameInput')) $('nameInput').value = '';
+  if ($('phoneInput')) $('phoneInput').value = '';
+  closeSidebar();
+  renderAccountUI();
+  toast(t('tgLoggedOut'), 'info');
+  loadAll();
+}
+
+// Au chargement : profil à jour (prénom, téléphone) ; compte supprimé par le salon → déconnecté
+async function refreshAccount() {
+  if (!account) return;
+  try {
+    const r = await api('/api/auth/me', { method: 'POST', body: JSON.stringify({ uid: account.uid }) });
+    saveAccount(r.account);
+  } catch (e) {
+    if (e?.status === 404) saveAccount(null);
+  }
+  renderAccountUI();
+  prefillFromAccount();
 }
 
 function updateDepositDisplay() {
@@ -1610,6 +1770,7 @@ function resetBooking() {
   $('phoneInput').value = '';
   if ($('referrerInput')) $('referrerInput').value = '';
   if ($('consentInput')) $('consentInput').checked = false;
+  prefillFromAccount();
   lastPreview = null;
   renderPricing();
   $('payBtn').disabled = true;
@@ -2506,6 +2667,7 @@ async function adminCancelBooking(id) {
 async function renderClients() {
   if (!currentUser.isAdmin) return;
   loadAdminSubs();
+  renderAccountsAdmin();
   try {
     clients = await api('/api/admin/clients');
     $('clientsCount').textContent = clients.length;
@@ -2513,6 +2675,58 @@ async function renderClients() {
   } catch {
     $('clientsList').innerHTML = '<p class="small">Erreur chargement clients.</p>';
   }
+}
+
+/* Clients & inscrits : combien de clients, qui revient, qui est perdu, inscriptions Telegram */
+async function renderAccountsAdmin() {
+  const box = $('accStats');
+  if (!box) return;
+  let r;
+  try { r = await api('/api/admin/accounts'); } catch { box.innerHTML = '<p class="small">Erreur chargement des statistiques.</p>'; return; }
+  const S = r.summary;
+  $('accountsCount').textContent = S.registered;
+  $('accountsState').innerHTML = r.enabled
+    ? `Connexion « Войти через Telegram » active${r.bot ? ' (robot @' + esc(r.bot) + ')' : ''}. Facultative pour réserver.`
+    : 'Connexion Telegram inactive : le robot Telegram n\u2019est pas configuré ou injoignable.';
+  const tile = (v, label, sub = '') => `<div class="acc-tile"><div class="acc-val">${v}</div><div class="acc-label">${label}</div>${sub ? `<div class="acc-sub">${sub}</div>` : ''}</div>`;
+  box.innerHTML = [
+    tile(S.clients, 'Clients au total', 'au moins 1 réservation'),
+    tile(S.registered, 'Inscrits Telegram', `${S.registeredShare}\u00A0% des clients`),
+    tile(S.newThisMonth, 'Nouveaux ce mois', `${S.signupsThisMonth} inscription${S.signupsThisMonth > 1 ? 's' : ''}`),
+    tile(S.loyal, 'Fidèles', '3 visites ou plus'),
+    tile(S.active, 'Actifs', 'visite < 60 j ou RDV à venir'),
+    tile(S.lost, 'Perdus', 'plus de 90 j sans visite'),
+  ].join('');
+  const max = Math.max(1, ...r.months.map((m) => Math.max(m.newClients, m.signups)));
+  const label = (key) => new Date(key + '-15T12:00:00').toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
+  $('accMonths').innerHTML = `<div class="acc-legend small"><span class="dot dot-new"></span>Nouveaux clients <span class="dot dot-sign"></span>Inscriptions</div>` +
+    r.months.map((m) => `
+      <div class="acc-month">
+        <span class="acc-mlabel">${esc(label(m.month))}</span>
+        <span class="acc-bars">
+          <span class="acc-bar bar-new" style="width:${(m.newClients / max) * 100}%"></span>
+          <span class="acc-bar bar-sign" style="width:${(m.signups / max) * 100}%"></span>
+        </span>
+        <span class="acc-mval">${m.newClients}\u00A0/\u00A0${m.signups}</span>
+      </div>`).join('');
+  const list = $('accountsList');
+  if (!r.accounts.length) { list.innerHTML = '<p class="small">Aucun inscrit pour l\u2019instant.</p>'; return; }
+  list.innerHTML = '';
+  r.accounts.forEach((a) => {
+    const row = document.createElement('div');
+    row.className = 'client-row';
+    row.innerHTML = `
+      <div class="client-row-main">
+        <div class="client-row-name">${esc(a.name || 'Client')}${a.username ? ` <span class="small">@${esc(a.username)}</span>` : ''}</div>
+        <div class="client-row-meta"><span class="client-row-phone">${esc(a.phone)}</span><span>Inscrit le\u00A0${esc(clientDate(a.createdAt))}</span>${a.lastVisit ? `<span>Dernière visite\u00A0: ${esc(clientDate(a.lastVisit))}</span>` : ''}</div>
+      </div>
+      <span class="client-visits">${a.visits}\u00A0visite${a.visits > 1 ? 's' : ''}</span>`;
+    row.addEventListener('click', () => {
+      const c = clients.find((x) => x.phone === a.phone);
+      if (c) { showClientDetail(c); $('clientDetailCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); } else toast('Ce client n\u2019a pas encore réservé.', 'info');
+    });
+    list.appendChild(row);
+  });
 }
 
 /* « 2026-12-09 » → « 9 déc. » (année affichée seulement si ce n'est pas l'année en cours) */
@@ -2526,6 +2740,7 @@ function clientDate(iso) {
 
 function clientBadges(c) {
   const b = [];
+  if (c.account) b.push(`<span class="cbadge cbadge-tg">${brandIcon('telegram', 12)} Inscrit${c.account.username ? ' · @' + esc(c.account.username) : ''}</span>`);
   const sub = (c.subscriptions || []).find((x) => x.status === 'active');
   if (sub) b.push(`<span class="cbadge cbadge-sub">${icon('ticket', 12)} Abonné · ${sub.remaining}/${sub.visits}</span>`);
   else if ((c.subscriptions || []).some((x) => x.status === 'pending')) b.push(`<span class="cbadge cbadge-wait">${icon('ticket', 12)} Abonnement à payer</span>`);
@@ -3546,6 +3761,12 @@ async function init() {
     if (depositBooking && await handleCancel(depositBooking.id)) closeDepositModal();
   });
   initLangMenu();
+  $('tgFillBtn')?.addEventListener('click', openTgLogin);
+  $('tgCloseBtn')?.addEventListener('click', closeTgModal);
+  $('tgModal')?.addEventListener('click', (e) => { if (e.target.id === 'tgModal') closeTgModal(); });
+  $('tgOpenLink')?.addEventListener('click', (e) => { if ($('tgOpenLink').getAttribute('aria-disabled') === 'true') { e.preventDefault(); if (!tgLogin) openTgLogin(); } });
+  // Retour depuis Telegram : vérification immédiate, sans attendre le prochain tour
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && tgLogin) checkTgLogin(); });
   $('addClosureBtn')?.addEventListener('click', () => addClosure($('closureFrom').value, $('closureTo').value, $('closureReason').value, $('closureMessage').value.trim()));
   $('closeTodayBtn')?.addEventListener('click', () => {
     if (confirm('Fermer le salon aujourd\'hui ? Les clients ne pourront plus réserver pour aujourd\'hui.')) {
@@ -3565,6 +3786,7 @@ async function init() {
   showPanel('reserve');
 
   await loadAll();
+  refreshAccount();
   // Session admin encore valide au rechargement : tableau de bord directement.
   if (currentUser.isAdmin && activePanel === 'reserve') showPanel('dashboard');
   await handlePaymentReturn();
