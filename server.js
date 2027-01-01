@@ -13,6 +13,7 @@ const offersLib = require('./lib/offers');
 const subsLib = require('./lib/subscriptions');
 const telegram = require('./lib/telegram');
 const accountsLib = require('./lib/accounts');
+const comeback = require('./lib/comeback');
 const alerts = require('./lib/alerts');
 const legal = require('./lib/legal');
 const { notFoundPage, NOT_FOUND_LANGS } = require('./lib/notfound');
@@ -974,7 +975,13 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     'salonAddress', 'services', 'notificationsEnabled',
     'sbpPhone', 'sbpBank', 'sbpRecipient', 'depositHoldMin', 'cancelCutoffMin',
     'operatorName', 'operatorStatus', 'operatorInn', 'privacyContact', 'operatorEmail', 'operatorOgrnip',
+    'comebackDays',
   ];
+  // Rappel Telegram « Пора освежить стрижку » : 0 = désactivé, sinon 14 à 120 jours après la dernière visite
+  if (req.body.comebackDays !== undefined) {
+    const n = parseInt(req.body.comebackDays, 10);
+    req.body.comebackDays = n === 0 ? 0 : Math.min(120, Math.max(14, Number.isInteger(n) ? n : comeback.DEFAULT_DAYS));
+  }
   // Vendeur (pied de page, ЗоЗПП ст. 9) : ИНН 12 chiffres pour un particulier, ОГРНИП 15 chiffres
   if (req.body.operatorInn !== undefined) {
     const inn = String(req.body.operatorInn || '').replace(/\s/g, '');
@@ -1309,6 +1316,22 @@ async function onBotMessage(m) {
   const text = String(m.text || '').trim();
   const start = text.match(/^\/start(?:@\w+)?(?:\s+(\S+))?$/);
 
+  // Rappels « Пора освежить стрижку » : /stop les coupe, /remind les remet
+  const toggle = text.match(/^\/(stop|remind)(?:@\w+)?$/);
+  if (toggle) {
+    const store = readStore();
+    const acc = store.accounts.find((a) => a.tgId === tgId);
+    const l = acc?.lang || botLang(m.from.language_code);
+    const off = toggle[1] === 'stop';
+    if (acc) { acc.remindersOff = off; writeStore(store); }
+    const T = {
+      ru: [off ? '🔕 Напоминания отключены. Включить снова: /remind' : '🔔 Напоминания включены. Отключить: /stop', 'Вы ещё не вошли на сайт через Telegram — напоминаний нет.'],
+      en: [off ? '🔕 Reminders turned off. Turn back on: /remind' : '🔔 Reminders turned on. Turn off: /stop', 'You have not logged in to the site with Telegram yet — no reminders.'],
+      fr: [off ? '🔕 Rappels désactivés. Les réactiver : /remind' : '🔔 Rappels activés. Les désactiver : /stop', 'Vous ne vous êtes pas encore connecté au site avec Telegram : aucun rappel.'],
+    }[BOT_TEXT[l] ? l : 'ru'];
+    return send(acc ? T[0] : T[1]);
+  }
+
   if (start) {
     const lm = String(start[1] || '').match(/^login_([A-Za-z0-9_-]{10,40})$/);
     if (!lm) {
@@ -1335,12 +1358,56 @@ async function onBotMessage(m) {
     const { acc, created } = accountsLib.upsertAccount(store, {
       tgId, username: m.from.username, firstName: m.from.first_name, lastName: m.from.last_name, phone, deviceId: hit.p.userId,
     });
+    acc.lang = hit.p.lang || 'ru';
+    if (/^https:\/\//.test(siteBase(hit.p) || '')) acc.base = siteBase(hit.p);
     writeStore(store);
     accountsLib.finish(hit.code, acc.uid);
     await send(tr.done(escHtml(m.from.first_name || '')), backButton(tr, siteBase(hit.p)));
     if (created) {
       telegram.send(`🆕 <b>Nouveau client inscrit</b>\n${escHtml(acc.name || 'Client')}${acc.username ? ' (@' + escHtml(acc.username) + ')' : ''}\n📞 ${escHtml(phone)}\n👥 Inscrits : ${store.accounts.length}`).catch(() => {});
     }
+  }
+}
+
+/* Rappel « Пора освежить стрижку » aux inscrits Telegram (voir lib/comeback.js) */
+let comebackBusy = false;
+async function runComebackReminders() {
+  if (comebackBusy || !telegram.isEnabled() || !comeback.inSendWindow(salonTimeHM())) return;
+  comebackBusy = true;
+  try {
+    const snap = readStore();
+    const due = comeback.dueReminders(snap, salonDateISO(), comeback.delayDays(snap.settings)).slice(0, 25);
+    const changes = [];
+    for (const d of due) {
+      const msg = comeback.message(d.acc, d.lastDate, d.acc.base || siteBase(null));
+      try {
+        await telegram.call('sendMessage', {
+          chat_id: d.acc.tgId, text: msg.text, parse_mode: 'HTML', disable_web_page_preview: true,
+          ...(msg.reply_markup ? { reply_markup: msg.reply_markup } : {}),
+        });
+        changes.push({ id: d.acc.id, remindedFor: d.lastDate, remindedAt: new Date().toISOString() });
+      } catch (e) {
+        if (/blocked|deactivated|chat not found|forbidden/i.test(e.message)) changes.push({ id: d.acc.id, blocked: true });
+        else console.warn('[rappel] ' + e.message);
+      }
+      await new Promise((r) => setTimeout(r, 400)); // rythme doux pour Telegram
+    }
+    if (!changes.length) return;
+    // Relecture : ne jamais écraser une réservation faite pendant l'envoi
+    const store = readStore();
+    for (const c of changes) {
+      const acc = store.accounts.find((a) => a.id === c.id);
+      if (!acc) continue;
+      if (c.blocked) acc.blocked = true;
+      else { acc.remindedFor = c.remindedFor; acc.remindedAt = c.remindedAt; acc.remindersSent = (acc.remindersSent || 0) + 1; }
+    }
+    writeStore(store);
+    const n = changes.filter((c) => !c.blocked).length;
+    if (n) console.log(`[rappel] ${n} rappel(s) « Пора освежить стрижку » envoyé(s)`);
+  } catch (e) {
+    console.warn('[rappel] ' + (e?.message || e));
+  } finally {
+    comebackBusy = false;
   }
 }
 
@@ -1614,6 +1681,8 @@ app.listen(PORT, () => {
     console.warn('  ⚠ Espace admin désactivé : définissez un ADMIN_PASSWORD solide (8+ caractères) dans .env');
   }
   notifications.startReminderScheduler(readStore, writeStore);
+  setTimeout(runComebackReminders, 60e3);
+  setInterval(runComebackReminders, 30 * 60e3);
 
   // Bouton « ✅ Confirmer l'acompte » dans Telegram
   telegram.startPolling((id) => {

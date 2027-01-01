@@ -2696,6 +2696,8 @@ async function renderAccountsAdmin() {
     tile(S.loyal, 'Fidèles', '3 visites ou plus'),
     tile(S.active, 'Actifs', 'visite < 60 j ou RDV à venir'),
     tile(S.lost, 'Perdus', 'plus de 90 j sans visite'),
+    tile(S.reminders30, 'Rappels Telegram', `30 derniers jours · ${S.remindersBooked} ont réservé`),
+    tile(Number(settings.comebackDays ?? 25) ? `${settings.comebackDays ?? 25}\u00A0j` : 'Off', 'Délai du rappel', 'réglable dans Paramètres'),
   ].join('');
   const max = Math.max(1, ...r.months.map((m) => Math.max(m.newClients, m.signups)));
   const label = (key) => new Date(key + '-15T12:00:00').toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
@@ -2718,7 +2720,7 @@ async function renderAccountsAdmin() {
     row.innerHTML = `
       <div class="client-row-main">
         <div class="client-row-name">${esc(a.name || 'Client')}${a.username ? ` <span class="small">@${esc(a.username)}</span>` : ''}</div>
-        <div class="client-row-meta"><span class="client-row-phone">${esc(a.phone)}</span><span>Inscrit le\u00A0${esc(clientDate(a.createdAt))}</span>${a.lastVisit ? `<span>Dernière visite\u00A0: ${esc(clientDate(a.lastVisit))}</span>` : ''}</div>
+        <div class="client-row-meta"><span class="client-row-phone">${esc(a.phone)}</span><span>Inscrit le\u00A0${esc(clientDate(a.createdAt))}</span>${a.lastVisit ? `<span>Dernière visite\u00A0: ${esc(clientDate(a.lastVisit))}</span>` : ''}${a.remindedAt ? `<span>Rappel\u00A0: ${esc(clientDate(a.remindedAt))}</span>` : ''}${a.remindersOff ? '<span>🔕 rappels coupés</span>' : ''}${a.blocked ? '<span>robot bloqué</span>' : ''}</div>
       </div>
       <span class="client-visits">${a.visits}\u00A0visite${a.visits > 1 ? 's' : ''}</span>`;
     row.addEventListener('click', () => {
@@ -3130,6 +3132,7 @@ function renderSettings() {
   $('setSbpRecipient').value = settings.sbpRecipient || '';
   { const v = String(settings.depositHoldMin ?? 10); $('setDepositHold').value = [...$('setDepositHold').options].some((o) => o.value === v) ? v : '10'; }
   $('setCancelCutoff').value = settings.cancelCutoffMin ?? 60;
+  { const v = String(settings.comebackDays ?? 25); const sel = $('setComebackDays'); if (![...sel.options].some((o) => o.value === v)) sel.add(new Option(`${v} jours après la visite`, v)); sel.value = v; }
   $('setBarberName').value = settings.barberName || '';
   $('setMapUrl').value = settings.mapUrl || '';
   $('setAboutText').value = settings.aboutText || '';
@@ -3377,6 +3380,7 @@ async function saveSettings() {
         sbpRecipient: $('setSbpRecipient').value.trim(),
         depositHoldMin: parseInt($('setDepositHold').value, 10) || 10,
         cancelCutoffMin: Math.max(0, parseInt($('setCancelCutoff').value, 10) || 0),
+        comebackDays: parseInt($('setComebackDays').value, 10) || 0,
         barberName: $('setBarberName').value.trim(),
         mapUrl: $('setMapUrl').value.trim(),
         aboutText: $('setAboutText').value.trim(),
